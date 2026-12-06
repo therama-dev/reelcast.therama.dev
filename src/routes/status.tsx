@@ -1,11 +1,12 @@
 import { createFileRoute, redirect, type ErrorComponentProps } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Activity, BarChart3, Clapperboard, Clock, Cpu, KeyRound, RefreshCw, Rss } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { EmptyRow, Pill, Section, Tile, toneForStatus } from "@/components/StatusPrimitives";
+import { cn } from "@/lib/utils";
 import {
   Table,
   TableBody,
@@ -16,7 +17,6 @@ import {
 } from "@/components/ui/table";
 import { statusQuery, STATUS_REFRESH_MS } from "@/lib/queries";
 import { aiHealth, ago, until, type IngestRun, type Tone } from "@/lib/status.types";
-import { cn } from "@/lib/utils";
 import { getAdminSession } from "@/lib/admin-auth.functions";
 import { AdminSignOutButton } from "@/components/AdminSignOutButton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -29,7 +29,7 @@ import type {
 } from "@/lib/status.types";
 
 /**
- * Hidden operations page for ott-api (AI queue, DeepSeek keys, feeds, movie ingest runs).
+ * Hidden operations page for ott-api (AI queue, Gemini/Ollama/Claude keys, feeds, movie ingest runs).
  * Not linked from the site, marked noindex, and gated by the server-verified admin session.
  */
 export const Route = createFileRoute("/status")({
@@ -61,67 +61,8 @@ export const Route = createFileRoute("/status")({
   ),
 });
 
-const toneCls: Record<Tone, string> = {
-  ok: "border-emerald-500/30 bg-emerald-500/15 text-emerald-300",
-  warn: "border-amber-500/30 bg-amber-500/15 text-amber-300",
-  bad: "border-red-500/30 bg-red-500/15 text-red-300",
-};
-
-function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold",
-        toneCls[tone],
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-function Tile({
-  label,
-  value,
-  sub,
-}: {
-  label: string;
-  value: ReactNode;
-  sub?: string | undefined;
-}) {
-  return (
-    <div className="rounded-lg border bg-background/40 p-3">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-      {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
-    </div>
-  );
-}
-
-function Section({
-  title,
-  note,
-  children,
-}: {
-  title: string;
-  note?: string | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">
-          {title}
-          {note && <span className="ml-2 text-sm font-normal text-muted-foreground">{note}</span>}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
-  );
-}
-
-function runTone(status: IngestRun["status"]): Tone {
-  return status === "success" ? "ok" : status === "failed" ? "bad" : "warn";
+function runTone(status: string): Tone {
+  return toneForStatus(status);
 }
 
 /** Re-renders every few seconds so "3m ago" labels keep moving between refetches. */
@@ -342,8 +283,9 @@ function PlatformHealthTab({
     hour12: true,
   });
   const ottLatest = stats?.ottReleaseScraper?.latestRun ?? null;
-  const activeKeysCount = stats?.deepseekKeysToday.filter((k) => k.last_hour > 0).length ?? 0;
-  const totalDeepseekKeys = stats?.deepseekKeysToday.length ?? 0;
+  const configuredKeys = stats?.configuredAiKeys ?? [];
+  const geminiKeysCount = configuredKeys.filter((k) => k.provider === "gemini").length;
+  const activeKeysCount = configuredKeys.filter((k) => k.requests > 0).length;
   const totalAnalysedToday = stats
     ? (stats.analysedTodayUtc.ollama ?? 0) +
       stats.analysedTodayUtc.deepseek +
@@ -363,10 +305,10 @@ function PlatformHealthTab({
           </div>
           <p className="text-sm text-muted-foreground">
             {inScrapingWindow
-              ? "Announcement AI analysis is paused so all 12 DeepSeek keys are dedicated to OTT scraping (10 workers) and PVR disambiguation (1+1)."
+              ? "Announcement AI analysis is paused during the 00:00–01:00 UTC scraping window. OTT harvest runs on Gemini primary + backup (DeepSeek retired)."
               : stats?.ollamaModel
-                ? `Local Ollama (${stats.ollamaModel}) primary on announcement analysis, with Gemini and Claude backups.`
-                : "Unified 12-key DeepSeek pool active on announcement analysis, with Gemini and Claude backups."}
+                ? `Local Ollama (${stats.ollamaModel}) primary on announcements; Gemini (${geminiKeysCount || 1} key${geminiKeysCount === 1 ? "" : "s"}) primary on OTT harvest & backup on announcements, with Claude capped backup.`
+                : `Gemini (${geminiKeysCount || 1} key${geminiKeysCount === 1 ? "" : "s"}) active across OTT harvest and announcements, with Claude capped backup (DeepSeek retired).`}
           </p>
         </div>
         <div className="flex items-center gap-2 rounded-lg border bg-background/80 px-3 py-2 text-xs text-muted-foreground">
@@ -399,9 +341,9 @@ function PlatformHealthTab({
               sub={`${q.due} waiting · ${q.later} retry · ${q.failed} failed`}
             />
             <Tile
-              label="Unified key pool"
-              value={`${totalDeepseekKeys} DeepSeek`}
-              sub={`${activeKeysCount} active last hour · Gemini + Claude backups`}
+              label="Active AI pool"
+              value={`${configuredKeys.length} keys`}
+              sub={`${activeKeysCount} used today · DeepSeek retired`}
             />
             <Tile
               label="OTT scraper (latest)"
@@ -443,20 +385,24 @@ function PlatformHealthTab({
           <div className="grid gap-4 lg:grid-cols-5">
             <div className="space-y-4 lg:col-span-2">
               <Section title="Provider mix today" note="(UTC)">
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                   <Tile
                     label="Ollama"
                     value={stats.analysedTodayUtc.ollama ?? 0}
                     sub={stats.ollamaModel ?? "local"}
                   />
-                  <Tile label="DeepSeek" value={stats.analysedTodayUtc.deepseek} sub="12 keys" />
-                  <Tile label="Gemini" value={stats.analysedTodayUtc.gemini} sub="1st backup" />
+                  <Tile label="Gemini" value={stats.analysedTodayUtc.gemini} sub={`${geminiKeysCount || 1} key${geminiKeysCount === 1 ? "" : "s"} · primary/backup`} />
                   <Tile
                     label="Claude"
                     value={stats.analysedTodayUtc.claude}
                     sub={`cap ${q.claudeDailyLimit}/d`}
                   />
                 </div>
+                {stats.analysedTodayUtc.deepseek > 0 && (
+                  <div className="mt-2 text-xs text-muted-foreground">
+                    Legacy DeepSeek today: <span className="tabular-nums font-medium">{stats.analysedTodayUtc.deepseek}</span> (retired)
+                  </div>
+                )}
                 <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
                   <span>Claude daily budget used</span>
                   <span className="tabular-nums font-medium text-foreground">{claudePct}%</span>
@@ -466,10 +412,28 @@ function PlatformHealthTab({
                   <div className="mt-4 border-t pt-3">
                     <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                       <Cpu className="size-3.5" />
-                      <span>Gemini fallback sequence</span>
+                      <span>Announcement Gemini fallback sequence</span>
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {stats.geminiModelSequence.map((model, idx) => (
+                        <span
+                          key={model}
+                          className="inline-flex items-center rounded border bg-muted/40 px-1.5 py-0.5 font-mono text-[11px]"
+                        >
+                          {idx + 1}. {model}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {stats.ottGeminiModelSequence && stats.ottGeminiModelSequence.length > 0 && (
+                  <div className="mt-3 border-t pt-3">
+                    <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                      <Cpu className="size-3.5" />
+                      <span>OTT harvest Gemini model rotation</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {stats.ottGeminiModelSequence.map((model, idx) => (
                         <span
                           key={model}
                           className="inline-flex items-center rounded border bg-muted/40 px-1.5 py-0.5 font-mono text-[11px]"
@@ -495,49 +459,74 @@ function PlatformHealthTab({
             </div>
 
             <div className="lg:col-span-3">
-              <Section title="Unified 12-key DeepSeek pool" note="today UTC">
-                {stats.deepseekKeysToday.length > 0 ? (
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                    {stats.deepseekKeysToday.map((k) => {
-                      const keyNum = Number(/^KEY(\d+)$/i.exec(k.key)?.[1] ?? 0);
-                      const roleLabel =
-                        keyNum >= 11 ? "PVR 1+1 · OTT backup" : keyNum >= 1 ? "OTT primary" : "Unified pool";
-                      const statusTone: Tone = inScrapingWindow
-                        ? "warn"
-                        : k.last_hour > 0
-                          ? "ok"
-                          : q.due > 0
+              <Section title="Active AI key pool" note="today UTC · DeepSeek retired">
+                {configuredKeys.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    {configuredKeys.map((k) => {
+                      const statusTone: Tone =
+                        k.failures > 0
+                          ? "bad"
+                          : k.errors > 0
                             ? "warn"
-                            : "ok";
-                      const statusText = inScrapingWindow
-                        ? "scraping"
-                        : k.last_hour > 0
-                          ? "active"
-                          : "idle";
+                            : inScrapingWindow && k.provider === "ollama"
+                              ? "warn"
+                              : "ok";
+                      const statusText =
+                        k.failures > 0
+                          ? "failing"
+                          : k.errors > 0
+                            ? "degraded"
+                            : inScrapingWindow && k.provider === "ollama"
+                              ? "paused"
+                              : k.requests > 0
+                                ? "active"
+                                : "ready";
 
                       return (
                         <div
-                          key={k.key}
+                          key={`${k.provider}:${k.key}`}
                           className="flex flex-col justify-between gap-2 rounded-lg border bg-background/60 p-3"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono text-xs font-semibold">{k.key}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-semibold capitalize">{k.provider}</span>
+                              <span className="rounded border bg-muted/40 px-1.5 py-0.5 font-mono text-[11px]">
+                                {k.key}
+                              </span>
+                            </div>
                             <Pill tone={statusTone}>{statusText}</Pill>
                           </div>
-                          <div className="flex items-baseline justify-between text-xs">
-                            <span className="text-muted-foreground">Today / 1h</span>
-                            <span className="tabular-nums font-medium">
-                              {k.n} <span className="text-muted-foreground">/ {k.last_hour}</span>
-                            </span>
+                          <div className="grid grid-cols-3 gap-2 text-xs">
+                            <div>
+                              <span className="text-muted-foreground">Requests </span>
+                              <span className="tabular-nums font-medium">{k.requests}</span>
+                            </div>
+                            <div>
+                              <span className="text-muted-foreground">Errors </span>
+                              <span className="tabular-nums font-medium">{k.errors}</span>
+                            </div>
+                            <div>
+                              <span className="text-muted-foreground">Failures </span>
+                              <span className="tabular-nums font-medium">{k.failures}</span>
+                            </div>
                           </div>
-                          <div className="text-[11px] text-muted-foreground">{roleLabel}</div>
+                          <div className="flex flex-wrap gap-1">
+                            {k.pipelines.map((p) => (
+                              <span
+                                key={p}
+                                className="rounded bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                              >
+                                {p}
+                              </span>
+                            ))}
+                          </div>
                         </div>
                       );
                     })}
                   </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    No DeepSeek key usage recorded today.
+                    No active AI keys reported for today.
                   </p>
                 )}
               </Section>
@@ -930,12 +919,4 @@ function formatUtcDay(day: string): string {
     day: "numeric",
   });
 }
-function EmptyRow({ cols, children }: { cols: number; children: ReactNode }) {
-  return (
-    <TableRow>
-      <TableCell colSpan={cols} className="text-muted-foreground">
-        {children}
-      </TableCell>
-    </TableRow>
-  );
-}
+

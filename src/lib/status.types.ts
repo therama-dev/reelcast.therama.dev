@@ -41,6 +41,8 @@ export type AnnouncementStats = {
   ollamaModel?: string | null;
   configuredAiKeys?: ConfiguredAiKey[];
   geminiModelSequence?: string[];
+  ottGeminiModelSequence?: string[];
+  deepseekRetired?: boolean;
   tmdbSuggestions?: {
     lowConfidence: number;
     pending: number;

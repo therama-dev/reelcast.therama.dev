@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { BarChart3, Clapperboard, Film, Newspaper, Star, Tv } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { DAY_OPTIONS, Section, Tile as KpiTile } from "@/components/StatusPrimitives";
 import {
   ChartContainer,
   ChartLegend,
@@ -39,14 +40,6 @@ export const Route = createFileRoute("/stats")({
   }),
   component: PublicStatsPage,
 });
-
-const DAY_OPTIONS: { value: AnalyticsDays; label: string }[] = [
-  { value: "7", label: "7d" },
-  { value: "14", label: "14d" },
-  { value: "30", label: "30d" },
-  { value: "90", label: "90d" },
-  { value: "all", label: "All" },
-];
 
 const waveConfig = {
   ottMovies: { label: "OTT movies", color: "#38bdf8" },
@@ -85,53 +78,6 @@ function fmtDayFull(day: string): string {
 
 function fmtCategory(value: string): string {
   return value.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function KpiTile({
-  icon,
-  label,
-  value,
-  sub,
-}: {
-  icon: ReactNode;
-  label: string;
-  value: ReactNode;
-  sub?: string;
-}) {
-  return (
-    <Card className="bg-card/70">
-      <CardContent className="p-4">
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>{label}</span>
-          {icon}
-        </div>
-        <div className="mt-2 text-2xl font-bold tabular-nums">{value}</div>
-        {sub && <div className="mt-1 text-xs text-muted-foreground">{sub}</div>}
-      </CardContent>
-    </Card>
-  );
-}
-
-function Section({
-  title,
-  note,
-  children,
-}: {
-  title: string;
-  note?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">
-          {title}
-          {note && <span className="ml-2 text-sm font-normal text-muted-foreground">{note}</span>}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
-  );
 }
 
 function PublicStatsPage() {

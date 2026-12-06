@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   Area,
   AreaChart,
@@ -13,7 +13,7 @@ import {
 } from "recharts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DAY_OPTIONS, Pill, Section, Tile as KpiCard } from "@/components/StatusPrimitives";
 import {
   ChartContainer,
   ChartLegend,
@@ -32,75 +32,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { analyticsQuery } from "@/lib/queries";
-import { ago, type AnalyticsDays, type Tone } from "@/lib/status.types";
-import { cn } from "@/lib/utils";
-
-const toneCls: Record<Tone, string> = {
-  ok: "border-emerald-500/30 bg-emerald-500/15 text-emerald-300",
-  warn: "border-amber-500/30 bg-amber-500/15 text-amber-300",
-  bad: "border-red-500/30 bg-red-500/15 text-red-300",
-};
-
-const DAY_OPTIONS: { value: AnalyticsDays; label: string }[] = [
-  { value: "7", label: "7d" },
-  { value: "14", label: "14d" },
-  { value: "30", label: "30d" },
-  { value: "90", label: "90d" },
-  { value: "all", label: "All" },
-];
-
-function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold",
-        toneCls[tone],
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-function KpiCard({
-  label,
-  value,
-  sub,
-}: {
-  label: string;
-  value: ReactNode;
-  sub?: string | undefined;
-}) {
-  return (
-    <div className="rounded-lg border bg-background/40 p-3.5">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-      {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
-    </div>
-  );
-}
-
-function Section({
-  title,
-  note,
-  children,
-}: {
-  title: string;
-  note?: string | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">
-          {title}
-          {note && <span className="ml-2 text-sm font-normal text-muted-foreground">{note}</span>}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
-  );
-}
+import { ago, type AnalyticsDays } from "@/lib/status.types";
 
 function fmtCompact(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;

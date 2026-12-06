@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DAY_OPTIONS, EmptyRow, Pill, Section, Tile, toneForStatus } from "@/components/StatusPrimitives";
 import {
   ChartContainer,
   ChartLegend,
@@ -23,9 +23,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { analyticsQuery } from "@/lib/queries";
-import type { AnalyticsDays, OttReleaseScraperStatus, StatusResult, Tone } from "@/lib/status.types";
+import type { AnalyticsDays, OttReleaseScraperStatus, StatusResult } from "@/lib/status.types";
 import { ago } from "@/lib/status.types";
-import { cn } from "@/lib/utils";
 
 /** Legacy URL retained so existing bookmarks open the OTT harvesting tab. */
 export const Route = createFileRoute("/ott-status")({
@@ -40,20 +39,6 @@ export const Route = createFileRoute("/ott-status")({
   }),
   component: () => null,
 });
-
-const toneClass: Record<Tone, string> = {
-  ok: "border-emerald-500/30 bg-emerald-500/15 text-emerald-300",
-  warn: "border-amber-500/30 bg-amber-500/15 text-amber-300",
-  bad: "border-red-500/30 bg-red-500/15 text-red-300",
-};
-
-const DAY_OPTIONS: { value: AnalyticsDays; label: string }[] = [
-  { value: "7", label: "7d" },
-  { value: "14", label: "14d" },
-  { value: "30", label: "30d" },
-  { value: "90", label: "90d" },
-  { value: "all", label: "All" },
-];
 
 const platformConfig = {
   movies: { label: "Movies", color: "#a78bfa" },
@@ -70,65 +55,6 @@ const upcomingWaveConfig = {
   ottTv: { label: "OTT TV", color: "#a78bfa" },
   theatrical: { label: "Theatrical", color: "#f59e0b" },
 } satisfies ChartConfig;
-
-function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold",
-        toneClass[tone],
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-function Tile({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
-  return (
-    <div className="rounded-lg border bg-background/40 p-3">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-      {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
-    </div>
-  );
-}
-
-function Section({
-  title,
-  note,
-  children,
-}: {
-  title: string;
-  note?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">
-          {title}
-          {note && <span className="ml-2 text-sm font-normal text-muted-foreground">{note}</span>}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
-  );
-}
-
-function toneForStatus(status: string): Tone {
-  return status === "success" ? "ok" : status === "failed" ? "bad" : "warn";
-}
-
-function EmptyRow({ cols, children }: { cols: number; children: ReactNode }) {
-  return (
-    <TableRow>
-      <TableCell colSpan={cols} className="text-muted-foreground">
-        {children}
-      </TableCell>
-    </TableRow>
-  );
-}
 
 function fmtDurationSec(sec: number | null): string {
   if (sec === null || Number.isNaN(sec)) return "—";
@@ -240,7 +166,7 @@ export function OttStatusPanel({ data, now }: { data: StatusResult; now: number 
             </div>
           </div>
 
-          <Section title="Harvest funnel · latest run" note="10 parallel OTT workers · 12-key pool">
+          <Section title="Harvest funnel · latest run" note="Gemini primary + backup · DeepSeek retired">
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <Tile label="Discovered" value={run.articlesDiscovered} sub="feed & sitemap items" />
               <Tile
@@ -392,16 +318,33 @@ export function OttStatusPanel({ data, now }: { data: StatusResult; now: number 
             <Section title="AI model usage · latest run" note={`run #${run.id}`}>
               <div className="mb-3 flex flex-wrap gap-2 text-xs">
                 <span className="rounded border bg-muted/40 px-2 py-1">
-                  DeepSeek: <strong>{run.deepseekRequests}</strong> req ·{" "}
-                  <strong>{run.deepseekRetries}</strong> retries
-                </span>
-                <span className="rounded border bg-muted/40 px-2 py-1">
                   Gemini: <strong>{run.geminiRequests}</strong> req
                 </span>
-                <span className="rounded border bg-muted/40 px-2 py-1">
-                  Claude: <strong>{run.claudeRequests}</strong> req
-                </span>
+                {run.claudeRequests > 0 && (
+                  <span className="rounded border bg-muted/40 px-2 py-1">
+                    Claude: <strong>{run.claudeRequests}</strong> req
+                  </span>
+                )}
+                {run.deepseekRequests > 0 && (
+                  <span className="rounded border bg-muted/40 px-2 py-1 text-muted-foreground">
+                    DeepSeek (retired): <strong>{run.deepseekRequests}</strong> req ·{" "}
+                    <strong>{run.deepseekRetries}</strong> retries
+                  </span>
+                )}
               </div>
+              {data.stats?.ottGeminiModelSequence && data.stats.ottGeminiModelSequence.length > 0 && (
+                <div className="mb-3 flex flex-wrap items-center gap-1 text-[11px]">
+                  <span className="mr-1 text-muted-foreground">Models:</span>
+                  {data.stats.ottGeminiModelSequence.map((model, idx) => (
+                    <span
+                      key={model}
+                      className="inline-flex items-center rounded border bg-muted/40 px-1.5 py-0.5 font-mono"
+                    >
+                      {idx + 1}. {model}
+                    </span>
+                  ))}
+                </div>
+              )}
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
