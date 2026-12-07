@@ -57,17 +57,20 @@ export const Route = createFileRoute("/")({
   },
   head: () => ({
     meta: [
-      { title: "Film and streaming articles — Reelcast" },
+      { title: "Reelcast — Indian OTT Releases, Theatrical Listings & Film News" },
       {
         name: "description",
         content:
-          "Latest film and streaming articles from entertainment news sources, with AI summaries.",
+          "Track city-wise Indian theatrical movies, OTT release calendars, ratings, and AI-summarized entertainment news.",
       },
-      { property: "og:title", content: "Film and streaming articles — Reelcast" },
+      { property: "og:title", content: "Reelcast — Indian OTT Releases, Theatrical Listings & Film News" },
       {
         property: "og:description",
-        content: "Latest film and streaming articles from around the web, with AI summaries.",
+        content:
+          "Track city-wise Indian theatrical movies, OTT release calendars, ratings, and AI-summarized entertainment news.",
       },
+      { property: "og:image", content: "https://reelcast.therama.dev/fb_poster_v1.png" },
+      { name: "twitter:image", content: "https://reelcast.therama.dev/fb_poster_v1.png" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

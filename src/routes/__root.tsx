@@ -91,6 +91,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "City-wise movies in theatres and a release calendar for theatres and streaming.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:site_name", content: "Reelcast" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [

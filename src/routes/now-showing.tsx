@@ -24,14 +24,19 @@ export const Route = createFileRoute("/now-showing")({
   },
   head: () => ({
     meta: [
-      { title: "Now showing in theatres by city — Reelcast" },
+      { title: "Now Showing in Theatres — Reelcast" },
       {
         name: "description",
         content:
-          "Movies running in theatres right now in Bengaluru, Hyderabad, Chennai, Mumbai and Delhi.",
+          "City-wise Indian theatrical movie listings with ratings, trailers, and release dates.",
       },
-      { property: "og:title", content: "Now showing in theatres — Reelcast" },
-      { property: "og:description", content: "City-wise movies running in theatres right now." },
+      { property: "og:title", content: "Now Showing in Theatres — Reelcast" },
+      {
+        property: "og:description",
+        content: "City-wise Indian theatrical movie listings with ratings, trailers, and release dates.",
+      },
+      { property: "og:image", content: "https://reelcast.therama.dev/fb_poster_v1.png" },
+      { name: "twitter:image", content: "https://reelcast.therama.dev/fb_poster_v1.png" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

@@ -22,16 +22,18 @@ export const Route = createFileRoute("/ott")({
   loader: () => getOttReleases(),
   head: () => ({
     meta: [
-      { title: "OTT release calendar — Reelcast" },
+      { title: "OTT Release Calendar — Reelcast" },
       {
         name: "description",
-        content: "Indian OTT release dates with publisher evidence, TMDB artwork and ratings.",
+        content: "Upcoming and new Indian OTT streaming releases across Netflix, Prime Video, JioHotstar, ZEE5, SonyLIV & more.",
       },
-      { property: "og:title", content: "OTT release calendar — Reelcast" },
+      { property: "og:title", content: "OTT Release Calendar — Reelcast" },
       {
         property: "og:description",
-        content: "Streaming release dates by platform, with supporting source articles.",
+        content: "Upcoming and new Indian OTT streaming releases across Netflix, Prime Video, JioHotstar, ZEE5, SonyLIV & more.",
       },
+      { property: "og:image", content: "https://reelcast.therama.dev/fb_poster_v1.png" },
+      { name: "twitter:image", content: "https://reelcast.therama.dev/fb_poster_v1.png" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
