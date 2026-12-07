@@ -1,63 +1,60 @@
-import { useQuery } from "@tanstack/react-query";
-import BrandIcon, { type BrandName } from "@/components/BrandIcon";
+import BrandIcon from "@/components/BrandIcon";
 import { DigestLink } from "@/components/DigestLink";
-import { FALLBACK_SOCIAL_LINKS, getSocialLinks } from "@/lib/social.functions";
 
-// Same footer as apps.therama.dev (src/pages/Portfolio.tsx), in this site's theme colours.
-const PROFILE = { name: "Rama Subba Reddy, therama.dev", website: "https://therama.dev" };
-
-const SOCIAL_BRANDS: Record<string, BrandName> = {
-  github: "github",
-  twitter: "twitter",
-  x: "twitter",
-  linkedin: "linkedin",
-  facebook: "facebook",
-  instagram: "instagram",
-  youtube: "youtube",
-  npm: "npm",
-};
+const INSTAGRAM_URL = "https://www.instagram.com/reelcast2026/";
+const FACEBOOK_URL = "https://www.facebook.com/profile.php?id=1438138666054869";
 
 export function SiteFooter() {
-  const { data: links = FALLBACK_SOCIAL_LINKS } = useQuery({
-    queryKey: ["social-links"],
-    queryFn: () => getSocialLinks(),
-    staleTime: 1000 * 60 * 60,
-  });
+  const year = new Date().getFullYear();
 
   return (
     <footer className="mt-16 border-t bg-card">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-foreground">{PROFILE.name}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Built and maintained by{" "}
-            <a href={PROFILE.website} className="text-primary hover:underline">
-              therama.dev
-            </a>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <p className="text-sm text-muted-foreground">
+          © {year} <span className="font-semibold text-foreground">Reelcast</span> from{" "}
+          <a
+            href="https://therama.dev"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-primary hover:underline"
+          >
+            therama
+          </a>
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2.5">
           <DigestLink label="Subscribe to digest" />
-          <ul className="flex items-center gap-2" aria-label="therama.dev on social media">
-            {links.map((link) => {
-              const brand = SOCIAL_BRANDS[link.platform.toLowerCase()];
-              if (!brand) return null;
-              return (
-                <li key={link.url}>
-                  <a
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer me"
-                    aria-label={`${link.label} (opens in new tab)`}
-                    title={link.label}
-                    className="flex h-10 w-10 items-center justify-center rounded-lg border bg-background text-muted-foreground transition-colors duration-200 hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <BrandIcon brand={brand} size={17} />
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
+
+          <span
+            aria-disabled="true"
+            title="WhatsApp channel coming soon"
+            className="inline-flex shrink-0 cursor-not-allowed items-center gap-1.5 rounded-full border border-dashed px-3 py-1.5 text-sm font-medium text-muted-foreground/70"
+          >
+            <BrandIcon brand="whatsapp" size={15} />
+            <span>WhatsApp (soon)</span>
+          </span>
+
+          <a
+            href={INSTAGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Reelcast on Instagram (opens in new tab)"
+            title="Reelcast on Instagram"
+            className="flex h-9 w-9 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <BrandIcon brand="instagram" size={16} />
+          </a>
+
+          <a
+            href={FACEBOOK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Reelcast on Facebook (opens in new tab)"
+            title="Reelcast on Facebook"
+            className="flex h-9 w-9 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <BrandIcon brand="facebook" size={16} />
+          </a>
         </div>
       </div>
     </footer>
