@@ -2,6 +2,7 @@ import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { DigestLink } from "@/components/DigestLink";
 import { NewsCard } from "@/components/NewsCard";
 import type { ArticleStatus } from "@/lib/movies.functions";
 import {
@@ -101,10 +102,15 @@ function ArticlesPage() {
       <p className="mb-2 text-sm font-semibold uppercase tracking-[0.25em] text-accent">
         From the press
       </p>
-      <h1 className="font-display text-4xl font-bold sm:text-5xl">Articles</h1>
-      <p className="mt-2 text-muted-foreground">
-        Film and streaming headlines from entertainment news sources.
-      </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-4xl font-bold sm:text-5xl">Articles</h1>
+          <p className="mt-2 text-muted-foreground">
+            Film and streaming headlines from entertainment news sources.
+          </p>
+        </div>
+        <DigestLink label="Subscribe to digest" />
+      </div>
 
       <div role="tablist" aria-label="Articles" className="mt-6 flex gap-1 border-b">
         {TABS.map((t) => {

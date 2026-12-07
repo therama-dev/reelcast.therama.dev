@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import BrandIcon, { type BrandName } from "@/components/BrandIcon";
+import { DigestLink } from "@/components/DigestLink";
 import { FALLBACK_SOCIAL_LINKS, getSocialLinks } from "@/lib/social.functions";
 
 // Same footer as apps.therama.dev (src/pages/Portfolio.tsx), in this site's theme colours.
@@ -35,26 +36,29 @@ export function SiteFooter() {
             </a>
           </p>
         </div>
-        <ul className="flex items-center gap-2" aria-label="therama.dev on social media">
-          {links.map((link) => {
-            const brand = SOCIAL_BRANDS[link.platform.toLowerCase()];
-            if (!brand) return null;
-            return (
-              <li key={link.url}>
-                <a
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer me"
-                  aria-label={`${link.label} (opens in new tab)`}
-                  title={link.label}
-                  className="flex h-10 w-10 items-center justify-center rounded-lg border bg-background text-muted-foreground transition-colors duration-200 hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <BrandIcon brand={brand} size={17} />
-                </a>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="flex flex-wrap items-center gap-3">
+          <DigestLink label="Subscribe to digest" />
+          <ul className="flex items-center gap-2" aria-label="therama.dev on social media">
+            {links.map((link) => {
+              const brand = SOCIAL_BRANDS[link.platform.toLowerCase()];
+              if (!brand) return null;
+              return (
+                <li key={link.url}>
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer me"
+                    aria-label={`${link.label} (opens in new tab)`}
+                    title={link.label}
+                    className="flex h-10 w-10 items-center justify-center rounded-lg border bg-background text-muted-foreground transition-colors duration-200 hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <BrandIcon brand={brand} size={17} />
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </div>
     </footer>
   );
