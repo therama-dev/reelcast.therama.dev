@@ -92,6 +92,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "Reelcast" },
+      { property: "article:publisher", content: "https://www.facebook.com/reelcast2026" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
