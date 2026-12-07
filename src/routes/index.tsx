@@ -3,6 +3,7 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { NewsCard } from "@/components/NewsCard";
+import { SocialLinks } from "@/components/SocialLinks";
 import type { ArticleStatus } from "@/lib/movies.functions";
 import {
   announcementsQuery,
@@ -100,16 +101,18 @@ function ArticlesPage() {
   const first = (page - 1) * per + 1;
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-10">
-      <p className="mb-2 text-sm font-semibold uppercase tracking-[0.25em] text-accent">
-        From the press
-      </p>
-      <div>
-        <h1 className="font-display text-4xl font-bold sm:text-5xl">Articles</h1>
-        <p className="mt-2 text-muted-foreground">
-          Film and streaming headlines from entertainment news sources.
-        </p>
-      </div>
+    <main className="mx-auto max-w-6xl px-4 py-10">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0">
+          <p className="mb-2 text-sm font-semibold uppercase tracking-[0.25em] text-accent">
+            From the press
+          </p>
+          <div>
+            <h1 className="font-display text-4xl font-bold sm:text-5xl">Articles</h1>
+            <p className="mt-2 text-muted-foreground">
+              Film and streaming headlines from entertainment news sources.
+            </p>
+          </div>
 
       <div role="tablist" aria-label="Articles" className="mt-6 flex gap-1 border-b">
         {TABS.map((t) => {
@@ -213,6 +216,24 @@ function ArticlesPage() {
           Last <ChevronsRight className="size-4" />
         </PageLink>
       </nav>
+        </div>
+
+        <aside className="lg:sticky lg:top-24 lg:self-start">
+          <section className="rounded-xl border bg-card p-5">
+            <h2 className="text-sm font-semibold text-foreground">About</h2>
+            <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+              Indian film &amp; OTT news from entertainment publications, with AI summaries and a link to every
+              original story.{" "}
+              <Link to="/about" className="text-primary hover:underline">
+                Learn more
+              </Link>
+            </p>
+            <div className="mt-4">
+              <SocialLinks />
+            </div>
+          </section>
+        </aside>
+      </div>
     </main>
   );
 }
