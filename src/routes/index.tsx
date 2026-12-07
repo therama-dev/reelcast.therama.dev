@@ -101,9 +101,9 @@ function ArticlesPage() {
   const first = (page - 1) * per + 1;
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10">
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0">
+    <main className="mx-auto max-w-7xl px-4 py-10">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <section aria-label="Articles" className="mx-auto w-full max-w-3xl">
           <p className="mb-2 text-sm font-semibold uppercase tracking-[0.25em] text-accent">
             From the press
           </p>
@@ -216,22 +216,22 @@ function ArticlesPage() {
           Last <ChevronsRight className="size-4" />
         </PageLink>
       </nav>
-        </div>
+        </section>
 
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <section className="rounded-xl border bg-card p-5">
-            <h2 className="text-sm font-semibold text-foreground">About</h2>
-            <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+        <aside className="hidden lg:block" aria-label="About">
+          <div className="sticky top-20 space-y-6">
+            <div className="rounded-lg border p-4 text-sm text-muted-foreground">
+              <h2 className="mb-2 font-semibold text-foreground">About</h2>
               Indian film &amp; OTT news from entertainment publications, with AI summaries and a link to every
               original story.{" "}
-              <Link to="/about" className="text-primary hover:underline">
+              <Link to="/about" className="font-medium text-primary hover:underline">
                 Learn more
               </Link>
-            </p>
-            <div className="mt-4">
-              <SocialLinks />
+              <div className="mt-3">
+                <SocialLinks />
+              </div>
             </div>
-          </section>
+          </div>
         </aside>
       </div>
     </main>
