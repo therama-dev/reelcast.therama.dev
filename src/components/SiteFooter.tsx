@@ -2,7 +2,7 @@ import BrandIcon from "@/components/BrandIcon";
 import { TELEGRAM_DIGEST_URL } from "@/components/DigestLink";
 
 const INSTAGRAM_URL = "https://www.instagram.com/reelcast2026/";
-const FACEBOOK_URL = "https://www.facebook.com/profile.php?id=1438138666054869";
+const FACEBOOK_URL = "https://www.facebook.com/reelcast2026";
 
 export function SiteFooter() {
   const year = new Date().getFullYear();
