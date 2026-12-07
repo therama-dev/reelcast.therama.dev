@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { Clapperboard, Search } from "lucide-react";
-import { DigestLink } from "@/components/DigestLink";
 
 const linkCls =
   "rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground";
@@ -60,7 +59,6 @@ export function SiteHeader() {
           <Link to="/stats" className={linkCls} activeProps={{ className: activeCls }}>
             Stats
           </Link>
-          <DigestLink label="Digest" className="ml-1" iconSize={14} />
         </nav>
       </div>
     </header>
