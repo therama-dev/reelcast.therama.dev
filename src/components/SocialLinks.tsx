@@ -4,7 +4,7 @@ import { TELEGRAM_DIGEST_URL } from "@/components/DigestLink";
 export const INSTAGRAM_URL = "https://www.instagram.com/reelcast2026/";
 export const FACEBOOK_URL = "https://www.facebook.com/reelcast2026";
 export const THREADS_URL = "https://www.threads.net/@reelcast2026";
-export const BLUESKY_URL = "https://bsky.app/profile/reelcast2026.bsky.social";
+export const BLUESKY_URL = "https://bsky.app/profile/reelcast.therama.dev";
 
 const ICON_BTN_CLS =
   "flex h-9 w-9 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
