@@ -422,6 +422,88 @@ export type PublicStatsResult = {
   error?: string;
 };
 
+export type VisitorAnalyticsData = {
+  windowDays: number | null;
+  overview: {
+    uniqueVisitors: number;
+    totalPageviews: number;
+    totalSessions: number;
+    countriesCount: number;
+    activeLast24h: number;
+    newVisitors: number;
+  };
+  daily: { day: string; visitors: number; pageviews: number }[];
+  byCountry: { country: string; visitors: number; pageviews: number }[];
+  byCity: { city: string; country: string; visitors: number; pageviews: number }[];
+  bySource: { source: string; visitors: number; pageviews: number }[];
+  byDevice: { device: string; visitors: number; pageviews: number }[];
+  byBrowser: { browser: string; visitors: number; pageviews: number }[];
+  topPages: { path: string; visitors: number; pageviews: number }[];
+  recentVisitors: {
+    visitorId: string;
+    country: string | null;
+    city: string | null;
+    region: string | null;
+    deviceType: string | null;
+    browser: string | null;
+    os: string | null;
+    firstUtmSource: string | null;
+    lastPath: string | null;
+    sessionCount: number;
+    pageviewCount: number;
+    firstSeenAt: string;
+    lastSeenAt: string;
+  }[];
+};
+
+export type VisitorAnalyticsResult = {
+  visitors: VisitorAnalyticsData | null;
+  fetchedAt: string;
+  error?: string;
+};
+
+export type SocialHourlyRow = {
+  day: string;
+  hour: number;
+  facebook: number;
+  instagram: number;
+  threads: number;
+  bluesky: number;
+  telegram: number;
+  slack: number;
+  total: number;
+};
+
+export type SocialAnalyticsData = {
+  windowDays: number | null;
+  configuredDestinations: string[];
+  byDestination: {
+    destination: string;
+    sent: number;
+    pending: number;
+    failed: number;
+    total: number;
+    lastSentAt: string | null;
+  }[];
+  hourlyByDay: SocialHourlyRow[];
+  recentDeliveries: {
+    id: string;
+    destination: string;
+    eventType: string;
+    status: string;
+    attempts: number;
+    lastError: string | null;
+    sentAt: string | null;
+    createdAt: string;
+  }[];
+};
+
+export type SocialAnalyticsResult = {
+  social: SocialAnalyticsData | null;
+  fetchedAt: string;
+  error?: string;
+};
+
 export type Tone = "ok" | "warn" | "bad";
 
 /** Working / idle / stuck. Stuck = items due while nothing was analysed for 15 min (or 3 sweeps, if longer). */

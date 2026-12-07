@@ -24,8 +24,10 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ActorTmdbIdRouteImport } from './routes/actor.$tmdbId'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
 import { Route as ApiAnalyticsRouteImport } from './routes/api/analytics'
+import { Route as ApiSocialRouteImport } from './routes/api/social'
 import { Route as ApiStatusRouteImport } from './routes/api/status'
 import { Route as ApiTrackRouteImport } from './routes/api/track'
+import { Route as ApiVisitorsRouteImport } from './routes/api/visitors'
 import { Route as ArticleIdRouteImport } from './routes/article.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -103,6 +105,11 @@ const ApiAnalyticsRoute = ApiAnalyticsRouteImport.update({
   path: '/api/analytics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSocialRoute = ApiSocialRouteImport.update({
+  id: '/api/social',
+  path: '/api/social',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStatusRoute = ApiStatusRouteImport.update({
   id: '/api/status',
   path: '/api/status',
@@ -111,6 +118,11 @@ const ApiStatusRoute = ApiStatusRouteImport.update({
 const ApiTrackRoute = ApiTrackRouteImport.update({
   id: '/api/track',
   path: '/api/track',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVisitorsRoute = ApiVisitorsRouteImport.update({
+  id: '/api/visitors',
+  path: '/api/visitors',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArticleIdRoute = ArticleIdRouteImport.update({
@@ -135,8 +147,10 @@ export interface FileRoutesByFullPath {
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
   '/admin/login': typeof AdminLoginRoute
   '/api/analytics': typeof ApiAnalyticsRoute
+  '/api/social': typeof ApiSocialRoute
   '/api/status': typeof ApiStatusRoute
   '/api/track': typeof ApiTrackRoute
+  '/api/visitors': typeof ApiVisitorsRoute
   '/article/$id': typeof ArticleIdRoute
 }
 export interface FileRoutesByTo {
@@ -155,8 +169,10 @@ export interface FileRoutesByTo {
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
   '/admin/login': typeof AdminLoginRoute
   '/api/analytics': typeof ApiAnalyticsRoute
+  '/api/social': typeof ApiSocialRoute
   '/api/status': typeof ApiStatusRoute
   '/api/track': typeof ApiTrackRoute
+  '/api/visitors': typeof ApiVisitorsRoute
   '/article/$id': typeof ArticleIdRoute
 }
 export interface FileRoutesById {
@@ -176,8 +192,10 @@ export interface FileRoutesById {
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
   '/admin/login': typeof AdminLoginRoute
   '/api/analytics': typeof ApiAnalyticsRoute
+  '/api/social': typeof ApiSocialRoute
   '/api/status': typeof ApiStatusRoute
   '/api/track': typeof ApiTrackRoute
+  '/api/visitors': typeof ApiVisitorsRoute
   '/article/$id': typeof ArticleIdRoute
 }
 export interface FileRouteTypes {
@@ -198,8 +216,10 @@ export interface FileRouteTypes {
     | '/actor/$tmdbId'
     | '/admin/login'
     | '/api/analytics'
+    | '/api/social'
     | '/api/status'
     | '/api/track'
+    | '/api/visitors'
     | '/article/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -218,8 +238,10 @@ export interface FileRouteTypes {
     | '/actor/$tmdbId'
     | '/admin/login'
     | '/api/analytics'
+    | '/api/social'
     | '/api/status'
     | '/api/track'
+    | '/api/visitors'
     | '/article/$id'
   id:
     | '__root__'
@@ -238,8 +260,10 @@ export interface FileRouteTypes {
     | '/actor/$tmdbId'
     | '/admin/login'
     | '/api/analytics'
+    | '/api/social'
     | '/api/status'
     | '/api/track'
+    | '/api/visitors'
     | '/article/$id'
   fileRoutesById: FileRoutesById
 }
@@ -259,8 +283,10 @@ export interface RootRouteChildren {
   ActorTmdbIdRoute: typeof ActorTmdbIdRoute
   AdminLoginRoute: typeof AdminLoginRoute
   ApiAnalyticsRoute: typeof ApiAnalyticsRoute
+  ApiSocialRoute: typeof ApiSocialRoute
   ApiStatusRoute: typeof ApiStatusRoute
   ApiTrackRoute: typeof ApiTrackRoute
+  ApiVisitorsRoute: typeof ApiVisitorsRoute
   ArticleIdRoute: typeof ArticleIdRoute
 }
 
@@ -371,6 +397,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAnalyticsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/social': {
+      id: '/api/social'
+      path: '/api/social'
+      fullPath: '/api/social'
+      preLoaderRoute: typeof ApiSocialRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/status': {
       id: '/api/status'
       path: '/api/status'
@@ -383,6 +416,13 @@ declare module '@tanstack/react-router' {
       path: '/api/track'
       fullPath: '/api/track'
       preLoaderRoute: typeof ApiTrackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/visitors': {
+      id: '/api/visitors'
+      path: '/api/visitors'
+      fullPath: '/api/visitors'
+      preLoaderRoute: typeof ApiVisitorsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/article/$id': {
@@ -411,8 +451,10 @@ const rootRouteChildren: RootRouteChildren = {
   ActorTmdbIdRoute: ActorTmdbIdRoute,
   AdminLoginRoute: AdminLoginRoute,
   ApiAnalyticsRoute: ApiAnalyticsRoute,
+  ApiSocialRoute: ApiSocialRoute,
   ApiStatusRoute: ApiStatusRoute,
   ApiTrackRoute: ApiTrackRoute,
+  ApiVisitorsRoute: ApiVisitorsRoute,
   ArticleIdRoute: ArticleIdRoute,
 }
 export const routeTree = rootRouteImport

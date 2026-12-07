@@ -1,0 +1,264 @@
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
+import { EmptyRow, Pill, Section, Tile } from "@/components/StatusPrimitives";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { ago, type AnalyticsDays, type SocialAnalyticsResult } from "@/lib/status.types";
+
+const WINDOWS: { id: AnalyticsDays; label: string }[] = [
+  { id: "7", label: "7d" },
+  { id: "30", label: "30d" },
+  { id: "90", label: "90d" },
+  { id: "all", label: "All time" },
+];
+
+const PLATFORMS = ["facebook", "instagram", "threads", "bluesky", "telegram", "slack"] as const;
+
+const socialChartConfig = {
+  facebook: { label: "Facebook", color: "#1877F2" },
+  instagram: { label: "Instagram", color: "#E4405F" },
+  threads: { label: "Threads", color: "#a855f7" },
+  bluesky: { label: "Bluesky", color: "#0085FF" },
+  telegram: { label: "Telegram", color: "#26A5E4" },
+  slack: { label: "Slack", color: "#eab308" },
+} satisfies ChartConfig;
+
+function formatShortDay(day: string): string {
+  const [, month, date] = day.split("-");
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const m = Number(month);
+  return `${months[m - 1] ?? month} ${Number(date)}`;
+}
+
+export function StatusSocialPanel({ now }: { now: number }) {
+  const [days, setDays] = useState<AnalyticsDays>("30");
+  const [selectedDay, setSelectedDay] = useState<string>("latest");
+
+  const { data, isPending, isFetching, error } = useQuery<SocialAnalyticsResult>({
+    queryKey: ["status", "social", days],
+    queryFn: async () => {
+      const res = await fetch(`/api/social?days=${days}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return (await res.json()) as SocialAnalyticsResult;
+    },
+    refetchInterval: 30_000,
+  });
+
+  const social = data?.social ?? null;
+  const rows = social?.hourlyByDay ?? [];
+
+  const availableDays = useMemo(
+    () => Array.from(new Set(rows.map((r) => r.day))).sort((a, b) => a.localeCompare(b)),
+    [rows],
+  );
+  const latestDay = availableDays[availableDays.length - 1] ?? "";
+  const activeDay =
+    selectedDay === "latest"
+      ? latestDay
+      : selectedDay === "all" || availableDays.includes(selectedDay)
+        ? selectedDay
+        : latestDay;
+
+  const chartData = useMemo(() => {
+    const filtered = activeDay === "all" ? [...rows].reverse() : rows.filter((r) => r.day === activeDay);
+    return filtered.map((r) => ({
+      ...r,
+      label:
+        activeDay === "all"
+          ? `${formatShortDay(r.day)} ${String(r.hour).padStart(2, "0")}:00`
+          : `${String(r.hour).padStart(2, "0")}:00`,
+    }));
+  }, [rows, activeDay]);
+
+  const activePlatforms = useMemo(() => {
+    const configured = new Set(social?.configuredDestinations ?? []);
+    const withData = new Set((social?.byDestination ?? []).map((d) => d.destination));
+    return PLATFORMS.filter((p) => configured.has(p) || withData.has(p));
+  }, [social]);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5">
+          {WINDOWS.map((w) => (
+            <Button
+              key={w.id}
+              type="button"
+              size="sm"
+              variant={days === w.id ? "default" : "outline"}
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setDays(w.id)}
+            >
+              {w.label}
+            </Button>
+          ))}
+        </div>
+        {isFetching && <span className="text-xs text-muted-foreground">Refreshing…</span>}
+      </div>
+
+      {(error || data?.error) && (
+        <Alert variant="destructive">
+          <AlertTitle>Social media analytics unavailable</AlertTitle>
+          <AlertDescription>{data?.error ?? (error instanceof Error ? error.message : String(error))}</AlertDescription>
+        </Alert>
+      )}
+
+      {isPending && !social ? (
+        <p className="text-sm text-muted-foreground">Loading social media analytics…</p>
+      ) : !social ? null : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {PLATFORMS.map((platform) => {
+              const stat = social.byDestination.find((d) => d.destination === platform);
+              const isConfigured = social.configuredDestinations.includes(platform);
+              return (
+                <Tile
+                  key={platform}
+                  label={platform}
+                  value={stat?.sent ?? 0}
+                  sub={
+                    isConfigured
+                      ? `Live · ${stat?.failed ?? 0} failed · ${stat?.pending ?? 0} pending`
+                      : "Not configured"
+                  }
+                />
+              );
+            })}
+          </div>
+
+          <Section
+            title="Hourly posts per day across platforms (IST)"
+            sub={
+              activeDay === "all"
+                ? `All ${availableDays.length} days`
+                : activeDay
+                  ? `${formatShortDay(activeDay)} · 24h`
+                  : undefined
+            }
+          >
+            {rows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No sent social deliveries in this window yet.</p>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={activeDay === "all" ? "default" : "outline"}
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => setSelectedDay("all")}
+                  >
+                    All {availableDays.length}d
+                  </Button>
+                  {[...availableDays].reverse().map((day) => {
+                    const isSelected = activeDay === day;
+                    return (
+                      <Button
+                        key={day}
+                        type="button"
+                        size="sm"
+                        variant={isSelected ? "default" : "outline"}
+                        className="h-7 px-2.5 text-xs tabular-nums"
+                        onClick={() => setSelectedDay(day === latestDay ? "latest" : day)}
+                      >
+                        {day === latestDay ? `Today (${formatShortDay(day)})` : formatShortDay(day)}
+                      </Button>
+                    );
+                  })}
+                </div>
+
+                <ChartContainer config={socialChartConfig} className="h-[280px] w-full">
+                  <BarChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                    <XAxis
+                      dataKey="label"
+                      tickLine={false}
+                      axisLine={false}
+                      tickMargin={8}
+                      minTickGap={activeDay === "all" ? 28 : 12}
+                      fontSize={11}
+                    />
+                    <YAxis
+                      tickLine={false}
+                      axisLine={false}
+                      allowDecimals={false}
+                      width={36}
+                      fontSize={11}
+                    />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <ChartLegend content={<ChartLegendContent />} />
+                    {(activePlatforms.length ? activePlatforms : PLATFORMS).map((platform) => (
+                      <Bar
+                        key={platform}
+                        dataKey={platform}
+                        stackId="posts"
+                        fill={`var(--color-${platform})`}
+                        radius={[2, 2, 0, 0]}
+                      />
+                    ))}
+                  </BarChart>
+                </ChartContainer>
+              </div>
+            )}
+          </Section>
+
+          <Section title="Recent social deliveries">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Platform</TableHead>
+                  <TableHead>Event</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Attempts</TableHead>
+                  <TableHead>Error</TableHead>
+                  <TableHead className="text-right">Time</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {social.recentDeliveries.length === 0 ? (
+                  <EmptyRow cols={6} text="No social deliveries recorded yet." />
+                ) : (
+                  social.recentDeliveries.map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell className="font-medium capitalize">{row.destination}</TableCell>
+                      <TableCell className="font-mono text-xs">{row.eventType}</TableCell>
+                      <TableCell>
+                        <Pill tone={row.status === "sent" ? "ok" : row.status === "failed" ? "bad" : "warn"}>
+                          {row.status}
+                        </Pill>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{row.attempts}</TableCell>
+                      <TableCell className="max-w-[260px] truncate text-xs text-muted-foreground">
+                        {row.lastError || "—"}
+                      </TableCell>
+                      <TableCell className="text-right text-xs text-muted-foreground">
+                        {ago(row.sentAt ?? row.createdAt, now)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </Section>
+        </>
+      )}
+    </div>
+  );
+}

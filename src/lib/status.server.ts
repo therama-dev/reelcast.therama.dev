@@ -5,7 +5,11 @@ import type {
   AnalyticsResult,
   AnnouncementStats,
   IngestRun,
+  SocialAnalyticsData,
+  SocialAnalyticsResult,
   StatusResult,
+  VisitorAnalyticsData,
+  VisitorAnalyticsResult,
 } from "./status.types";
 
 /** Fetches the exact StatusResult payload rendered by /status?statusTab=service. */
@@ -42,6 +46,36 @@ export async function fetchAnalyticsResult(days: AnalyticsDays): Promise<Analyti
       analytics: null,
       fetchedAt,
       error: `ott-api analytics unreachable or failing: ${message}`,
+    };
+  }
+}
+
+export async function fetchVisitorsResult(days: AnalyticsDays): Promise<VisitorAnalyticsResult> {
+  const fetchedAt = new Date().toISOString();
+  try {
+    const visitors = await apiGetAdmin<VisitorAnalyticsData>(`/api/v1/analytics/visitors?days=${days}`);
+    return { visitors, fetchedAt };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      visitors: null,
+      fetchedAt,
+      error: `ott-api visitors unreachable or failing: ${message}`,
+    };
+  }
+}
+
+export async function fetchSocialResult(days: AnalyticsDays): Promise<SocialAnalyticsResult> {
+  const fetchedAt = new Date().toISOString();
+  try {
+    const social = await apiGetAdmin<SocialAnalyticsData>(`/api/v1/analytics/social?days=${days}`);
+    return { social, fetchedAt };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      social: null,
+      fetchedAt,
+      error: `ott-api social analytics unreachable or failing: ${message}`,
     };
   }
 }

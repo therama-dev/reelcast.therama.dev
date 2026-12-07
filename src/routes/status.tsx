@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, type ErrorComponentProps } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { Activity, BarChart3, Clapperboard, Clock, Cpu, KeyRound, RefreshCw, Rss } from "lucide-react";
+import { Activity, BarChart3, Clapperboard, Clock, Cpu, Globe, KeyRound, RefreshCw, Rss, Share2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -31,6 +31,8 @@ import { AdminSignOutButton } from "@/components/AdminSignOutButton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { OttStatusPanel } from "./ott-status";
 import { StatusAnalyticsPanel } from "@/components/StatusAnalyticsPanel";
+import { StatusSocialPanel } from "@/components/StatusSocialPanel";
+import { StatusVisitorsPanel } from "@/components/StatusVisitorsPanel";
 import type {
   AnnouncementStats,
   ConfiguredAiKey,
@@ -45,11 +47,13 @@ import type {
 export const Route = createFileRoute("/status")({
   validateSearch: (
     search: Record<string, unknown>,
-  ): { statusTab: "service" | "harvest" | "keys" | "analytics" } => ({
+  ): { statusTab: "service" | "harvest" | "keys" | "analytics" | "visitors" | "social" } => ({
     statusTab:
       search["statusTab"] === "harvest" ||
       search["statusTab"] === "keys" ||
-      search["statusTab"] === "analytics"
+      search["statusTab"] === "analytics" ||
+      search["statusTab"] === "visitors" ||
+      search["statusTab"] === "social"
         ? search["statusTab"]
         : "service",
   }),
@@ -150,7 +154,9 @@ function StatusPage() {
               value === "service" ||
               value === "harvest" ||
               value === "keys" ||
-              value === "analytics"
+              value === "analytics" ||
+              value === "visitors" ||
+              value === "social"
             ) {
               void navigate({
                 search: (current) => ({ ...current, statusTab: value }),
@@ -159,7 +165,7 @@ function StatusPage() {
             }
           }}
         >
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg p-1 sm:grid-cols-4 sm:max-w-4xl">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg p-1 sm:grid-cols-3 lg:grid-cols-6">
             <TabsTrigger
               value="service"
               className="h-auto min-h-12 flex-col gap-0.5 py-2 sm:flex-row sm:gap-2"
@@ -205,6 +211,30 @@ function StatusPage() {
                 <span className="block">Analytics</span>
                 <span className="hidden text-xs font-normal text-muted-foreground sm:block">
                   All services · trends
+                </span>
+              </span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="visitors"
+              className="h-auto min-h-12 flex-col gap-0.5 py-2 sm:flex-row sm:gap-2"
+            >
+              <Globe className="size-4 shrink-0" />
+              <span className="text-left">
+                <span className="block">Visitors</span>
+                <span className="hidden text-xs font-normal text-muted-foreground sm:block">
+                  Global · geo · UTM
+                </span>
+              </span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="social"
+              className="h-auto min-h-12 flex-col gap-0.5 py-2 sm:flex-row sm:gap-2"
+            >
+              <Share2 className="size-4 shrink-0" />
+              <span className="text-left">
+                <span className="block">Social media</span>
+                <span className="hidden text-xs font-normal text-muted-foreground sm:block">
+                  Posts · hourly · status
                 </span>
               </span>
             </TabsTrigger>
@@ -254,6 +284,26 @@ function StatusPage() {
               </p>
             </div>
             <StatusAnalyticsPanel now={now} />
+          </TabsContent>
+
+          <TabsContent value="visitors" className="mt-5 space-y-4">
+            <div>
+              <h2 className="text-lg font-semibold">Global visitors</h2>
+              <p className="text-sm text-muted-foreground">
+                Browser fingerprint sessions, countries, cities, and social traffic attribution.
+              </p>
+            </div>
+            <StatusVisitorsPanel now={now} />
+          </TabsContent>
+
+          <TabsContent value="social" className="mt-5 space-y-4">
+            <div>
+              <h2 className="text-lg font-semibold">Social media</h2>
+              <p className="text-sm text-muted-foreground">
+                Configured platforms, hourly posts per day (IST), and recent outbox deliveries.
+              </p>
+            </div>
+            <StatusSocialPanel now={now} />
           </TabsContent>
         </Tabs>
       </div>
