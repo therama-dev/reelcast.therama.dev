@@ -12,11 +12,18 @@ export const Route = createFileRoute("/article/$id")({
     context.queryClient.ensureQueryData(announcementQuery(params.id)),
   head: ({ loaderData }) => {
     const article = loaderData?.data;
+    const title = article ? `${article.title} — Reelcast` : "Article — Reelcast";
+    const description = article?.ai.summary || "Entertainment news & OTT release updates on Reelcast.";
+    const ogImage = article?.image_url || "https://reelcast.therama.dev/fb_poster_v1.png";
     return {
       meta: [
-        { title: article ? `${article.title} — Reelcast` : "Article — Reelcast" },
-        ...(article?.ai.summary ? [{ name: "description", content: article.ai.summary }] : []),
+        { title },
+        { name: "description", content: description },
         { property: "og:type", content: "article" },
+        { property: "og:title", content: article?.title || "Reelcast" },
+        { property: "og:description", content: description },
+        { property: "og:image", content: ogImage },
+        { name: "twitter:image", content: ogImage },
       ],
     };
   },
