@@ -1,9 +1,18 @@
 import { createFileRoute, redirect, type ErrorComponentProps } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Activity, BarChart3, Clapperboard, Clock, Cpu, KeyRound, RefreshCw, Rss } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
 import { Progress } from "@/components/ui/progress";
 import { EmptyRow, Pill, Section, Tile, toneForStatus } from "@/components/StatusPrimitives";
 import { cn } from "@/lib/utils";
@@ -26,6 +35,7 @@ import type {
   AnnouncementStats,
   ConfiguredAiKey,
   DailyKeyMetric,
+  HourlyProcessingRow,
 } from "@/lib/status.types";
 
 /**
@@ -381,6 +391,8 @@ function PlatformHealthTab({
               />
             </div>
           </Section>
+
+          <HourlyProcessingSection rows={stats.hourlyProcessingByDay ?? []} />
 
           <div className="grid gap-4 lg:grid-cols-5">
             <div className="space-y-4 lg:col-span-2">
@@ -918,5 +930,125 @@ function formatUtcDay(day: string): string {
     month: "short",
     day: "numeric",
   });
+}
+
+const hourlyProcessingConfig = {
+  analyzed: { label: "Processed (AI)", color: "#34d399" },
+  discovered: { label: "Ingested", color: "#60a5fa" },
+} satisfies ChartConfig;
+
+function formatShortDay(day: string): string {
+  const parts = day.split("-");
+  return parts.length === 3 ? `${parts[1]}/${parts[2]}` : day;
+}
+
+function HourlyProcessingSection({ rows }: { rows: HourlyProcessingRow[] }) {
+  const days = useMemo(() => {
+    const unique = Array.from(new Set(rows.map((r) => r.day))).sort();
+    return unique;
+  }, [rows]);
+
+  const latestDay = days[days.length - 1] ?? "";
+  const [selectedDay, setSelectedDay] = useState<string>("latest");
+
+  const activeDay = selectedDay === "latest" ? latestDay : selectedDay;
+
+  const chartData = useMemo(() => {
+    if (activeDay === "all") {
+      return rows.map((r) => ({
+        label: `${formatShortDay(r.day)} ${String(r.hour).padStart(2, "0")}:00`,
+        discovered: r.discovered,
+        analyzed: r.analyzed,
+      }));
+    }
+    return rows
+      .filter((r) => r.day === activeDay)
+      .map((r) => ({
+        label: `${String(r.hour).padStart(2, "0")}:00`,
+        discovered: r.discovered,
+        analyzed: r.analyzed,
+      }));
+  }, [rows, activeDay]);
+
+  const totals = useMemo(() => {
+    let analyzed = 0;
+    let discovered = 0;
+    for (const d of chartData) {
+      analyzed += d.analyzed;
+      discovered += d.discovered;
+    }
+    return { analyzed, discovered };
+  }, [chartData]);
+
+  return (
+    <Section
+      title="Articles processed per hour"
+      note={
+        rows.length > 0
+          ? `${activeDay === "all" ? `Last ${days.length} days` : activeDay} · ${totals.analyzed} processed · ${totals.discovered} ingested (IST)`
+          : "IST · awaiting data"
+      }
+    >
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No hourly article processing data returned by the API yet.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant={activeDay === "all" ? "default" : "outline"}
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setSelectedDay("all")}
+            >
+              All {days.length}d
+            </Button>
+            {[...days].reverse().map((day) => {
+              const isSelected = activeDay === day;
+              return (
+                <Button
+                  key={day}
+                  type="button"
+                  size="sm"
+                  variant={isSelected ? "default" : "outline"}
+                  className="h-7 px-2.5 text-xs tabular-nums"
+                  onClick={() => setSelectedDay(day === latestDay ? "latest" : day)}
+                >
+                  {day === latestDay ? `Today (${formatShortDay(day)})` : formatShortDay(day)}
+                </Button>
+              );
+            })}
+          </div>
+
+          <ChartContainer config={hourlyProcessingConfig} className="h-[260px] w-full">
+            <BarChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+              <XAxis
+                dataKey="label"
+                tickLine={false}
+                axisLine={false}
+                tickMargin={8}
+                minTickGap={activeDay === "all" ? 28 : 12}
+                fontSize={11}
+              />
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                allowDecimals={false}
+                width={36}
+                fontSize={11}
+              />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <ChartLegend content={<ChartLegendContent />} />
+              <Bar dataKey="discovered" fill="var(--color-discovered)" radius={[3, 3, 0, 0]} />
+              <Bar dataKey="analyzed" fill="var(--color-analyzed)" radius={[3, 3, 0, 0]} />
+            </BarChart>
+          </ChartContainer>
+        </div>
+      )}
+    </Section>
+  );
 }
 

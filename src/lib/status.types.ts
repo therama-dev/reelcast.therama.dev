@@ -34,6 +34,13 @@ export type ConfiguredAiKey = {
   failures: number;
 };
 
+export type HourlyProcessingRow = {
+  day: string;
+  hour: number;
+  discovered: number;
+  analyzed: number;
+};
+
 export type AnnouncementStats = {
   queue: AiQueue;
   analysedTodayUtc: { ollama?: number; claude: number; gemini: number; deepseek: number };
@@ -51,6 +58,7 @@ export type AnnouncementStats = {
     abstained: number;
   };
   dailyKeyMetrics?: DailyKeyMetric[];
+  hourlyProcessingByDay?: HourlyProcessingRow[];
   deepseekKeysToday: { key: string; n: number; last_hour: number }[];
   bySource: { slug: string; n: number; newest: string | null }[];
   recentErrors: {
