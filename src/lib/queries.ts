@@ -6,6 +6,7 @@ import {
   getCities,
   getComingSoon,
   getNowShowing,
+  getRelatedAnnouncements,
   searchAnnouncements,
 } from "./movies.functions";
 import type { ArticleStatus } from "./movies.functions";
@@ -48,6 +49,13 @@ export const announcementQuery = (id: string) =>
     queryKey: ["announcement", id],
     queryFn: () => getAnnouncementById({ data: { id } }),
     staleTime: (q) => (q.state.data?.error ? 0 : 1000 * 60 * 5),
+  });
+
+export const relatedAnnouncementsQuery = (id: string, limit = 6) =>
+  queryOptions({
+    queryKey: ["announcement-related", id, limit],
+    queryFn: () => getRelatedAnnouncements({ data: { id, limit } }),
+    staleTime: 1000 * 60 * 5,
   });
 
 export const announcementSearchQuery = (query: string) =>

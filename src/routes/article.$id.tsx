@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, Sparkles } from "lucide-react";
 import { format, formatDistanceToNowStrict, isValid, parseISO } from "date-fns";
 import { ArticleImage } from "@/components/ArticleImage";
-import { announcementQuery } from "@/lib/queries";
+import { NewsCard } from "@/components/NewsCard";
+import { announcementQuery, relatedAnnouncementsQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/article/$id")({
   loader: ({ context, params }) =>
@@ -131,7 +132,35 @@ function ArticlePage() {
           </a>
         </article>
       )}
+      {article && <RelatedArticles articleId={article.id} />}
     </main>
+  );
+}
+
+export function RelatedArticles({ articleId }: { articleId: string }) {
+  const { data, isPending } = useQuery(relatedAnnouncementsQuery(articleId));
+  const items = data?.data ?? [];
+  if (!isPending && items.length === 0) return null;
+
+  return (
+    <section aria-labelledby="related-articles" className="mt-12 border-t pt-8">
+      <h2 id="related-articles" className="mb-4 font-display text-xl font-semibold">
+        Related articles
+      </h2>
+      {isPending ? (
+        <div className="space-y-3" role="status" aria-label="Loading related articles">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-28 animate-pulse rounded-lg border bg-muted/40" />
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {items.map((item) => (
+            <NewsCard key={item.id} item={item} />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 

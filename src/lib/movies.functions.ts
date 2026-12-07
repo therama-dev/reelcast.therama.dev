@@ -184,6 +184,28 @@ export const getAnnouncementById = createServerFn({ method: "GET" })
     return { data: null, error: "This article is unavailable right now." };
   });
 
+/** Fetch related articles for an announcement detail page. */
+export const getRelatedAnnouncements = createServerFn({ method: "GET" })
+  .inputValidator((d) =>
+    z.object({ id: z.string().min(1).max(200), limit: z.number().int().min(1).max(12).default(6) }).parse(d),
+  )
+  .handler(async ({ data }): Promise<ListResult<Announcement>> => {
+    const qs = `?limit=${data.limit}`;
+    for (const path of [
+      `/ott/announcements/${encodeURIComponent(data.id)}/related${qs}`,
+      `/api/v1/announcements/${encodeURIComponent(data.id)}/related${qs}`,
+    ]) {
+      try {
+        const response = await apiGet<Announcement[] | { data: Announcement[] }>(path);
+        const items = Array.isArray(response) ? response : response.data;
+        if (Array.isArray(items)) return { data: items };
+      } catch {
+        // Continue to fallback path or fail gracefully with empty list.
+      }
+    }
+    return { data: [] };
+  });
+
 /** Article counts per tab, from the API's per-status counts (the list endpoint has no total). */
 export const getAnnouncementTotals = createServerFn({ method: "GET" }).handler(
   async (): Promise<Record<ArticleStatus, number> | null> => {
