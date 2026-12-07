@@ -1,5 +1,6 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import {
+  getActorAnnouncements,
   getAnnouncements,
   getAnnouncementById,
   getAnnouncementTotals,
@@ -98,4 +99,25 @@ export const announcementTotalsQuery = () =>
     queryKey: ["announcement-totals"],
     queryFn: () => getAnnouncementTotals(),
     staleTime: (q) => (q.state.data == null ? 0 : 1000 * 60 * 5),
+  });
+
+export const actorAnnouncementsQuery = (
+  tmdbId: number,
+  page = 1,
+  perPage = NEWS_DEFAULT_PER_PAGE,
+  ottOnly = false,
+) =>
+  queryOptions({
+    queryKey: ["actor-announcements", tmdbId, page, perPage, ottOnly],
+    queryFn: () =>
+      getActorAnnouncements({
+        data: {
+          tmdbId,
+          limit: perPage,
+          offset: (page - 1) * perPage,
+          ...(ottOnly ? { ott: true } : {}),
+        },
+      }),
+    placeholderData: keepPreviousData,
+    staleTime: (q) => (q.state.data?.error ? 0 : 1000 * 60 * 5),
   });

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, Sparkles } from "lucide-react";
 import { format, formatDistanceToNowStrict, isValid, parseISO } from "date-fns";
+import { ActorChip } from "@/components/ActorChip";
 import { ArticleImage } from "@/components/ArticleImage";
 import { NewsCard } from "@/components/NewsCard";
 import { announcementQuery, relatedAnnouncementsQuery } from "@/lib/queries";
@@ -117,6 +118,21 @@ function ArticlePage() {
                     </li>
                   );
                 })}
+              </ul>
+            </section>
+          )}
+
+          {(article.ai.actors?.length ?? 0) > 0 && (
+            <section className="mt-6" aria-labelledby="tagged-actors">
+              <h2 id="tagged-actors" className="text-sm font-semibold">
+                Actors mentioned
+              </h2>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {article.ai.actors!.map((actor) => (
+                  <li key={actor.tmdbId}>
+                    <ActorChip actor={actor} />
+                  </li>
+                ))}
               </ul>
             </section>
           )}

@@ -71,6 +71,31 @@ export type AnnouncementTitle = {
   languages: string[];
 };
 
+export type AnnouncementActor = {
+  tmdbId: number;
+  name: string;
+  mentionName: string;
+  profilePath: string | null;
+  confidence: number;
+};
+
+export type ActorProfile = {
+  tmdbId: number;
+  name: string;
+  knownForDepartment: string | null;
+  popularity: number;
+  profilePath: string | null;
+  biography: string | null;
+  knownForTitles: string[];
+};
+
+export type ActorAnnouncementsResult = {
+  actor: ActorProfile | null;
+  total: number;
+  data: Announcement[];
+  error?: string;
+};
+
 export type Announcement = {
   id: string;
   title: string;
@@ -86,6 +111,7 @@ export type Announcement = {
     category: string | null;
     summary: string | null;
     titles: AnnouncementTitle[];
+    actors?: AnnouncementActor[];
     provider?: string | null;
     model?: string | null;
     modelName?: string | null;

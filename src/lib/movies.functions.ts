@@ -2,7 +2,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { apiGet } from "./movies.server";
 import { enrichMoviesWithMdblist } from "./mdblist.server";
-import type { Announcement, City, Film, ListResult, OttRelease } from "./movies.types";
+import type {
+  ActorAnnouncementsResult,
+  ActorProfile,
+  Announcement,
+  City,
+  Film,
+  ListResult,
+  OttRelease,
+} from "./movies.types";
 
 const FALLBACK_ERROR = "Movie listings are unavailable right now. Please try again shortly.";
 
@@ -222,3 +230,54 @@ export const getAnnouncementTotals = createServerFn({ method: "GET" }).handler(
     }
   },
 );
+
+/** Fetch an actor's profile and all announcements they are tagged in. */
+export const getActorAnnouncements = createServerFn({ method: "GET" })
+  .inputValidator((d) =>
+    z
+      .object({
+        tmdbId: z.number().int().positive(),
+        limit: z.number().int().min(1).max(100).default(24),
+        offset: z.number().int().min(0).default(0),
+        ott: z.boolean().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }): Promise<ActorAnnouncementsResult> => {
+    const params = new URLSearchParams({
+      limit: String(data.limit),
+      offset: String(data.offset),
+    });
+    if (data.ott !== undefined) params.set("ott", String(data.ott));
+    const qs = params.toString();
+
+    for (const path of [
+      `/api/v1/actors/${data.tmdbId}/announcements?${qs}`,
+      `/ott/actors/${data.tmdbId}/announcements?${qs}`,
+    ]) {
+      try {
+        const res = await apiGet<{
+          actor: ActorProfile;
+          count: number;
+          total: number;
+          data: Announcement[];
+        }>(path);
+        return {
+          actor: res.actor,
+          total: res.total ?? res.data.length,
+          data: res.data,
+        };
+      } catch (e) {
+        const message = e instanceof Error ? e.message : "";
+        if (message.includes("HTTP 404")) {
+          return { actor: null, total: 0, data: [], error: "Actor not found." };
+        }
+      }
+    }
+    return {
+      actor: null,
+      total: 0,
+      data: [],
+      error: "Actor articles are unavailable right now. Please try again shortly.",
+    };
+  });

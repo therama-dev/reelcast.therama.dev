@@ -18,6 +18,7 @@ import { Route as OttStatusRouteImport } from './routes/ott-status'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as StatusRouteImport } from './routes/status'
+import { Route as ActorTmdbIdRouteImport } from './routes/actor.$tmdbId'
 import { Route as AdminLoginRouteImport } from './routes/admin/login'
 import { Route as ApiAnalyticsRouteImport } from './routes/api/analytics'
 import { Route as ApiStatusRouteImport } from './routes/api/status'
@@ -68,6 +69,11 @@ const StatusRoute = StatusRouteImport.update({
   path: '/status',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ActorTmdbIdRoute = ActorTmdbIdRouteImport.update({
+  id: '/actor/$tmdbId',
+  path: '/actor/$tmdbId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
   id: '/admin/login',
   path: '/admin/login',
@@ -99,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/search': typeof SearchRoute
   '/stats': typeof StatsRoute
   '/status': typeof StatusRoute
+  '/actor/$tmdbId': typeof ActorTmdbIdRoute
   '/admin/login': typeof AdminLoginRoute
   '/api/analytics': typeof ApiAnalyticsRoute
   '/api/status': typeof ApiStatusRoute
@@ -114,6 +121,7 @@ export interface FileRoutesByTo {
   '/search': typeof SearchRoute
   '/stats': typeof StatsRoute
   '/status': typeof StatusRoute
+  '/actor/$tmdbId': typeof ActorTmdbIdRoute
   '/admin/login': typeof AdminLoginRoute
   '/api/analytics': typeof ApiAnalyticsRoute
   '/api/status': typeof ApiStatusRoute
@@ -130,6 +138,7 @@ export interface FileRoutesById {
   '/search': typeof SearchRoute
   '/stats': typeof StatsRoute
   '/status': typeof StatusRoute
+  '/actor/$tmdbId': typeof ActorTmdbIdRoute
   '/admin/login': typeof AdminLoginRoute
   '/api/analytics': typeof ApiAnalyticsRoute
   '/api/status': typeof ApiStatusRoute
@@ -147,6 +156,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/stats'
     | '/status'
+    | '/actor/$tmdbId'
     | '/admin/login'
     | '/api/analytics'
     | '/api/status'
@@ -162,6 +172,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/stats'
     | '/status'
+    | '/actor/$tmdbId'
     | '/admin/login'
     | '/api/analytics'
     | '/api/status'
@@ -177,6 +188,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/stats'
     | '/status'
+    | '/actor/$tmdbId'
     | '/admin/login'
     | '/api/analytics'
     | '/api/status'
@@ -193,6 +205,7 @@ export interface RootRouteChildren {
   SearchRoute: typeof SearchRoute
   StatsRoute: typeof StatsRoute
   StatusRoute: typeof StatusRoute
+  ActorTmdbIdRoute: typeof ActorTmdbIdRoute
   AdminLoginRoute: typeof AdminLoginRoute
   ApiAnalyticsRoute: typeof ApiAnalyticsRoute
   ApiStatusRoute: typeof ApiStatusRoute
@@ -264,6 +277,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatusRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/actor/$tmdbId': {
+      id: '/actor/$tmdbId'
+      path: '/actor/$tmdbId'
+      fullPath: '/actor/$tmdbId'
+      preLoaderRoute: typeof ActorTmdbIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/login': {
       id: '/admin/login'
       path: '/admin/login'
@@ -305,6 +325,7 @@ const rootRouteChildren: RootRouteChildren = {
   SearchRoute: SearchRoute,
   StatsRoute: StatsRoute,
   StatusRoute: StatusRoute,
+  ActorTmdbIdRoute: ActorTmdbIdRoute,
   AdminLoginRoute: AdminLoginRoute,
   ApiAnalyticsRoute: ApiAnalyticsRoute,
   ApiStatusRoute: ApiStatusRoute,

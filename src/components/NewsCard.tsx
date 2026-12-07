@@ -4,6 +4,7 @@ import { ArrowRight, Sparkles } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@/components/ui/badge";
+import { ActorChip } from "@/components/ActorChip";
 import { ArticleImage } from "@/components/ArticleImage";
 import type { Announcement } from "@/lib/movies.types";
 import { cn } from "@/lib/utils";
@@ -77,6 +78,8 @@ export function NewsCard({ item }: { item: Announcement }) {
   const source = item.publisher || item.source_name;
   const published = item.published_at ? parseISO(item.published_at) : null;
   const titles = ai.titles.slice(0, 3);
+  const actors = (ai.actors ?? []).slice(0, 4);
+  const totalActors = ai.actors?.length ?? 0;
   const cacheArticle = () => {
     queryClient.setQueryData(["announcement", item.id], { data: item });
   };
@@ -146,6 +149,18 @@ export function NewsCard({ item }: { item: Announcement }) {
               <li className="px-1 text-xs text-muted-foreground">
                 +{ai.titles.length - titles.length}
               </li>
+            )}
+          </ul>
+        )}
+        {actors.length > 0 && (
+          <ul className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Tagged actors">
+            {actors.map((actor) => (
+              <li key={actor.tmdbId}>
+                <ActorChip actor={actor} />
+              </li>
+            ))}
+            {totalActors > actors.length && (
+              <li className="px-1 text-xs text-muted-foreground">+{totalActors - actors.length}</li>
             )}
           </ul>
         )}
