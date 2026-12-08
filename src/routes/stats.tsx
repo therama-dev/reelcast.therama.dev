@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { BarChart3, Clapperboard, Film, Newspaper, Star, Tv } from "lucide-react";
 import { useState } from "react";
+import { normalizeLanguage } from "@/lib/languages";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -384,7 +385,7 @@ function PublicStatsPage() {
                       key={lang.language}
                       className="flex items-center justify-between text-sm"
                     >
-                      <span className="capitalize">{lang.language}</span>
+                      <span className="capitalize">{normalizeLanguage(lang.language) ?? lang.language}</span>
                       <span className="font-mono text-xs tabular-nums text-muted-foreground">
                         {lang.count}
                       </span>

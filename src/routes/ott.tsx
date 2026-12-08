@@ -1,7 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { parseISO } from "date-fns";
+import { LanguageFilter } from "@/components/LanguageFilter";
 import { ReleaseCalendar, type CalEvent } from "@/components/ReleaseCalendar";
 import { parseDate, parseView, toKey, type CalView } from "@/lib/calendar-search";
+import { collectLanguages, normalizeLanguage, normalizeLanguages } from "@/lib/languages";
 import { getOttReleases } from "@/lib/movies.functions";
 import { cn } from "@/lib/utils";
 
@@ -12,11 +14,13 @@ export const Route = createFileRoute("/ott")({
     view?: CalView;
     date?: string;
     platform?: string | undefined;
+    lang?: string | undefined;
     type?: "all" | "movies" | "series";
   } => ({
     ...(s["view"] ? { view: parseView(s["view"]) } : {}),
     ...(parseDate(s["date"]) ? { date: parseDate(s["date"]) } : {}),
     ...(typeof s["platform"] === "string" && s["platform"] ? { platform: s["platform"] } : {}),
+    ...(typeof s["lang"] === "string" && s["lang"] ? { lang: s["lang"] } : {}),
     ...(s["type"] === "movies" || s["type"] === "series" ? { type: s["type"] } : {}),
   }),
   loader: () => getOttReleases(),
@@ -47,6 +51,7 @@ function OttPage() {
   const view = search.view ?? "month";
   const date = search.date ?? "";
   const platform = search.platform ?? "";
+  const lang = normalizeLanguage(search.lang) ?? "";
   const type = search.type ?? "all";
   const navigate = Route.useNavigate();
 
@@ -63,15 +68,21 @@ function OttPage() {
     ]).entries(),
   ].sort(([keyA], [keyB]) => keyA.localeCompare(keyB));
 
-  const events: CalEvent[] = typedReleases
-    .filter((release) => !platform || release.platformKey === platform)
+  const platformFiltered = typedReleases.filter(
+    (release) => !platform || release.platformKey === platform,
+  );
+  const languages = collectLanguages(platformFiltered.map((release) => release.languages));
+
+  const events: CalEvent[] = platformFiltered
+    .filter((release) => !lang || normalizeLanguages(release.languages).includes(lang))
     .map((release) => {
       const source = release.sources[0];
+      const normalizedLangs = normalizeLanguages(release.languages);
       const details = [
         release.platformName,
         release.mediaType === "movie" ? "Movie" : "Series",
         release.season,
-        release.languages.length ? release.languages.join(", ") : null,
+        normalizedLangs.length ? normalizedLangs.join(", ") : null,
       ].filter(Boolean);
       const tags = [
         release.mediaType === "movie" ? "Movie" : "Series",
@@ -105,7 +116,10 @@ function OttPage() {
       </p>
       <h1 className="font-display text-4xl font-bold sm:text-5xl">OTT release calendar</h1>
       <p className="mt-2 text-muted-foreground">
-        Reported streaming dates, with article evidence and ratings when available.
+        Reported streaming dates across Hindi and regional languages, with article evidence and ratings.{" "}
+        <Link to="/now-showing" className="font-medium text-primary hover:underline">
+          Browse city-wise theatre listings →
+        </Link>
       </p>
 
       {result.error && (
@@ -150,7 +164,7 @@ function OttPage() {
         ))}
       </div>
 
-      <div className="mb-6 flex flex-wrap gap-2">
+      <div className="mb-3 flex flex-wrap gap-2">
         {["", ...platforms.map(([key]) => key)].map((key) => {
           const name =
             platforms.find(([platformKey]) => platformKey === key)?.[1] ?? "All platforms";
@@ -172,9 +186,16 @@ function OttPage() {
         })}
       </div>
 
+      <LanguageFilter
+        languages={languages}
+        value={lang}
+        tone="accent"
+        onChange={(nextLang) => navigate({ search: (s) => ({ ...s, lang: nextLang }) })}
+      />
+
       {!result.error && events.length === 0 && (
         <p className="mb-6 rounded-lg border bg-card/60 p-5 text-sm text-muted-foreground">
-          No reported OTT releases for this platform yet.
+          No reported OTT releases match this filter yet.
         </p>
       )}
 

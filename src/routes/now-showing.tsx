@@ -1,4 +1,4 @@
-import { createFileRoute, type ErrorComponentProps } from "@tanstack/react-router";
+import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { format, isAfter, parseISO, startOfToday } from "date-fns";
 import { Clock, Play } from "lucide-react";
@@ -6,9 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { Poster } from "@/components/Poster";
 import { FilmRatings } from "@/components/FilmRatings";
 import { CityPicker } from "@/components/CityPicker";
+import { LanguageFilter } from "@/components/LanguageFilter";
+import { collectLanguages, normalizeLanguage, normalizeLanguages } from "@/lib/languages";
 import { citiesQuery, nowShowingQuery } from "@/lib/queries";
 import type { Film } from "@/lib/movies.types";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/now-showing")({
   validateSearch: (s: Record<string, unknown>): { city?: string; lang?: string | undefined } => ({
@@ -53,13 +54,13 @@ export const Route = createFileRoute("/now-showing")({
 function Index() {
   const search = Route.useSearch();
   const city = search.city ?? "bengaluru";
-  const lang = search.lang ?? "";
+  const lang = normalizeLanguage(search.lang) ?? "";
   const navigate = Route.useNavigate();
   const { data: cities } = useSuspenseQuery(citiesQuery());
   const { data: films } = useSuspenseQuery(nowShowingQuery(city));
   const cityName = cities.data.find((c) => c.slug === city)?.name ?? city;
-  const languages = [...new Set(films.data.flatMap((f) => f.languages))].sort();
-  const shown = lang ? films.data.filter((f) => f.languages.includes(lang)) : films.data;
+  const languages = collectLanguages(films.data.map((f) => f.languages));
+  const shown = lang ? films.data.filter((f) => normalizeLanguages(f.languages).includes(lang)) : films.data;
   const featured = films.data.find((f) => f.posterHorizontal);
 
   return (
@@ -85,7 +86,10 @@ function Index() {
             Now showing in <span className="text-gradient">{cityName}</span>
           </h1>
           <p className="mt-3 max-w-xl text-muted-foreground">
-            {films.data.length} films on screen, refreshed daily from cinema listings.
+            {films.data.length} films on screen across Hindi and regional languages, refreshed daily.{" "}
+            <Link to="/ott" className="font-medium text-accent hover:underline">
+              Check OTT release dates →
+            </Link>
           </p>
           <div className="mt-8">
             <CityPicker
@@ -103,28 +107,15 @@ function Index() {
             {films.error}
           </p>
         )}
-        {languages.length > 1 && (
-          <div className="mb-6 flex flex-wrap gap-2">
-            {["", ...languages].map((l) => (
-              <button
-                key={l || "all"}
-                onClick={() =>
-                  navigate({
-                    search: (p) => ({ ...p, ...(l ? { lang: l } : { lang: undefined }) }),
-                  })
-                }
-                className={cn(
-                  "rounded-md px-3 py-1 text-sm transition-colors",
-                  lang === l
-                    ? "bg-secondary font-semibold text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {l || "All languages"}
-              </button>
-            ))}
-          </div>
-        )}
+        <LanguageFilter
+          languages={languages}
+          value={lang}
+          onChange={(nextLang) =>
+            navigate({
+              search: (p) => ({ ...p, lang: nextLang }),
+            })
+          }
+        />
         <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5">
           {shown.map((f) => (
             <FilmCard key={f.filmId} film={f} />
