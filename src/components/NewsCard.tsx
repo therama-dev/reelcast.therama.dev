@@ -22,7 +22,7 @@ const COLORS = [
   "bg-teal-500",
 ];
 
-function domainOf(url: string): string {
+export function domainOf(url: string): string {
   try {
     return new URL(url).hostname;
   } catch {
@@ -31,7 +31,7 @@ function domainOf(url: string): string {
 }
 
 /** Publisher favicon with a coloured monogram fallback. */
-function SourceFavicon({
+export function SourceFavicon({
   domain,
   name,
   size = 16,

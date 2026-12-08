@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { Clapperboard, Search } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const linkCls =
   "rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground";
@@ -59,6 +60,7 @@ export function SiteHeader() {
           <Link to="/stats" className={linkCls} activeProps={{ className: activeCls }}>
             Stats
           </Link>
+          <ThemeToggle />
         </nav>
       </div>
     </header>

@@ -1,4 +1,4 @@
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
 import {
   getActorAnnouncements,
   getAnnouncements,
@@ -43,6 +43,17 @@ export const announcementsQuery = (status: ArticleStatus, page: number, perPage:
       getAnnouncements({ data: { status, limit: perPage, offset: (page - 1) * perPage } }),
     // Don't hold onto the fallback for long when the API failed.
     staleTime: (q) => (q.state.data?.error ? 0 : 1000 * 60 * 5),
+  });
+
+export const announcementsInfiniteQuery = (perPage = NEWS_DEFAULT_PER_PAGE) =>
+  infiniteQueryOptions({
+    queryKey: ["announcements-infinite", "done", perPage],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      getAnnouncements({ data: { status: "done", limit: perPage, offset: pageParam } }),
+    getNextPageParam: (lastPage, _allPages, lastOffset) =>
+      lastPage.data.length < perPage ? undefined : lastOffset + perPage,
+    staleTime: (q) => (q.state.data?.pages.some((p) => p.error) ? 0 : 1000 * 60 * 5),
   });
 
 export const announcementQuery = (id: string) =>
