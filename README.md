@@ -4,7 +4,7 @@ City-wise Indian theatrical movie listings, OTT release calendars, live release 
 
 ## Features
 
-- **Articles (`/`, `/article/:id`, `/search`)**: Browse entertainment news articles with AI-generated summaries, mentioned titles, and full-text search across published articles.
+- **Articles (`/`, `/article/:id`, `/search`)**: Browse entertainment news articles with AI-generated summaries, mentioned titles, actor chips, related articles, full-text search, and a **Share** dropdown (`ArticleShareMenu`) supporting **Copy link**, native Web Share (`navigator.share`), **WhatsApp**, **Telegram**, **X**, **Facebook**, **Threads**, **Bluesky**, and **Reddit** using shortened `r.therama.dev` URLs resolved via `ott-api`.
 - **Now Showing (`/now-showing`)**: City-wise theatrical movie listings with language filtering, posters, certificates, durations, trailers, and IMDb / Rotten Tomatoes ratings (enriched server-side via MDBList).
 - **Theatre Calendar (`/calendar`)**: Day, week, and month release calendar for theatrical titles by city.
 - **OTT Releases (`/ott`)**: Streaming release calendar filterable by platform, media type (movies/series), and date view, complete with publisher evidence and TMDB artwork.
