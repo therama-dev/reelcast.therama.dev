@@ -18,6 +18,15 @@ function toFiniteNumber(val: string | number | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+function decodeHeader(val: string | null): string | null {
+  if (!val) return null;
+  try {
+    return decodeURIComponent(val);
+  } catch {
+    return val;
+  }
+}
+
 export const Route = createFileRoute("/api/track")({
   server: {
     handlers: {
@@ -35,12 +44,34 @@ export const Route = createFileRoute("/api/track")({
           request.headers.get("cf-ipcountry") ||
           request.headers.get("x-vercel-ip-country") ||
           null;
-        const city = cf?.city || request.headers.get("cf-ipcity") || null;
-        const region = cf?.region || request.headers.get("cf-region") || null;
+        const city =
+          cf?.city ||
+          request.headers.get("cf-ipcity") ||
+          decodeHeader(request.headers.get("x-vercel-ip-city")) ||
+          null;
+        const region =
+          cf?.region ||
+          request.headers.get("cf-region") ||
+          decodeHeader(request.headers.get("x-vercel-ip-country-region")) ||
+          null;
         const continent = cf?.continent || request.headers.get("cf-ipcontinent") || null;
-        const timezone = cf?.timezone || request.headers.get("cf-timezone") || null;
-        const latitude = toFiniteNumber(cf?.latitude ?? request.headers.get("cf-iplatitude") ?? undefined);
-        const longitude = toFiniteNumber(cf?.longitude ?? request.headers.get("cf-iplongitude") ?? undefined);
+        const timezone =
+          cf?.timezone ||
+          request.headers.get("cf-timezone") ||
+          request.headers.get("x-vercel-ip-timezone") ||
+          null;
+        const latitude = toFiniteNumber(
+          cf?.latitude ??
+            request.headers.get("cf-iplatitude") ??
+            request.headers.get("x-vercel-ip-latitude") ??
+            undefined,
+        );
+        const longitude = toFiniteNumber(
+          cf?.longitude ??
+            request.headers.get("cf-iplongitude") ??
+            request.headers.get("x-vercel-ip-longitude") ??
+            undefined,
+        );
 
         const headers: Record<string, string> = {
           "content-type": "application/json",
