@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Check, Clock, ExternalLink, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -45,6 +46,66 @@ function formatShortDay(day: string): string {
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const m = Number(month);
   return `${months[m - 1] ?? month} ${Number(date)}`;
+}
+
+const MATRIX_COLUMNS = [
+  { key: "telegram", label: "Telegram" },
+  { key: "slack", label: "Slack" },
+  { key: "instagram", label: "Insta" },
+  { key: "facebook", label: "FB" },
+  { key: "threads", label: "Threads" },
+  { key: "bluesky", label: "Bluesky" },
+] as const;
+
+function MatrixCell({
+  entry,
+  platformLabel,
+}: {
+  entry: { status: string; postUrl: string | null; lastError: string | null } | undefined;
+  platformLabel: string;
+}) {
+  if (!entry) {
+    return <span className="text-muted-foreground/40" title="Not queued (e.g. cap or no image)">—</span>;
+  }
+  if (entry.status === "sent") {
+    if (entry.postUrl) {
+      return (
+        <a
+          href={entry.postUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={`View post on ${platformLabel}`}
+          aria-label={`View post on ${platformLabel}`}
+          className="inline-flex items-center justify-center rounded-md p-1 text-emerald-500 transition-colors hover:bg-emerald-500/15"
+        >
+          <Check className="size-4" />
+        </a>
+      );
+    }
+    return (
+      <span title={`Sent to ${platformLabel}`} className="inline-flex items-center justify-center p-1 text-emerald-500">
+        <Check className="size-4" />
+      </span>
+    );
+  }
+  if (entry.status === "failed") {
+    return (
+      <span
+        title={entry.lastError || `Failed on ${platformLabel}`}
+        className="inline-flex items-center justify-center p-1 text-destructive"
+      >
+        <X className="size-4" />
+      </span>
+    );
+  }
+  return (
+    <span
+      title={entry.lastError || `Pending on ${platformLabel}`}
+      className="inline-flex items-center justify-center p-1 text-amber-500"
+    >
+      <Clock className="size-3.5" />
+    </span>
+  );
 }
 
 export function StatusSocialPanel({ now }: { now: number }) {
@@ -217,6 +278,61 @@ export function StatusSocialPanel({ now }: { now: number }) {
                 </ChartContainer>
               </div>
             )}
+          </Section>
+
+          <Section
+            title="Article posting matrix"
+            sub="Articles queued from now onwards (green ✓ links to live post when available)"
+          >
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Article</TableHead>
+                  {MATRIX_COLUMNS.map((col) => (
+                    <TableHead key={col.key} className="text-center">
+                      {col.label}
+                    </TableHead>
+                  ))}
+                  <TableHead className="text-right">Queued</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {!social.articleMatrix || social.articleMatrix.length === 0 ? (
+                  <EmptyRow cols={8} text="Waiting for new articles to be queued…" />
+                ) : (
+                  social.articleMatrix.map((row) => (
+                    <TableRow key={row.eventKey}>
+                      <TableCell className="max-w-[260px]">
+                        {row.articleUrl ? (
+                          <a
+                            href={row.articleUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex max-w-full items-center gap-1 truncate font-medium text-foreground hover:text-primary hover:underline"
+                            title={row.title}
+                          >
+                            <span className="truncate">{row.title}</span>
+                            <ExternalLink className="size-3 shrink-0 opacity-60" />
+                          </a>
+                        ) : (
+                          <span className="block truncate font-medium" title={row.title}>
+                            {row.title}
+                          </span>
+                        )}
+                      </TableCell>
+                      {MATRIX_COLUMNS.map((col) => (
+                        <TableCell key={col.key} className="text-center">
+                          <MatrixCell entry={row.deliveries[col.key]} platformLabel={col.label} />
+                        </TableCell>
+                      ))}
+                      <TableCell className="text-right text-xs text-muted-foreground">
+                        {ago(row.createdAt, now)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
           </Section>
 
           <Section title="Recent social deliveries">

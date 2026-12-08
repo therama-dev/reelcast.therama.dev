@@ -493,8 +493,19 @@ export type SocialAnalyticsData = {
     status: string;
     attempts: number;
     lastError: string | null;
+    postUrl?: string | null;
     sentAt: string | null;
     createdAt: string;
+  }[];
+  articleMatrix?: {
+    eventKey: string;
+    title: string;
+    articleUrl: string;
+    createdAt: string;
+    deliveries: Record<
+      string,
+      { status: string; postUrl: string | null; lastError: string | null } | undefined
+    >;
   }[];
 };
 
