@@ -120,19 +120,13 @@ export function ArticleShareMenu({ articleId, title, summary }: ArticleShareMenu
 
   useEffect(() => {
     if (!feedback) return;
-    const timer = window.setTimeout(() => setFeedback(null), 2500);
+    const timer = window.setTimeout(() => setFeedback(null), 4000);
     return () => window.clearTimeout(timer);
   }, [feedback]);
 
   const handleCopy = async () => {
     const ok = await copyTextToClipboard(shareUrl);
     setFeedback(ok ? "Link copied" : "Copy failed");
-  };
-
-  const handleInstagramShare = async () => {
-    await copyTextToClipboard(shareUrl);
-    setFeedback("Link copied for Instagram");
-    window.open("https://www.instagram.com/", "_blank", "noopener,noreferrer");
   };
 
   const handleNativeShare = async () => {
@@ -203,12 +197,6 @@ export function ArticleShareMenu({ articleId, title, summary }: ArticleShareMenu
               </a>
             </DropdownMenuItem>
           ))}
-
-          <DropdownMenuItem onSelect={() => void handleInstagramShare()}>
-            <BrandIcon brand="instagram" size={16} />
-            <span className="flex-1">Share on Instagram</span>
-            <ExternalLink className="size-3 opacity-45" />
-          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

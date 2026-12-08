@@ -78,10 +78,10 @@ describe("ArticleShareMenu", () => {
     expect(screen.getByRole("menuitem", { name: /Share on Telegram/i })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Share on X/i })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Share on Facebook/i })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /Share on Instagram/i })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Instagram/i })).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Share on Reddit/i })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("menuitem", { name: /Copy link/i }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Copy link$/i }));
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(shortUrl);
       expect(screen.getByRole("status")).toHaveTextContent("Link copied");
