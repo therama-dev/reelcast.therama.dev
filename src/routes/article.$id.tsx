@@ -80,6 +80,8 @@ function ArticlePage() {
 
           <ArticleImage
             src={article.image_url}
+            fallbackSrc={article.fallback_image_url}
+            imageSource={article.image_source}
             sourceUrl={article.source_url}
             title={article.title}
             priority

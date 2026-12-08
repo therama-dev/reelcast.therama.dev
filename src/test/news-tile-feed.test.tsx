@@ -35,7 +35,11 @@ vi.mock("@tanstack/react-router", async (importOriginal) => {
 function makeAnnouncement(
   id: string,
   title: string,
-  overrides?: Partial<Announcement> & { status?: string; isOtt?: boolean },
+  overrides?: Partial<Announcement> & {
+    status?: string;
+    isOtt?: boolean;
+    tag?: Announcement["ai"]["tag"];
+  },
 ): Announcement {
   return {
     id,
@@ -51,6 +55,7 @@ function makeAnnouncement(
       status: overrides?.status ?? "done",
       isOtt: overrides?.isOtt ?? true,
       category: "ott_announcement",
+      ...(overrides?.tag ? { tag: overrides.tag } : {}),
       summary: "Summary text",
       titles: [],
     },
@@ -77,6 +82,23 @@ describe("NewsTileFeed", () => {
     ]);
     expect(filterTileStories([doneOtt, doneTheatrical, pending], "ott").map((s) => s.id)).toEqual([
       "1",
+    ]);
+
+    const taggedTrailer = makeAnnouncement("4", "Trailer Story", {
+      status: "done",
+      isOtt: false,
+      tag: "trailer",
+    });
+    const taggedCasting = makeAnnouncement("5", "Casting Story", {
+      status: "done",
+      isOtt: false,
+      tag: "casting",
+    });
+    expect(filterTileStories([doneOtt, taggedTrailer, taggedCasting], "trailer").map((s) => s.id)).toEqual([
+      "4",
+    ]);
+    expect(filterTileStories([doneOtt, taggedTrailer, taggedCasting], "casting").map((s) => s.id)).toEqual([
+      "5",
     ]);
   });
 

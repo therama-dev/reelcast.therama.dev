@@ -10,7 +10,7 @@ import {
   getRelatedAnnouncements,
   searchAnnouncements,
 } from "./movies.functions";
-import type { ArticleStatus } from "./movies.functions";
+import type { ArticleStatus, ArticleTag } from "./movies.functions";
 import { getAnalytics, getPublicStats, getStatus } from "./status.functions";
 import type { AnalyticsDays } from "./status.types";
 
@@ -45,12 +45,15 @@ export const announcementsQuery = (status: ArticleStatus, page: number, perPage:
     staleTime: (q) => (q.state.data?.error ? 0 : 1000 * 60 * 5),
   });
 
-export const announcementsInfiniteQuery = (perPage = NEWS_DEFAULT_PER_PAGE) =>
+export const announcementsInfiniteQuery = (
+  perPage = NEWS_DEFAULT_PER_PAGE,
+  tag?: ArticleTag,
+) =>
   infiniteQueryOptions({
-    queryKey: ["announcements-infinite", "done", perPage],
+    queryKey: ["announcements-infinite", "done", perPage, tag ?? "all"],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      getAnnouncements({ data: { status: "done", limit: perPage, offset: pageParam } }),
+      getAnnouncements({ data: { status: "done", limit: perPage, offset: pageParam, tag } }),
     getNextPageParam: (lastPage, _allPages, lastOffset) =>
       lastPage.data.length < perPage ? undefined : lastOffset + perPage,
     staleTime: (q) => (q.state.data?.pages.some((p) => p.error) ? 0 : 1000 * 60 * 5),

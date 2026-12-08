@@ -96,6 +96,8 @@ export type ActorAnnouncementsResult = {
   error?: string;
 };
 
+export type AnnouncementTag = "ott" | "theatrical" | "trailer" | "casting";
+
 export type Announcement = {
   id: string;
   title: string;
@@ -105,10 +107,13 @@ export type Announcement = {
   publisher: string;
   duplicate_count: number;
   image_url: string | null;
+  fallback_image_url?: string | null;
+  image_source?: string | null;
   ai: {
     status: "pending" | "done" | string;
     isOtt: boolean | null;
     category: string | null;
+    tag?: AnnouncementTag | null;
     summary: string | null;
     titles: AnnouncementTitle[];
     actors?: AnnouncementActor[];

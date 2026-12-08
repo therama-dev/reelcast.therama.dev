@@ -12,7 +12,7 @@ import { useState, type ReactNode } from "react";
 import { NewsCard } from "@/components/NewsCard";
 import { NewsTileFeed } from "@/components/NewsTileFeed";
 import { SocialLinks } from "@/components/SocialLinks";
-import type { ArticleStatus } from "@/lib/movies.functions";
+import { ARTICLE_TAGS, type ArticleStatus, type ArticleTag } from "@/lib/movies.functions";
 import {
   announcementsInfiniteQuery,
   announcementsQuery,
@@ -24,7 +24,13 @@ import { cn } from "@/lib/utils";
 
 type HomeView = "tile" | "list";
 type ArticleTab = "published" | "analysing";
-type ArticlesSearch = { view?: HomeView; tab?: ArticleTab; page?: number; per?: number };
+type ArticlesSearch = {
+  view?: HomeView;
+  tab?: ArticleTab;
+  topic?: ArticleTag;
+  page?: number;
+  per?: number;
+};
 
 const VIEW_TABS: { id: HomeView; label: string; Icon: typeof LayoutGrid }[] = [
   { id: "tile", label: "Tile view", Icon: LayoutGrid },
@@ -50,9 +56,15 @@ export const Route = createFileRoute("/")({
   validateSearch: (s: Record<string, unknown>): ArticlesSearch => {
     const page = Math.floor(Number(s["page"]));
     const per = Number(s["per"]);
+    const rawTopic = typeof s["topic"] === "string" ? s["topic"] : undefined;
+    const topic =
+      rawTopic && (ARTICLE_TAGS as readonly string[]).includes(rawTopic)
+        ? (rawTopic as ArticleTag)
+        : undefined;
     return {
       ...(s["view"] === "list" ? { view: "list" as const } : {}),
       ...(s["tab"] === "analysing" ? { tab: "analysing" as const } : {}),
+      ...(topic ? { topic } : {}),
       ...(page > 1 ? { page } : {}),
       ...((NEWS_PER_PAGE as readonly number[]).includes(per) && per !== NEWS_DEFAULT_PER_PAGE
         ? { per }
@@ -62,13 +74,14 @@ export const Route = createFileRoute("/")({
   loaderDeps: ({ search }) => ({
     view: search.view ?? "tile",
     tab: search.tab ?? "published",
+    topic: search.topic,
     page: search.page ?? 1,
     per: search.per ?? NEWS_DEFAULT_PER_PAGE,
   }),
   loader: ({ context, deps }) => {
     if (deps.view === "tile") {
       return context.queryClient.ensureInfiniteQueryData(
-        announcementsInfiniteQuery(NEWS_DEFAULT_PER_PAGE),
+        announcementsInfiniteQuery(NEWS_DEFAULT_PER_PAGE, deps.topic),
       );
     }
     // The total only feeds the "Last" button and page count, so don't block the page on it.
@@ -164,8 +177,11 @@ function ArticlesPage() {
 }
 
 function TileViewSection() {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const topic = search.topic ?? "all";
   const { data, refetch, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useSuspenseInfiniteQuery(announcementsInfiniteQuery(NEWS_DEFAULT_PER_PAGE));
+    useSuspenseInfiniteQuery(announcementsInfiniteQuery(NEWS_DEFAULT_PER_PAGE, search.topic));
   const [refreshNote, setRefreshNote] = useState("");
 
   const stories = data.pages.flatMap((page) => page.data);
@@ -184,6 +200,13 @@ function TileViewSection() {
   return (
     <NewsTileFeed
       stories={stories}
+      topic={topic}
+      onTopicChange={(nextTopic) => {
+        void navigate({
+          to: "/",
+          search: nextTopic === "all" ? {} : { topic: nextTopic },
+        });
+      }}
       isRefetching={isRefetching}
       onRefresh={handleRefresh}
       refreshNote={refreshNote}

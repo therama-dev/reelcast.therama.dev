@@ -80,6 +80,8 @@ export const getOttReleases = createServerFn({ method: "GET" }).handler(
 
 export const ARTICLE_STATUSES = ["done", "pending"] as const;
 export type ArticleStatus = (typeof ARTICLE_STATUSES)[number];
+export const ARTICLE_TAGS = ["ott", "theatrical", "trailer", "casting"] as const;
+export type ArticleTag = (typeof ARTICLE_TAGS)[number];
 
 /** done = AI analysis finished; pending = not analysed yet (queued, retrying or failed). */
 const isDone = (a: Announcement) => a.ai.status === "done";
@@ -91,13 +93,15 @@ export const getAnnouncements = createServerFn({ method: "GET" })
         limit: z.number().int().min(1).max(100),
         offset: z.number().int().min(0),
         status: z.enum(ARTICLE_STATUSES),
+        tag: z.enum(ARTICLE_TAGS).optional(),
       })
       .parse(d),
   )
   .handler(async ({ data }): Promise<ListResult<Announcement>> => {
     try {
+      const tagParam = data.tag ? `&tag=${data.tag}` : "";
       const r = await apiGet<Announcement[]>(
-        `/ott/announcements?status=${data.status}&limit=${data.limit}&offset=${data.offset}`,
+        `/ott/announcements?status=${data.status}&limit=${data.limit}&offset=${data.offset}${tagParam}`,
       );
       // An ott-api build without the status filter ignores it; keep each tab to its own articles anyway.
       return { data: r.filter((a) => isDone(a) === (data.status === "done")) };

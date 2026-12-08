@@ -41,16 +41,14 @@ export function filterTileStories(stories: Announcement[], topic: TileTopic): An
   // Tile view only displays already-analysed articles.
   const analysed = stories.filter((s) => s.ai.status === "done");
   if (topic === "all") return analysed;
-  if (topic === "ott") return analysed.filter((s) => Boolean(s.ai.isOtt));
-  if (topic === "theatrical") {
-    return analysed.filter(
-      (s) => !s.ai.isOtt && /theat|box.?office|release|cinema/i.test(s.ai.category ?? ""),
-    );
-  }
-  if (topic === "trailer") {
-    return analysed.filter((s) => /trailer|teaser|promo|first.?look/i.test(s.ai.category ?? ""));
-  }
-  return analysed.filter((s) => !s.ai.isOtt);
+  return analysed.filter((s) => {
+    if (s.ai.tag) return s.ai.tag === topic;
+    const cat = (s.ai.category ?? "").toLowerCase();
+    if (topic === "trailer") return /trailer|teaser|promo|first.?look/.test(cat);
+    if (topic === "ott") return Boolean(s.ai.isOtt) || (s.ai.isOtt == null && cat.startsWith("ott_"));
+    if (topic === "theatrical") return !s.ai.isOtt && /theat|box.?office|review|release|cinema/.test(cat);
+    return !s.ai.isOtt && !/trailer|teaser|promo|first.?look|theat|box.?office|review|release|cinema/.test(cat);
+  });
 }
 
 function relativeTime(value: string | null): string {
@@ -125,6 +123,8 @@ export function FeaturedCarousel({ stories }: { stories: Announcement[] }) {
         <ArticleImage
           key={story.id}
           src={story.image_url}
+          fallbackSrc={story.fallback_image_url}
+          imageSource={story.image_source}
           sourceUrl={story.source_url}
           title={story.title}
           priority
@@ -206,6 +206,8 @@ export function TileCard({ item }: { item: Announcement }) {
       <div className="relative h-44 shrink-0 overflow-hidden">
         <ArticleImage
           src={item.image_url}
+          fallbackSrc={item.fallback_image_url}
+          imageSource={item.image_source}
           sourceUrl={item.source_url}
           title={item.title}
           className="h-full w-full rounded-none transition-transform duration-500 motion-safe:group-hover:scale-105"
@@ -350,6 +352,8 @@ export function StoryWidget({
 
 export function NewsTileFeed({
   stories,
+  topic: controlledTopic,
+  onTopicChange,
   isRefetching,
   onRefresh,
   refreshNote,
@@ -359,6 +363,8 @@ export function NewsTileFeed({
   onLoadMore,
 }: {
   stories: Announcement[];
+  topic?: TileTopic;
+  onTopicChange?: (topic: TileTopic) => void;
   isRefetching: boolean;
   onRefresh: () => void;
   refreshNote: string;
@@ -367,7 +373,12 @@ export function NewsTileFeed({
   isFetchingNextPage: boolean;
   onLoadMore: () => void;
 }) {
-  const [topic, setTopic] = useState<TileTopic>("all");
+  const [uncontrolledTopic, setUncontrolledTopic] = useState<TileTopic>("all");
+  const topic = controlledTopic ?? uncontrolledTopic;
+  const setTopic = (next: TileTopic) => {
+    if (onTopicChange) onTopicChange(next);
+    else setUncontrolledTopic(next);
+  };
 
   const filtered = useMemo(() => filterTileStories(stories, topic), [stories, topic]);
   const featured = useMemo(() => {
