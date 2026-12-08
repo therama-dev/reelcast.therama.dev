@@ -4,6 +4,7 @@ import { ArrowLeft, ExternalLink, Sparkles } from "lucide-react";
 import { format, formatDistanceToNowStrict, isValid, parseISO } from "date-fns";
 import { ActorChip } from "@/components/ActorChip";
 import { ArticleImage } from "@/components/ArticleImage";
+import { ArticleShareMenu } from "@/components/ArticleShareMenu";
 import { NewsCard } from "@/components/NewsCard";
 import { announcementQuery, relatedAnnouncementsQuery } from "@/lib/queries";
 
@@ -13,7 +14,8 @@ export const Route = createFileRoute("/article/$id")({
   head: ({ loaderData }) => {
     const article = loaderData?.data;
     const title = article ? `${article.title} — Reelcast` : "Article — Reelcast";
-    const description = article?.ai.summary || "Entertainment news & OTT release updates on Reelcast.";
+    const description =
+      article?.ai.summary || "Entertainment news & OTT release updates on Reelcast.";
     const ogImage = article?.image_url || "https://reelcast.therama.dev/fb_poster_v1.png";
     return {
       meta: [
@@ -56,22 +58,29 @@ function ArticlePage() {
       ) : (
         <article>
           <header>
-            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">
-                {article.publisher || article.source_name}
-              </span>
-              {article.published_at && <span aria-hidden="true">·</span>}
-              {article.published_at && <PublishedTime value={article.published_at} />}
-              {article.ai.isOtt && (
-                <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-                  OTT
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium text-foreground">
+                  {article.publisher || article.source_name}
                 </span>
-              )}
-              {article.ai.category && article.ai.category !== "other" && (
-                <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium capitalize text-secondary-foreground">
-                  {article.ai.category.replace(/_/g, " ")}
-                </span>
-              )}
+                {article.published_at && <span aria-hidden="true">·</span>}
+                {article.published_at && <PublishedTime value={article.published_at} />}
+                {article.ai.isOtt && (
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                    OTT
+                  </span>
+                )}
+                {article.ai.category && article.ai.category !== "other" && (
+                  <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium capitalize text-secondary-foreground">
+                    {article.ai.category.replace(/_/g, " ")}
+                  </span>
+                )}
+              </div>
+              <ArticleShareMenu
+                articleId={article.id}
+                title={article.title}
+                summary={article.ai.summary}
+              />
             </div>
             <h1 className="font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
               {article.title}

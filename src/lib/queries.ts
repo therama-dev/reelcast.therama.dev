@@ -3,6 +3,7 @@ import {
   getActorAnnouncements,
   getAnnouncements,
   getAnnouncementById,
+  getAnnouncementShortUrl,
   getAnnouncementTotals,
   getCities,
   getComingSoon,
@@ -64,6 +65,13 @@ export const announcementQuery = (id: string) =>
     queryKey: ["announcement", id],
     queryFn: () => getAnnouncementById({ data: { id } }),
     staleTime: (q) => (q.state.data?.error ? 0 : 1000 * 60 * 5),
+  });
+
+export const announcementShortUrlQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["announcement-short-url", id],
+    queryFn: () => getAnnouncementShortUrl({ data: { id } }),
+    staleTime: (q) => (q.state.data?.shortened ? 1000 * 60 * 60 * 24 : 1000 * 60 * 5),
   });
 
 export const relatedAnnouncementsQuery = (id: string, limit = 6) =>

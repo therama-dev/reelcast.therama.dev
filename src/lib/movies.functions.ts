@@ -196,10 +196,36 @@ export const getAnnouncementById = createServerFn({ method: "GET" })
     return { data: null, error: "This article is unavailable right now." };
   });
 
+export type ShortUrlResult = {
+  shortUrl: string;
+  longUrl: string;
+  shortened: boolean;
+};
+
+/** Resolve (or create) the shortened r.therama.dev share URL for an article, falling back to the canonical URL. */
+export const getAnnouncementShortUrl = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data }): Promise<ShortUrlResult> => {
+    const fallbackUrl = `https://reelcast.therama.dev/article/${data.id}`;
+    try {
+      const result = await apiGet<ShortUrlResult>(
+        `/api/v1/announcements/${encodeURIComponent(data.id)}/short-url`,
+      );
+      if (typeof result?.shortUrl === "string" && /^https?:\/\//i.test(result.shortUrl)) {
+        return result;
+      }
+    } catch (e) {
+      console.error(e);
+    }
+    return { shortUrl: fallbackUrl, longUrl: fallbackUrl, shortened: false };
+  });
+
 /** Fetch related articles for an announcement detail page. */
 export const getRelatedAnnouncements = createServerFn({ method: "GET" })
   .inputValidator((d) =>
-    z.object({ id: z.string().min(1).max(200), limit: z.number().int().min(1).max(12).default(6) }).parse(d),
+    z
+      .object({ id: z.string().min(1).max(200), limit: z.number().int().min(1).max(12).default(6) })
+      .parse(d),
   )
   .handler(async ({ data }): Promise<ListResult<Announcement>> => {
     const qs = `?limit=${data.limit}`;
