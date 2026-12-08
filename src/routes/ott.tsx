@@ -2,6 +2,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { parseISO } from "date-fns";
 import { LanguageFilter } from "@/components/LanguageFilter";
 import { ReleaseCalendar, type CalEvent } from "@/components/ReleaseCalendar";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { parseDate, parseView, toKey, type CalView } from "@/lib/calendar-search";
 import { collectLanguages, normalizeLanguage, normalizeLanguages } from "@/lib/languages";
 import { getOttReleases } from "@/lib/movies.functions";
@@ -131,67 +138,65 @@ function OttPage() {
         </p>
       )}
 
-      <div className="mt-6 mb-3 flex flex-wrap gap-2" role="tablist" aria-label="OTT release type">
-        {(
-          [
-            ["all", "All"],
-            ["movies", "Movies"],
-            ["series", "Web Series"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            role="tab"
-            aria-selected={type === key}
-            onClick={() =>
-              navigate({
-                search: (s) => ({
-                  ...s,
-                  type: key === "all" ? undefined : key,
-                  platform: undefined,
-                }),
-              })
-            }
-            className={cn(
-              "rounded-full border px-4 py-2 text-sm font-semibold transition-colors",
-              type === key
-                ? "border-accent bg-accent text-accent-foreground"
-                : "bg-card/60 text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div className="mb-3 flex flex-wrap gap-2">
-        {["", ...platforms.map(([key]) => key)].map((key) => {
-          const name =
-            platforms.find(([platformKey]) => platformKey === key)?.[1] ?? "All platforms";
-          return (
+      <div className="mt-6 mb-6 flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap gap-2" role="tablist" aria-label="OTT release type">
+          {(
+            [
+              ["all", "All"],
+              ["movies", "Movies"],
+              ["series", "Web Series"],
+            ] as const
+          ).map(([key, label]) => (
             <button
-              key={key || "all"}
-              onClick={() => navigate({ search: (s) => ({ ...s, platform: key || undefined }) })}
-              aria-pressed={platform === key}
+              key={key}
+              role="tab"
+              aria-selected={type === key}
+              onClick={() =>
+                navigate({
+                  search: (s) => ({
+                    ...s,
+                    type: key === "all" ? undefined : key,
+                    platform: undefined,
+                  }),
+                })
+              }
               className={cn(
-                "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
-                platform === key
+                "rounded-full border px-4 py-1.5 text-sm font-semibold transition-colors",
+                type === key
                   ? "border-accent bg-accent text-accent-foreground"
                   : "bg-card/60 text-muted-foreground hover:text-foreground",
               )}
             >
-              {name}
+              {label}
             </button>
-          );
-        })}
-      </div>
+          ))}
+        </div>
 
-      <LanguageFilter
-        languages={languages}
-        value={lang}
-        tone="accent"
-        onChange={(nextLang) => navigate({ search: (s) => ({ ...s, lang: nextLang }) })}
-      />
+        <Select
+          value={platform || "__all__"}
+          onValueChange={(next) =>
+            navigate({ search: (s) => ({ ...s, platform: next === "__all__" ? undefined : next }) })
+          }
+        >
+          <SelectTrigger aria-label="Filter by platform" className="w-56 bg-card/60">
+            <SelectValue placeholder="All platforms" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__all__">All platforms</SelectItem>
+            {platforms.map(([key, name]) => (
+              <SelectItem key={key} value={key}>
+                {name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <LanguageFilter
+          languages={languages}
+          value={lang}
+          onChange={(nextLang) => navigate({ search: (s) => ({ ...s, lang: nextLang }) })}
+        />
+      </div>
 
       {!result.error && events.length === 0 && (
         <p className="mb-6 rounded-lg border bg-card/60 p-5 text-sm text-muted-foreground">

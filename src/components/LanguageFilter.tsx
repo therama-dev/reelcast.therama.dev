@@ -1,42 +1,47 @@
-import { cn } from "@/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const ALL_VALUE = "__all__";
 
 interface LanguageFilterProps {
   languages: string[];
   value: string;
   onChange: (lang: string | undefined) => void;
-  tone?: "primary" | "accent";
+  className?: string;
 }
 
 export function LanguageFilter({
   languages,
   value,
   onChange,
-  tone = "primary",
+  className,
 }: LanguageFilterProps) {
   if (languages.length <= 1) return null;
 
-  const activeCls =
-    tone === "accent"
-      ? "border-accent bg-accent text-accent-foreground"
-      : "bg-secondary font-semibold text-foreground";
-
   return (
-    <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="Filter by language">
-      {["", ...languages].map((l) => (
-        <button
-          key={l || "all"}
-          onClick={() => onChange(l || undefined)}
-          aria-pressed={value === l}
-          className={cn(
-            "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
-            value === l
-              ? activeCls
-              : "bg-card/60 text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {l || "All languages"}
-        </button>
-      ))}
-    </div>
+    <Select
+      value={value || ALL_VALUE}
+      onValueChange={(next) => onChange(next === ALL_VALUE ? undefined : next)}
+    >
+      <SelectTrigger
+        aria-label="Filter by language"
+        className={className ?? "w-48 bg-card/60"}
+      >
+        <SelectValue placeholder="All languages" />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL_VALUE}>All languages</SelectItem>
+        {languages.map((l) => (
+          <SelectItem key={l} value={l}>
+            {l}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
