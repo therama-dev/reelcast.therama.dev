@@ -502,6 +502,8 @@ export type SocialAnalyticsData = {
     title: string;
     articleUrl: string;
     createdAt: string;
+    queuedAt?: string | null;
+    mediaKind?: "trailer" | "teaser" | "motion_poster" | "poster" | null;
     deliveries: Record<
       string,
       { status: string; postUrl: string | null; lastError: string | null } | undefined

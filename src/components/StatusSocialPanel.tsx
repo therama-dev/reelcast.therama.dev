@@ -65,7 +65,7 @@ function MatrixCell({
   platformLabel: string;
 }) {
   if (!entry) {
-    return <span className="text-muted-foreground/40" title="Not queued (e.g. cap or no image)">—</span>;
+    return <span className="text-muted-foreground/40" title="No delivery recorded">—</span>;
   }
   if (entry.status === "sent") {
     if (entry.postUrl) {
@@ -111,6 +111,7 @@ function MatrixCell({
 export function StatusSocialPanel({ now }: { now: number }) {
   const [days, setDays] = useState<AnalyticsDays>("30");
   const [selectedDay, setSelectedDay] = useState<string>("latest");
+  const [mediaOnly, setMediaOnly] = useState(false);
 
   const { data, isPending, isFetching, error } = useQuery<SocialAnalyticsResult>({
     queryKey: ["status", "social", days],
@@ -124,6 +125,7 @@ export function StatusSocialPanel({ now }: { now: number }) {
 
   const social = data?.social ?? null;
   const rows = social?.hourlyByDay ?? [];
+  const matrixRows = (social?.articleMatrix ?? []).filter((row) => !mediaOnly || row.mediaKind);
 
   const availableDays = useMemo(
     () => Array.from(new Set(rows.map((r) => r.day))).sort((a, b) => a.localeCompare(b)),
@@ -282,8 +284,16 @@ export function StatusSocialPanel({ now }: { now: number }) {
 
           <Section
             title="Article posting matrix"
-            sub="Articles queued from now onwards (green ✓ links to live post when available)"
+            note="Recent queue activity and media articles"
           >
+            <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Article posting matrix filter">
+              <Button size="sm" variant={mediaOnly ? "outline" : "secondary"} aria-pressed={!mediaOnly} onClick={() => setMediaOnly(false)}>
+                All articles
+              </Button>
+              <Button size="sm" variant={mediaOnly ? "secondary" : "outline"} aria-pressed={mediaOnly} onClick={() => setMediaOnly(true)}>
+                Trailers, teasers &amp; posters
+              </Button>
+            </div>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -293,14 +303,14 @@ export function StatusSocialPanel({ now }: { now: number }) {
                       {col.label}
                     </TableHead>
                   ))}
-                  <TableHead className="text-right">Queued</TableHead>
+                  <TableHead className="text-right">Queue</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {!social.articleMatrix || social.articleMatrix.length === 0 ? (
-                  <EmptyRow cols={8} text="Waiting for new articles to be queued…" />
+                {matrixRows.length === 0 ? (
+                  <EmptyRow cols={8}>{mediaOnly ? "No media articles in this window." : "No articles in this window."}</EmptyRow>
                 ) : (
-                  social.articleMatrix.map((row) => (
+                  matrixRows.map((row) => (
                     <TableRow key={row.eventKey}>
                       <TableCell className="max-w-[260px]">
                         {row.articleUrl ? (
@@ -326,7 +336,7 @@ export function StatusSocialPanel({ now }: { now: number }) {
                         </TableCell>
                       ))}
                       <TableCell className="text-right text-xs text-muted-foreground">
-                        {ago(row.createdAt, now)}
+                        {row.queuedAt === null ? "Not queued" : ago(row.queuedAt ?? row.createdAt, now)}
                       </TableCell>
                     </TableRow>
                   ))
