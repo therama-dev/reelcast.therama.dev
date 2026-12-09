@@ -60,6 +60,18 @@ export const announcementsInfiniteQuery = (
     staleTime: (q) => (q.state.data?.pages.some((p) => p.error) ? 0 : 1000 * 60 * 5),
   });
 
+export const featuredSpotlightQuery = () =>
+  queryOptions({
+    queryKey: ["featured-spotlight", "avengers-doomsday"],
+    queryFn: () => {
+      const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+      const from = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", dateStyle: "short" })
+        .format(twoWeeksAgo);
+      return getAnnouncements({ data: { status: "done", limit: 24, offset: 0, tag: "featured", from } });
+    },
+    staleTime: (q) => (q.state.data?.error ? 0 : 1000 * 60 * 5),
+  });
+
 export const announcementQuery = (id: string) =>
   queryOptions({
     queryKey: ["announcement", id],

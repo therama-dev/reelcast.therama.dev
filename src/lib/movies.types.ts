@@ -102,6 +102,9 @@ export type Announcement = {
   id: string;
   title: string;
   source_url: string;
+  featured?: boolean;
+  featured_topics?: "avengers-doomsday"[];
+  featured_priority?: number;
   media_kind?: "trailer" | "teaser" | "motion_poster" | "poster" | null;
   published_at: string;
   source_name: string;
@@ -124,3 +127,7 @@ export type Announcement = {
     analyzedAt?: string | null;
   };
 };
+
+export function isDoomsdayFeatured(article: Announcement): boolean {
+  return article.featured === true && article.featured_topics?.includes("avengers-doomsday") === true;
+}

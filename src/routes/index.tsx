@@ -16,6 +16,7 @@ import { ARTICLE_TAGS, type ArticleStatus, type ArticleTag } from "@/lib/movies.
 import {
   announcementsInfiniteQuery,
   announcementsQuery,
+  featuredSpotlightQuery,
   announcementTotalsQuery,
   NEWS_DEFAULT_PER_PAGE,
   NEWS_PER_PAGE,
@@ -82,6 +83,9 @@ export const Route = createFileRoute("/")({
   }),
   loader: ({ context, deps }) => {
     if (deps.view === "tile") {
+      if (!deps.topic || deps.topic === "featured") {
+        void context.queryClient.prefetchQuery(featuredSpotlightQuery());
+      }
       return context.queryClient.ensureInfiniteQueryData(
         announcementsInfiniteQuery(NEWS_DEFAULT_PER_PAGE, deps.topic),
       );
@@ -184,6 +188,8 @@ function TileViewSection() {
   const topic = search.topic ?? "all";
   const { data, refetch, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useSuspenseInfiniteQuery(announcementsInfiniteQuery(NEWS_DEFAULT_PER_PAGE, search.topic));
+  const showSpotlight = topic === "all" || topic === "featured";
+  const spotlight = useQuery({ ...featuredSpotlightQuery(), enabled: showSpotlight });
   const [refreshNote, setRefreshNote] = useState("");
 
   const stories = data.pages.flatMap((page) => page.data);
@@ -191,7 +197,10 @@ function TileViewSection() {
 
   async function handleRefresh() {
     setRefreshNote("");
-    const result = await refetch();
+    const [result] = await Promise.all([
+      refetch(),
+      showSpotlight ? spotlight.refetch() : undefined,
+    ]);
     setRefreshNote(
       result.data?.pages.some((p) => p.error)
         ? "Could not refresh live stories."
@@ -202,6 +211,7 @@ function TileViewSection() {
   return (
     <NewsTileFeed
       stories={stories}
+      {...(showSpotlight && { spotlight: spotlight.data?.data ?? [] })}
       topic={topic}
       onTopicChange={(nextTopic) => {
         void navigate({

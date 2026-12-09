@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { ArticleImage } from "@/components/ArticleImage";
 import { domainOf, SourceFavicon } from "@/components/NewsCard";
 import { Badge } from "@/components/ui/badge";
@@ -24,13 +25,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { Announcement } from "@/lib/movies.types";
+import { isDoomsdayFeatured, type Announcement } from "@/lib/movies.types";
 import { cn } from "@/lib/utils";
 
-export type TileTopic = "all" | "ott" | "theatrical" | "media" | "casting";
+export type TileTopic = "all" | "featured" | "ott" | "theatrical" | "media" | "casting";
 
 export const TILE_TOPICS: { value: TileTopic; label: string }[] = [
   { value: "all", label: "All stories" },
+  { value: "featured", label: "Featured" },
   { value: "ott", label: "OTT & Streaming" },
   { value: "theatrical", label: "Theatrical" },
   { value: "media", label: "Trailers, Teasers & Posters" },
@@ -41,6 +43,7 @@ export function filterTileStories(stories: Announcement[], topic: TileTopic): An
   // Only published stories and eligible media appear in tile view.
   const analysed = stories.filter((s) => s.ai.status === "done");
   if (topic === "all") return analysed;
+  if (topic === "featured") return analysed.filter(isDoomsdayFeatured);
   if (topic === "media") {
     return analysed.filter((s) =>
       s.media_kind === "trailer" || s.media_kind === "teaser" ||
@@ -131,6 +134,16 @@ function PublisherLine({ item, overlay = false }: { item: Announcement; overlay?
   );
 }
 
+export function selectFeaturedSpotlight(stories: Announcement[]): Announcement[] {
+  const seen = new Set<string>();
+  return stories.filter(isDoomsdayFeatured).filter((story) => {
+    const title = story.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if (seen.has(title)) return false;
+    seen.add(title);
+    return true;
+  }).slice(0, 7);
+}
+
 export function FeaturedCarousel({ stories }: { stories: Announcement[] }) {
   const [index, setIndex] = useState(0);
   if (stories.length === 0) return null;
@@ -139,7 +152,7 @@ export function FeaturedCarousel({ stories }: { stories: Announcement[] }) {
 
   return (
     <section
-      aria-label="Featured stories"
+      aria-label={stories.every(isDoomsdayFeatured) ? "Featured stories" : "News spotlight"}
       aria-roledescription="carousel"
       className="group relative min-h-[300px] overflow-hidden rounded-xl border bg-card sm:col-span-2 sm:min-h-[340px]"
     >
@@ -159,10 +172,15 @@ export function FeaturedCarousel({ stories }: { stories: Announcement[] }) {
           className="h-full w-full rounded-none transition-transform duration-500 motion-safe:group-hover:scale-[1.02]"
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/15" />
-        <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur-xs">
-          <Radio className="size-3 text-rose-400" />
-          {story.media_kind ? story.media_kind.replace(/_/g, " ") : "Spotlight"}
-        </span>
+        <div className="absolute left-4 top-4 flex items-center gap-2">
+          {isDoomsdayFeatured(story) && <FeaturedBadge />}
+          {(!isDoomsdayFeatured(story) || story.media_kind) && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur-xs">
+              <Radio className="size-3 text-rose-400" />
+              {story.media_kind ? story.media_kind.replace(/_/g, " ") : "Spotlight"}
+            </span>
+          )}
+        </div>
         <div className="absolute inset-x-5 bottom-10">
           <PublisherLine item={story} overlay />
           <h2
@@ -263,7 +281,8 @@ export function TileCard({ item }: { item: Announcement }) {
           <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.ai.summary}</p>
         )}
         <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-[11px] text-muted-foreground">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isDoomsdayFeatured(item) && <FeaturedBadge />}
             {item.ai.isOtt && <Badge variant="secondary">OTT</Badge>}
             {category && (
               <span className="capitalize text-muted-foreground">
@@ -349,6 +368,7 @@ export function StoryWidget({
               className="block py-3 transition-colors hover:text-primary"
             >
               <PublisherLine item={story} />
+              {isDoomsdayFeatured(story) && <FeaturedBadge />}
               <h3 className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug">
                 {story.title}
               </h3>
@@ -381,6 +401,7 @@ export function StoryWidget({
 
 export function NewsTileFeed({
   stories,
+  spotlight,
   topic: controlledTopic,
   onTopicChange,
   isRefetching,
@@ -392,6 +413,7 @@ export function NewsTileFeed({
   onLoadMore,
 }: {
   stories: Announcement[];
+  spotlight?: Announcement[];
   topic?: TileTopic;
   onTopicChange?: (topic: TileTopic) => void;
   isRefetching: boolean;
@@ -411,15 +433,17 @@ export function NewsTileFeed({
 
   const filtered = useMemo(() => filterTileStories(stories, topic), [stories, topic]);
   const featured = useMemo(() => {
+    if (spotlight !== undefined) return selectFeaturedSpotlight(spotlight);
+    if (topic === "featured") return [];
     const withImages = filtered.filter((s) => Boolean(s.image_url)).slice(0, 7);
     if (withImages.length > 0) return withImages;
     return filtered.slice(0, 1);
-  }, [filtered]);
+  }, [filtered, spotlight, topic]);
 
   const featuredIds = useMemo(() => new Set(featured.map((s) => s.id)), [featured]);
   const gridStories = useMemo(
-    () => filtered.filter((s) => !featuredIds.has(s.id)),
-    [filtered, featuredIds],
+    () => topic === "featured" ? filtered : filtered.filter((s) => !featuredIds.has(s.id)),
+    [filtered, featuredIds, topic],
   );
 
   const row1Cards = gridStories.slice(0, 2);
@@ -475,13 +499,15 @@ export function NewsTileFeed({
         </div>
       </div>
 
+      {topic === "featured" && <h2 className="text-xl font-semibold">Avengers: Doomsday</h2>}
+
       {error && (
         <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">
           {error}
         </p>
       )}
 
-      {filtered.length === 0 && !error ? (
+      {filtered.length === 0 && featured.length === 0 && !error ? (
         <p className="py-16 text-center text-muted-foreground">
           {topic === "media"
             ? "No trailers, teasers, or poster reveals yet."
@@ -489,7 +515,7 @@ export function NewsTileFeed({
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <FeaturedCarousel stories={featured} />
+          <FeaturedCarousel key={featured[0]?.id} stories={featured} />
           {row1Cards.map((item) => (
             <TileCard key={item.id} item={item} />
           ))}

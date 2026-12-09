@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { filterTileStories, NewsTileFeed } from "@/components/NewsTileFeed";
+import { filterTileStories, NewsTileFeed, selectFeaturedSpotlight } from "@/components/NewsTileFeed";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import type { Announcement } from "@/lib/movies.types";
 
@@ -45,6 +45,9 @@ function makeAnnouncement(
     id,
     title,
     source_url: overrides?.source_url ?? `https://example.com/${id}`,
+    ...(overrides?.featured !== undefined ? { featured: overrides.featured } : {}),
+    ...(overrides?.featured_topics ? { featured_topics: overrides.featured_topics } : {}),
+    ...(overrides?.featured_priority !== undefined ? { featured_priority: overrides.featured_priority } : {}),
     media_kind: overrides?.media_kind ?? null,
     published_at: "2026-12-08T06:00:00.000Z",
     source_name: "Film Express",
@@ -69,6 +72,18 @@ function renderWithQuery(ui: ReactNode) {
 }
 
 describe("NewsTileFeed", () => {
+  it("features only Doomsday stories, including those without artwork, and deduplicates headlines", () => {
+    const marvel = makeAnnouncement("a", "Marvel film news", { featured: true, featured_priority: 1 });
+    const doomsday = makeAnnouncement("b", "Avengers: Doomsday trailer", {
+      featured: true, featured_topics: ["avengers-doomsday"], featured_priority: 2, image_url: null, media_kind: "trailer",
+    });
+    const copy = makeAnnouncement("c", "Avengers Doomsday trailer", { featured: true, featured_topics: ["avengers-doomsday"], featured_priority: 2 });
+    const regular = makeAnnouncement("d", "Another film");
+    expect(selectFeaturedSpotlight([marvel, doomsday, copy])).toEqual([doomsday]);
+    expect(filterTileStories([marvel, doomsday, regular], "featured")).toEqual([doomsday]);
+    expect(filterTileStories([doomsday, regular], "media")).toEqual([doomsday]);
+  });
+
   it("excludes pending (analysing) articles and filters by topic", () => {
     const doneOtt = makeAnnouncement("1", "OTT Done Story", { status: "done", isOtt: true });
     const doneTheatrical = makeAnnouncement("2", "Theatrical Done Story", {

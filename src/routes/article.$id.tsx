@@ -6,10 +6,11 @@ import { format, formatDistanceToNowStrict, isValid, parseISO } from "date-fns";
 import { ActorChip } from "@/components/ActorChip";
 import { ArticleImage } from "@/components/ArticleImage";
 import { ArticleShareMenu } from "@/components/ArticleShareMenu";
+import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { NewsCard } from "@/components/NewsCard";
 import { VideoEmbedFrame } from "@/components/VideoEmbedFrame";
 import { getVideoEmbedUrl } from "@/lib/video-embed";
-import type { Announcement } from "@/lib/movies.types";
+import { isDoomsdayFeatured, type Announcement } from "@/lib/movies.types";
 import { announcementQuery, relatedAnnouncementsQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/article/$id")({
@@ -74,6 +75,7 @@ function ArticlePage() {
                 </span>
                 {article.published_at && <span aria-hidden="true">·</span>}
                 {article.published_at && <PublishedTime value={article.published_at} />}
+                {isDoomsdayFeatured(article) && <FeaturedBadge />}
                 {article.ai.isOtt && (
                   <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
                     OTT

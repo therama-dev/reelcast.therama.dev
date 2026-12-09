@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+
 import { SocialLinks } from "@/components/SocialLinks";
 
 export function SiteFooter() {
@@ -18,7 +20,15 @@ export function SiteFooter() {
           </a>
         </p>
 
-        <SocialLinks />
+        <div className="flex flex-wrap items-center gap-4">
+          <Link to="/privacy" className="text-sm text-muted-foreground hover:underline">
+            Privacy Policy
+          </Link>
+          <Link to="/terms" className="text-sm text-muted-foreground hover:underline">
+            Terms of Service
+          </Link>
+          <SocialLinks />
+        </div>
       </div>
     </footer>
   );
