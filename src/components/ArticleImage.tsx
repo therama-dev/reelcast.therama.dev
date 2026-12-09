@@ -21,6 +21,7 @@ export function ArticleImage({
   title,
   className,
   priority = false,
+  fit = "cover",
 }: {
   src: string | null | undefined;
   fallbackSrc?: string | null | undefined;
@@ -29,6 +30,7 @@ export function ArticleImage({
   title: string;
   className?: string;
   priority?: boolean;
+  fit?: "cover" | "contain";
 }) {
   const primaryUrl = resolveImageUrl(src, sourceUrl);
   const secondaryUrl = resolveImageUrl(fallbackSrc, sourceUrl);
@@ -77,7 +79,7 @@ export function ArticleImage({
           if (!primaryFailed && primaryUrl && activeUrl === primaryUrl) setPrimaryFailed(true);
           else setSecondaryFailed(true);
         }}
-        className={cn("size-full object-cover", imageSource === "tmdb_person" && "object-top")}
+        className={cn("size-full", fit === "contain" ? "object-contain" : "object-cover", imageSource === "tmdb_person" && "object-top")}
       />
     </div>
   );

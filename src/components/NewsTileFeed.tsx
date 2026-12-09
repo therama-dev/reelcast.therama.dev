@@ -15,7 +15,6 @@ import {
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArticleImage } from "@/components/ArticleImage";
-import { VideoPlayerDialog } from "@/components/VideoPlayerDialog";
 import { domainOf, SourceFavicon } from "@/components/NewsCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -90,30 +89,6 @@ function StoryLink({
   "aria-label"?: string;
 }) {
   const cacheArticle = useCacheArticle();
-  if (item.media_kind && item.media_kind !== "poster") {
-    return (
-      <VideoPlayerDialog
-        title={item.title}
-        source={item.source_url}
-        trigger={
-          <button
-            type="button"
-            className={cn("cursor-pointer text-left", className)}
-            aria-label={label}
-          >
-            {children}
-          </button>
-        }
-      />
-    );
-  }
-  if (item.media_kind === "poster") {
-    return (
-      <a href={item.source_url} className={className} aria-label={label}>
-        {children}
-      </a>
-    );
-  }
   return (
     <Link
       to="/article/$id"

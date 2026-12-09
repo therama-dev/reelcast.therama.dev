@@ -1,13 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { ArrowLeft, ExternalLink, Play, Sparkles } from "lucide-react";
 import { format, formatDistanceToNowStrict, isValid, parseISO } from "date-fns";
 import { ActorChip } from "@/components/ActorChip";
 import { ArticleImage } from "@/components/ArticleImage";
 import { ArticleShareMenu } from "@/components/ArticleShareMenu";
 import { NewsCard } from "@/components/NewsCard";
-import { VideoPlayerDialog } from "@/components/VideoPlayerDialog";
+import { VideoEmbedFrame } from "@/components/VideoEmbedFrame";
 import { getVideoEmbedUrl } from "@/lib/video-embed";
+import type { Announcement } from "@/lib/movies.types";
 import { announcementQuery, relatedAnnouncementsQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/article/$id")({
@@ -39,19 +41,20 @@ function ArticlePage() {
   const { data: result } = useSuspenseQuery(announcementQuery(id));
   const article = result.data;
   const generatedAt = article?.ai.analyzedAt ? formatGeneratedTime(article.ai.analyzedAt) : null;
-  const isVideo = article && (
-    (article.media_kind && article.media_kind !== "poster") || getVideoEmbedUrl(article.source_url)
-  );
-  const actionClass = "mt-8 inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90";
+  const embedUrl = article && article.media_kind !== "poster" ? getVideoEmbedUrl(article.source_url) : null;
+  const isVideo = Boolean(embedUrl || (article?.media_kind && article.media_kind !== "poster"));
+  const analysisPending = isVideo && !article?.ai.provider && !generatedAt;
+  const providerName = embedUrl ? VIDEO_PROVIDERS[new URL(embedUrl).hostname] : undefined;
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 sm:py-10">
       <Link
         to="/"
+        search={article?.media_kind ? { topic: "media" } : {}}
         className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        All articles
+        {article?.media_kind ? "Trailers, teasers & posters" : "All articles"}
       </Link>
 
       {!article ? (
@@ -93,45 +96,50 @@ function ArticlePage() {
             </h1>
           </header>
 
-          <ArticleImage
-            src={article.image_url}
-            fallbackSrc={article.fallback_image_url}
-            imageSource={article.image_source}
-            sourceUrl={article.source_url}
-            title={article.title}
-            priority
-            className="mt-6 aspect-video w-full rounded-lg"
-          />
+          <ArticleMedia key={article.id} article={article} embedUrl={embedUrl} />
+          {isVideo && !embedUrl && (
+            <p className="mt-2 text-sm text-muted-foreground">In-app playback is unavailable for this video.</p>
+          )}
 
           <section className="mt-7 rounded-lg border bg-card p-5 sm:p-7" aria-labelledby="summary">
             <h2 id="summary" className="flex items-center gap-2 font-display text-xl font-semibold">
               <Sparkles className="size-4 text-primary" />
-              Article summary
+              {analysisPending ? "Publisher description" : isVideo ? "AI analysis" : "Article summary"}
             </h2>
+            {analysisPending && (
+              <p className="mt-2 text-sm text-muted-foreground">AI analysis is pending.</p>
+            )}
             {article.ai.summary ? (
               <>
                 <p className="mt-3 whitespace-pre-line leading-relaxed text-foreground/90">
                   {article.ai.summary}
                 </p>
-                <p className="mt-3 text-xs text-muted-foreground">
-                  Summary by {article.ai.modelName ?? article.ai.model ?? "AI"}
-                  {generatedAt && <> · generated {generatedAt}</>}. AI-generated from the original
-                  article; read it for full details.
-                </p>
+                {!analysisPending && (
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Summary by {article.ai.modelName ?? article.ai.model ?? "AI"}
+                    {generatedAt && <> · generated {generatedAt}</>}.
+                  </p>
+                )}
               </>
             ) : (
-              <p className="mt-3 text-muted-foreground">A summary is not available yet.</p>
+              <p className="mt-3 text-muted-foreground">
+                {analysisPending ? "The publisher did not provide a description." : "A summary is not available yet."}
+              </p>
             )}
           </section>
 
           {article.ai.titles.length > 0 && (
             <section className="mt-6" aria-labelledby="mentioned-titles">
               <h2 id="mentioned-titles" className="text-sm font-semibold">
-                Titles mentioned
+                {article.media_kind ? "Title & release details" : "Titles mentioned"}
               </h2>
               <ul className="mt-2 flex flex-wrap gap-2">
                 {article.ai.titles.map((title) => {
                   const platform = title.platform?.name ?? title.platformText;
+                  const parsedDate = title.releaseDate ? parseISO(title.releaseDate) : null;
+                  const releaseDate = parsedDate && isValid(parsedDate)
+                    ? format(parsedDate, "d MMM yyyy")
+                    : title.dateText;
                   return (
                     <li
                       key={`${title.title}-${platform}`}
@@ -139,6 +147,12 @@ function ArticlePage() {
                     >
                       {title.title}
                       {platform && <span className="text-muted-foreground"> · {platform}</span>}
+                      {article.media_kind && releaseDate && (
+                        <span className="text-muted-foreground"> · Release {releaseDate}</span>
+                      )}
+                      {article.media_kind && title.languages?.length > 0 && (
+                        <span className="text-muted-foreground"> · {title.languages.join(", ")}</span>
+                      )}
                     </li>
                   );
                 })}
@@ -161,26 +175,74 @@ function ArticlePage() {
             </section>
           )}
 
-          {isVideo ? (
-            <VideoPlayerDialog
-              title={article.title}
-              source={article.source_url}
-              trigger={
-                <button type="button" className={actionClass}>
-                  <Play className="size-4" /> Watch video
-                </button>
-              }
-            />
-          ) : (
-            <a href={article.source_url} target="_blank" rel="noopener noreferrer" className={actionClass}>
-              Read original at {article.publisher || article.source_name}
-              <ExternalLink className="size-4" />
-            </a>
-          )}
+          <a
+            href={article.source_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-8 inline-flex items-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold hover:bg-muted"
+          >
+            {isVideo
+              ? providerName ? `Watch on ${providerName}` : "Watch original video"
+              : `${article.media_kind === "poster" ? "View" : "Read"} original at ${article.publisher || article.source_name}`}
+            <ExternalLink className="size-4" aria-hidden="true" />
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
         </article>
       )}
       {article && <RelatedArticles articleId={article.id} />}
     </main>
+  );
+}
+
+const VIDEO_PROVIDERS: Record<string, string> = {
+  "www.youtube-nocookie.com": "YouTube",
+  "player.vimeo.com": "Vimeo",
+  "www.dailymotion.com": "Dailymotion",
+  "geo.dailymotion.com": "Dailymotion",
+};
+
+export function ArticleMedia({ article, embedUrl }: { article: Announcement; embedUrl: string | null }) {
+  const [playing, setPlaying] = useState(false);
+  const isPoster = article.media_kind === "poster";
+
+  if (embedUrl && playing) {
+    return <VideoEmbedFrame src={embedUrl} title={article.title} className="mt-6" />;
+  }
+
+  const artwork = (
+    <ArticleImage
+      src={article.image_url}
+      fallbackSrc={article.fallback_image_url}
+      imageSource={article.image_source}
+      sourceUrl={article.source_url}
+      title={article.title}
+      priority
+      fit={isPoster ? "contain" : "cover"}
+      className={isPoster ? "aspect-[4/3] max-h-[70dvh] w-full rounded-lg" : "aspect-video w-full rounded-lg"}
+    />
+  );
+
+  return (
+    <div className="mt-6">
+      {embedUrl ? (
+        <button
+          type="button"
+          className="group relative block w-full cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          onClick={() => setPlaying(true)}
+          aria-label={`Play ${article.title}`}
+        >
+          {artwork}
+          <span
+            className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/25 group-hover:bg-black/40"
+            aria-hidden="true"
+          >
+            <span className="rounded-full bg-black/75 p-4 text-white">
+              <Play className="size-7 fill-current" />
+            </span>
+          </span>
+        </button>
+      ) : artwork}
+    </div>
   );
 }
 

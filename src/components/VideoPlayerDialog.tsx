@@ -7,6 +7,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { getVideoEmbedUrl } from "@/lib/video-embed";
+import { VideoEmbedFrame } from "@/components/VideoEmbedFrame";
 
 export function VideoPlayerDialog({
   title,
@@ -28,17 +29,7 @@ export function VideoPlayerDialog({
         <DialogDescription className={src ? "sr-only" : undefined}>
           {src ? "Embedded video player" : "This video is unavailable for in-app playback."}
         </DialogDescription>
-        {open && src && (
-          <iframe
-            src={src}
-            title={title}
-            className="aspect-video min-h-[200px] max-h-[70dvh] w-full rounded-md bg-black"
-            allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-            sandbox="allow-scripts allow-same-origin allow-presentation"
-          />
-        )}
+        {open && src && <VideoEmbedFrame src={src} title={title} />}
       </DialogContent>
     </Dialog>
   );

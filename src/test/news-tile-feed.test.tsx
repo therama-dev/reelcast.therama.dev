@@ -111,35 +111,27 @@ describe("NewsTileFeed", () => {
     ]);
   });
 
-  it("plays official video cards inside Reelcast and removes the iframe on close", () => {
-    const watchUrl = "https://www.youtube.com/watch?v=0PT0kKtYqvg";
-    const trailer = makeAnnouncement("1", "Bouma | Official Trailer", {
-      media_kind: "trailer",
-      source_url: watchUrl,
-    });
-    renderWithQuery(
-      <NewsTileFeed
-        stories={[trailer]}
-        topic="media"
-        isRefetching={false}
-        onRefresh={() => {}}
-        refreshNote=""
-        hasNextPage={false}
-        isFetchingNextPage={false}
-        onLoadMore={() => {}}
-      />,
-    );
-    expect(screen.queryByRole("link", { name: /Bouma/ })).not.toBeInTheDocument();
-    expect(screen.queryByTitle(trailer.title)).not.toBeInTheDocument();
-    expect(screen.getByText("Summary text")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole("button", { name: /Bouma/ })[0]!);
-    expect(screen.getByRole("dialog", { name: trailer.title })).toBeInTheDocument();
-    const frame = screen.getByTitle(trailer.title);
-    expect(frame).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/0PT0kKtYqvg?autoplay=1&playsinline=1");
-    expect(frame.getAttribute("sandbox")).not.toMatch(/allow-top-navigation|allow-popups/);
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.queryByTitle(trailer.title)).not.toBeInTheDocument();
-  });
+  it.each(["trailer", "teaser", "motion_poster", "poster"] as const)(
+    "opens %s cards by their Reelcast article ID",
+    (kind) => {
+      const item = makeAnnouncement("existing-id", "Official media", { media_kind: kind });
+      renderWithQuery(
+        <NewsTileFeed
+          stories={[item]}
+          topic="media"
+          isRefetching={false}
+          onRefresh={() => {}}
+          refreshNote=""
+          hasNextPage={false}
+          isFetchingNextPage={false}
+          onLoadMore={() => {}}
+        />,
+      );
+      const links = screen.getAllByRole("link", { name: item.title });
+      for (const link of links) expect(link).toHaveAttribute("href", "/article/existing-id");
+      expect(screen.getByText("Summary text")).toBeInTheDocument();
+    },
+  );
 
   it("renders carousel arrows, Refresh stories button, Top stories, and Top Engaging News", () => {
     const stories = [

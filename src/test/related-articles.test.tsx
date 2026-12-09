@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { RelatedArticles } from "@/routes/article.$id";
+import { ArticleMedia, RelatedArticles } from "@/routes/article.$id";
 import type { Announcement } from "@/lib/movies.types";
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {
@@ -93,5 +93,29 @@ describe("RelatedArticles", () => {
     );
 
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("Article media", () => {
+  it("loads the iframe in place after the user plays the video", () => {
+    const video: Announcement = { ...sampleRelated, media_kind: "trailer" };
+    const embedUrl = "https://www.youtube-nocookie.com/embed/0PT0kKtYqvg?autoplay=1&playsinline=1";
+    render(<ArticleMedia article={video} embedUrl={embedUrl} />);
+
+    expect(screen.queryByTitle(video.title)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: `Play ${video.title}` }));
+    expect(screen.getByTitle(video.title)).toHaveAttribute("src", embedUrl);
+  });
+
+  it("shows the full poster artwork on the article page", () => {
+    const poster: Announcement = {
+      ...sampleRelated,
+      media_kind: "poster",
+      image_url: "https://publisher.example/poster.jpg",
+    };
+    render(<ArticleMedia article={poster} embedUrl={null} />);
+
+    expect(screen.getByRole("img", { name: poster.title })).toHaveClass("object-contain");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
