@@ -60,8 +60,7 @@ function toEvent(f: Film, nowShowing: boolean): CalEvent | null {
     tags: f.genres,
     label: nowShowing && !upcoming ? "In theatres" : f.status === "dropped" ? "Dropped" : upcoming ? "Releasing" : "Released",
     tone: f.status === "dropped" ? "muted" : upcoming ? "primary" : "accent",
-    link: f.trailerUrl,
-    linkLabel: "Watch trailer",
+    trailerUrl: f.trailerUrl,
   };
 }
 

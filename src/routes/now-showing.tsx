@@ -4,6 +4,7 @@ import { format, isAfter, parseISO, startOfToday } from "date-fns";
 import { Clock, Play } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Poster } from "@/components/Poster";
+import { VideoPlayerDialog } from "@/components/VideoPlayerDialog";
 import { FilmRatings } from "@/components/FilmRatings";
 import { CityPicker } from "@/components/CityPicker";
 import { LanguageFilter } from "@/components/LanguageFilter";
@@ -150,14 +151,18 @@ function FilmCard({ film }: { film: Film }) {
           </span>
         )}
         {film.trailerUrl && (
-          <a
-            href={film.trailerUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="absolute inset-x-2 bottom-2 flex items-center justify-center gap-1.5 rounded-lg bg-primary py-2 text-sm font-semibold text-primary-foreground opacity-0 transition group-hover:opacity-100 focus:opacity-100"
-          >
-            <Play className="size-4" /> Trailer
-          </a>
+          <VideoPlayerDialog
+            title={film.title}
+            source={film.trailerUrl}
+            trigger={
+              <button
+                type="button"
+                className="absolute inset-x-2 bottom-2 flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-primary py-2 text-sm font-semibold text-primary-foreground transition sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+              >
+                <Play className="size-4" /> Trailer
+              </button>
+            }
+          />
         )}
       </div>
       <h3 className="mt-3 line-clamp-2 font-semibold capitalize leading-snug">

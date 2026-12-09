@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink, Sparkles } from "lucide-react";
+import { ArrowLeft, ExternalLink, Play, Sparkles } from "lucide-react";
 import { format, formatDistanceToNowStrict, isValid, parseISO } from "date-fns";
 import { ActorChip } from "@/components/ActorChip";
 import { ArticleImage } from "@/components/ArticleImage";
 import { ArticleShareMenu } from "@/components/ArticleShareMenu";
 import { NewsCard } from "@/components/NewsCard";
+import { VideoPlayerDialog } from "@/components/VideoPlayerDialog";
+import { getVideoEmbedUrl } from "@/lib/video-embed";
 import { announcementQuery, relatedAnnouncementsQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/article/$id")({
@@ -37,6 +39,10 @@ function ArticlePage() {
   const { data: result } = useSuspenseQuery(announcementQuery(id));
   const article = result.data;
   const generatedAt = article?.ai.analyzedAt ? formatGeneratedTime(article.ai.analyzedAt) : null;
+  const isVideo = article && (
+    (article.media_kind && article.media_kind !== "poster") || getVideoEmbedUrl(article.source_url)
+  );
+  const actionClass = "mt-8 inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90";
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 sm:py-10">
@@ -155,15 +161,22 @@ function ArticlePage() {
             </section>
           )}
 
-          <a
-            href={article.source_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-8 inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-          >
-            Read original at {article.publisher || article.source_name}
-            <ExternalLink className="size-4" />
-          </a>
+          {isVideo ? (
+            <VideoPlayerDialog
+              title={article.title}
+              source={article.source_url}
+              trigger={
+                <button type="button" className={actionClass}>
+                  <Play className="size-4" /> Watch video
+                </button>
+              }
+            />
+          ) : (
+            <a href={article.source_url} target="_blank" rel="noopener noreferrer" className={actionClass}>
+              Read original at {article.publisher || article.source_name}
+              <ExternalLink className="size-4" />
+            </a>
+          )}
         </article>
       )}
       {article && <RelatedArticles articleId={article.id} />}

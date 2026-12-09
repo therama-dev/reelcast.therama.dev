@@ -111,7 +111,7 @@ describe("NewsTileFeed", () => {
     ]);
   });
 
-  it("links official video cards directly to the watch page", () => {
+  it("plays official video cards inside Reelcast and removes the iframe on close", () => {
     const watchUrl = "https://www.youtube.com/watch?v=0PT0kKtYqvg";
     const trailer = makeAnnouncement("1", "Bouma | Official Trailer", {
       media_kind: "trailer",
@@ -129,8 +129,16 @@ describe("NewsTileFeed", () => {
         onLoadMore={() => {}}
       />,
     );
-    expect(screen.getAllByRole("link", { name: /Bouma/ })[0]).toHaveAttribute("href", watchUrl);
+    expect(screen.queryByRole("link", { name: /Bouma/ })).not.toBeInTheDocument();
+    expect(screen.queryByTitle(trailer.title)).not.toBeInTheDocument();
     expect(screen.getByText("Summary text")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: /Bouma/ })[0]!);
+    expect(screen.getByRole("dialog", { name: trailer.title })).toBeInTheDocument();
+    const frame = screen.getByTitle(trailer.title);
+    expect(frame).toHaveAttribute("src", "https://www.youtube-nocookie.com/embed/0PT0kKtYqvg?autoplay=1&playsinline=1");
+    expect(frame.getAttribute("sandbox")).not.toMatch(/allow-top-navigation|allow-popups/);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByTitle(trailer.title)).not.toBeInTheDocument();
   });
 
   it("renders carousel arrows, Refresh stories button, Top stories, and Top Engaging News", () => {

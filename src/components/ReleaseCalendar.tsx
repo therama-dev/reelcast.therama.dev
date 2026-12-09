@@ -13,7 +13,7 @@ import {
   startOfMonth,
   startOfWeek,
 } from "date-fns";
-import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { Poster } from "@/components/Poster";
+import { VideoPlayerDialog } from "@/components/VideoPlayerDialog";
 import { FilmRatings } from "@/components/FilmRatings";
 import type { FilmRatings as Ratings } from "@/lib/movies.types";
 import { toKey, type CalView } from "@/lib/calendar-search";
@@ -40,6 +41,7 @@ export type CalEvent = {
   tone: "primary" | "accent" | "muted";
   link?: string | null;
   linkLabel?: string;
+  trailerUrl?: string | null;
   sourceName?: string | null;
   evidence?: string | null;
   ratings?: Ratings | null;
@@ -177,6 +179,20 @@ export function ReleaseCalendar({ events, view, date, onChange }: Props) {
                     <p className="text-xs text-muted-foreground">
                       Reported by {selected.sourceName}
                     </p>
+                  )}
+                  {selected.trailerUrl && (
+                    <VideoPlayerDialog
+                      title={selected.title}
+                      source={selected.trailerUrl}
+                      trigger={
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                        >
+                          Watch trailer <Play className="size-3.5" />
+                        </button>
+                      }
+                    />
                   )}
                   {selected.link && (
                     <a
