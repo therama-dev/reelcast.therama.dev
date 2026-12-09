@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { format, formatDistanceToNowStrict, isValid, parseISO } from "date-fns";
 import {
   ArrowDown,
@@ -27,27 +27,33 @@ import {
 import type { Announcement } from "@/lib/movies.types";
 import { cn } from "@/lib/utils";
 
-export type TileTopic = "all" | "ott" | "theatrical" | "trailer" | "casting";
+export type TileTopic = "all" | "ott" | "theatrical" | "media" | "casting";
 
 export const TILE_TOPICS: { value: TileTopic; label: string }[] = [
   { value: "all", label: "All stories" },
   { value: "ott", label: "OTT & Streaming" },
   { value: "theatrical", label: "Theatrical" },
-  { value: "trailer", label: "Trailers & Teasers" },
+  { value: "media", label: "Trailers, Teasers & Posters" },
   { value: "casting", label: "Casting & News" },
 ];
 
 export function filterTileStories(stories: Announcement[], topic: TileTopic): Announcement[] {
-  // Tile view only displays already-analysed articles.
+  // Only published stories and eligible media appear in tile view.
   const analysed = stories.filter((s) => s.ai.status === "done");
   if (topic === "all") return analysed;
+  if (topic === "media") {
+    return analysed.filter((s) =>
+      s.media_kind === "trailer" || s.media_kind === "teaser" ||
+      s.media_kind === "poster" || s.media_kind === "motion_poster",
+    );
+  }
   return analysed.filter((s) => {
-    if (s.ai.tag) return s.ai.tag === topic;
+    if (s.media_kind) return false;
+    if (s.ai.tag && s.ai.tag !== "trailer" && s.ai.tag !== "poster") return s.ai.tag === topic;
     const cat = (s.ai.category ?? "").toLowerCase();
-    if (topic === "trailer") return /trailer|teaser|promo|first.?look/.test(cat);
     if (topic === "ott") return Boolean(s.ai.isOtt) || (s.ai.isOtt == null && cat.startsWith("ott_"));
     if (topic === "theatrical") return !s.ai.isOtt && /theat|box.?office|review|release|cinema/.test(cat);
-    return !s.ai.isOtt && !/trailer|teaser|promo|first.?look|theat|box.?office|review|release|cinema/.test(cat);
+    return !s.ai.isOtt && !/theat|box.?office|review|release|cinema/.test(cat);
   });
 }
 
@@ -69,6 +75,38 @@ function useCacheArticle() {
   return (item: Announcement) => {
     queryClient.setQueryData(["announcement", item.id], { data: item });
   };
+}
+
+function StoryLink({
+  item,
+  children,
+  className,
+  "aria-label": label,
+}: {
+  item: Announcement;
+  children: ReactNode;
+  className: string;
+  "aria-label"?: string;
+}) {
+  const cacheArticle = useCacheArticle();
+  if (item.media_kind) {
+    return (
+      <a href={item.source_url} className={className} aria-label={label}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link
+      to="/article/$id"
+      params={{ id: item.id }}
+      onClick={() => cacheArticle(item)}
+      className={className}
+      aria-label={label}
+    >
+      {children}
+    </Link>
+  );
 }
 
 function PublisherLine({ item, overlay = false }: { item: Announcement; overlay?: boolean }) {
@@ -102,7 +140,6 @@ function PublisherLine({ item, overlay = false }: { item: Announcement; overlay?
 
 export function FeaturedCarousel({ stories }: { stories: Announcement[] }) {
   const [index, setIndex] = useState(0);
-  const cacheArticle = useCacheArticle();
   if (stories.length === 0) return null;
   const currentIndex = index % stories.length;
   const story = stories[currentIndex]!;
@@ -113,10 +150,8 @@ export function FeaturedCarousel({ stories }: { stories: Announcement[] }) {
       aria-roledescription="carousel"
       className="group relative min-h-[300px] overflow-hidden rounded-xl border bg-card sm:col-span-2 sm:min-h-[340px]"
     >
-      <Link
-        to="/article/$id"
-        params={{ id: story.id }}
-        onClick={() => cacheArticle(story)}
+      <StoryLink
+        item={story}
         className="absolute inset-0 block focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={story.title}
       >
@@ -133,7 +168,7 @@ export function FeaturedCarousel({ stories }: { stories: Announcement[] }) {
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/15" />
         <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur-xs">
           <Radio className="size-3 text-rose-400" />
-          Spotlight
+          {story.media_kind ? story.media_kind.replace(/_/g, " ") : "Spotlight"}
         </span>
         <div className="absolute inset-x-5 bottom-10">
           <PublisherLine item={story} overlay />
@@ -143,8 +178,11 @@ export function FeaturedCarousel({ stories }: { stories: Announcement[] }) {
           >
             {story.title}
           </h2>
+          {story.media_kind && story.ai.summary && (
+            <p className="mt-1 line-clamp-2 text-sm text-white/85">{story.ai.summary}</p>
+          )}
         </div>
-      </Link>
+      </StoryLink>
 
       {stories.length > 1 && (
         <>
@@ -196,10 +234,10 @@ export function FeaturedCarousel({ stories }: { stories: Announcement[] }) {
 }
 
 export function TileCard({ item }: { item: Announcement }) {
-  const cacheArticle = useCacheArticle();
   const firstTitle = item.ai.titles[0];
   const platform = firstTitle?.platform?.name ?? firstTitle?.platformText;
-  const category = item.ai.category && item.ai.category !== "other" ? item.ai.category : null;
+  const category =
+    item.media_kind ?? (item.ai.category && item.ai.category !== "other" ? item.ai.category : null);
 
   return (
     <article className="group relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:bg-muted/40">
@@ -221,15 +259,16 @@ export function TileCard({ item }: { item: Announcement }) {
       <div className="flex min-h-0 flex-1 flex-col p-3.5">
         <PublisherLine item={item} />
         <h3 className="mt-2 line-clamp-3 text-[15px] font-semibold leading-snug tracking-tight group-hover:text-primary">
-          <Link
-            to="/article/$id"
-            params={{ id: item.id }}
-            onClick={() => cacheArticle(item)}
+          <StoryLink
+            item={item}
             className="after:absolute after:inset-0 focus:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
           >
             {item.title}
-          </Link>
+          </StoryLink>
         </h3>
+        {item.media_kind && item.ai.summary && (
+          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{item.ai.summary}</p>
+        )}
         <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-[11px] text-muted-foreground">
           <div className="flex items-center gap-1.5">
             {item.ai.isOtt && <Badge variant="secondary">OTT</Badge>}
@@ -255,7 +294,6 @@ export function StoryWidget({
 }) {
   const [expanded, setExpanded] = useState(false);
   const [oldestFirst, setOldestFirst] = useState(false);
-  const cacheArticle = useCacheArticle();
   const isEngaging = variant === "engaging";
   const heading = isEngaging ? "Top Engaging News" : "Top stories";
 
@@ -312,11 +350,9 @@ export function StoryWidget({
           <p className="py-6 text-sm text-muted-foreground">No stories available.</p>
         ) : (
           visible.map((story) => (
-            <Link
+            <StoryLink
               key={story.id}
-              to="/article/$id"
-              params={{ id: story.id }}
-              onClick={() => cacheArticle(story)}
+              item={story}
               className="block py-3 transition-colors hover:text-primary"
             >
               <PublisherLine item={story} />
@@ -328,7 +364,7 @@ export function StoryWidget({
                   +{story.duplicate_count} more source{story.duplicate_count > 1 ? "s" : ""}
                 </p>
               )}
-            </Link>
+            </StoryLink>
           ))
         )}
       </div>
@@ -454,7 +490,9 @@ export function NewsTileFeed({
 
       {filtered.length === 0 && !error ? (
         <p className="py-16 text-center text-muted-foreground">
-          No analysed stories match this filter yet.
+          {topic === "media"
+            ? "No trailers, teasers, or poster reveals yet."
+            : "No published stories match this filter yet."}
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

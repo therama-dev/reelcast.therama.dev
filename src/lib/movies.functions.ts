@@ -80,7 +80,7 @@ export const getOttReleases = createServerFn({ method: "GET" }).handler(
 
 export const ARTICLE_STATUSES = ["done", "pending"] as const;
 export type ArticleStatus = (typeof ARTICLE_STATUSES)[number];
-export const ARTICLE_TAGS = ["ott", "theatrical", "trailer", "casting"] as const;
+export const ARTICLE_TAGS = ["ott", "theatrical", "media", "casting"] as const;
 export type ArticleTag = (typeof ARTICLE_TAGS)[number];
 
 /** done = AI analysis finished; pending = not analysed yet (queued, retrying or failed). */

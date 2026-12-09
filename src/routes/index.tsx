@@ -56,9 +56,11 @@ export const Route = createFileRoute("/")({
   validateSearch: (s: Record<string, unknown>): ArticlesSearch => {
     const page = Math.floor(Number(s["page"]));
     const per = Number(s["per"]);
-    const rawTopic = typeof s["topic"] === "string" ? s["topic"] : undefined;
+    const requestedTopic = s["topic"];
+    const rawTopic =
+      requestedTopic === "trailer" || requestedTopic === "poster" ? "media" : requestedTopic;
     const topic =
-      rawTopic && (ARTICLE_TAGS as readonly string[]).includes(rawTopic)
+      typeof rawTopic === "string" && (ARTICLE_TAGS as readonly string[]).includes(rawTopic)
         ? (rawTopic as ArticleTag)
         : undefined;
     return {

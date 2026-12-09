@@ -96,12 +96,13 @@ export type ActorAnnouncementsResult = {
   error?: string;
 };
 
-export type AnnouncementTag = "ott" | "theatrical" | "trailer" | "casting";
+export type AnnouncementTag = "ott" | "theatrical" | "trailer" | "poster" | "casting";
 
 export type Announcement = {
   id: string;
   title: string;
   source_url: string;
+  media_kind?: "trailer" | "teaser" | "motion_poster" | "poster" | null;
   published_at: string;
   source_name: string;
   publisher: string;

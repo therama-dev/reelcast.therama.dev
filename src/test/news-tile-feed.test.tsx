@@ -44,7 +44,8 @@ function makeAnnouncement(
   return {
     id,
     title,
-    source_url: `https://example.com/${id}`,
+    source_url: overrides?.source_url ?? `https://example.com/${id}`,
+    media_kind: overrides?.media_kind ?? null,
     published_at: "2026-12-08T06:00:00.000Z",
     source_name: "Film Express",
     publisher: "Film Express",
@@ -88,18 +89,48 @@ describe("NewsTileFeed", () => {
       status: "done",
       isOtt: false,
       tag: "trailer",
+      media_kind: "trailer",
     });
+    const mislabeledReview = makeAnnouncement("6", "Ending explained", { tag: "trailer" });
     const taggedCasting = makeAnnouncement("5", "Casting Story", {
       status: "done",
       isOtt: false,
       tag: "casting",
     });
-    expect(filterTileStories([doneOtt, taggedTrailer, taggedCasting], "trailer").map((s) => s.id)).toEqual([
-      "4",
-    ]);
+    const teaser = makeAnnouncement("7", "Official teaser", { media_kind: "teaser" });
+    const poster = makeAnnouncement("8", "First-look poster unveiled", { media_kind: "poster" });
+    const motionPoster = makeAnnouncement("9", "Official motion poster", { media_kind: "motion_poster" });
+    expect(
+      filterTileStories(
+        [doneOtt, taggedTrailer, taggedCasting, mislabeledReview, teaser, poster, motionPoster],
+        "media",
+      ).map((s) => s.id),
+    ).toEqual(["4", "7", "8", "9"]);
     expect(filterTileStories([doneOtt, taggedTrailer, taggedCasting], "casting").map((s) => s.id)).toEqual([
       "5",
     ]);
+  });
+
+  it("links official video cards directly to the watch page", () => {
+    const watchUrl = "https://www.youtube.com/watch?v=0PT0kKtYqvg";
+    const trailer = makeAnnouncement("1", "Bouma | Official Trailer", {
+      media_kind: "trailer",
+      source_url: watchUrl,
+    });
+    renderWithQuery(
+      <NewsTileFeed
+        stories={[trailer]}
+        topic="media"
+        isRefetching={false}
+        onRefresh={() => {}}
+        refreshNote=""
+        hasNextPage={false}
+        isFetchingNextPage={false}
+        onLoadMore={() => {}}
+      />,
+    );
+    expect(screen.getAllByRole("link", { name: /Bouma/ })[0]).toHaveAttribute("href", watchUrl);
+    expect(screen.getByText("Summary text")).toBeInTheDocument();
   });
 
   it("renders carousel arrows, Refresh stories button, Top stories, and Top Engaging News", () => {
