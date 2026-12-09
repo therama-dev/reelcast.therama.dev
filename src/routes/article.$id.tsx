@@ -10,7 +10,7 @@ import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { NewsCard } from "@/components/NewsCard";
 import { VideoEmbedFrame } from "@/components/VideoEmbedFrame";
 import { getVideoEmbedUrl } from "@/lib/video-embed";
-import { isDoomsdayFeatured, type Announcement } from "@/lib/movies.types";
+import { isFeaturedArticle, isOttRoundup, type Announcement } from "@/lib/movies.types";
 import { announcementQuery, relatedAnnouncementsQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/article/$id")({
@@ -41,6 +41,7 @@ function ArticlePage() {
   const { id } = Route.useParams();
   const { data: result } = useSuspenseQuery(announcementQuery(id));
   const article = result.data;
+  const roundup = article ? isOttRoundup(article) : false;
   const generatedAt = article?.ai.analyzedAt ? formatGeneratedTime(article.ai.analyzedAt) : null;
   const embedUrl = article && article.media_kind !== "poster" ? getVideoEmbedUrl(article.source_url) : null;
   const isVideo = Boolean(embedUrl || (article?.media_kind && article.media_kind !== "poster"));
@@ -71,17 +72,17 @@ function ArticlePage() {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium text-foreground">
-                  {article.publisher || article.source_name}
+                  {roundup ? "Reelcast Editorial" : article.publisher || article.source_name}
                 </span>
                 {article.published_at && <span aria-hidden="true">·</span>}
                 {article.published_at && <PublishedTime value={article.published_at} />}
-                {isDoomsdayFeatured(article) && <FeaturedBadge />}
+                {isFeaturedArticle(article) && <FeaturedBadge />}
                 {article.ai.isOtt && (
                   <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
                     OTT
                   </span>
                 )}
-                {article.ai.category && article.ai.category !== "other" && (
+                {!roundup && article.ai.category && article.ai.category !== "other" && (
                   <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium capitalize text-secondary-foreground">
                     {article.ai.category.replace(/_/g, " ")}
                   </span>
@@ -106,7 +107,7 @@ function ArticlePage() {
           <section className="mt-7 rounded-lg border bg-card p-5 sm:p-7" aria-labelledby="summary">
             <h2 id="summary" className="flex items-center gap-2 font-display text-xl font-semibold">
               <Sparkles className="size-4 text-primary" />
-              {analysisPending ? "Publisher description" : isVideo ? "AI analysis" : "Article summary"}
+              {roundup ? "OTT roundup" : analysisPending ? "Publisher description" : isVideo ? "AI analysis" : "Article summary"}
             </h2>
             {analysisPending && (
               <p className="mt-2 text-sm text-muted-foreground">AI analysis is pending.</p>
@@ -116,7 +117,7 @@ function ArticlePage() {
                 <p className="mt-3 whitespace-pre-line leading-relaxed text-foreground/90">
                   {article.ai.summary}
                 </p>
-                {!analysisPending && (
+                {!roundup && !analysisPending && (
                   <p className="mt-3 text-xs text-muted-foreground">
                     Summary by {article.ai.modelName ?? article.ai.model ?? "AI"}
                     {generatedAt && <> · generated {generatedAt}</>}.
@@ -133,7 +134,7 @@ function ArticlePage() {
           {article.ai.titles.length > 0 && (
             <section className="mt-6" aria-labelledby="mentioned-titles">
               <h2 id="mentioned-titles" className="text-sm font-semibold">
-                {article.media_kind ? "Title & release details" : "Titles mentioned"}
+                {roundup ? "Release highlights" : article.media_kind ? "Title & release details" : "Titles mentioned"}
               </h2>
               <ul className="mt-2 flex flex-wrap gap-2">
                 {article.ai.titles.map((title) => {
@@ -149,10 +150,10 @@ function ArticlePage() {
                     >
                       {title.title}
                       {platform && <span className="text-muted-foreground"> · {platform}</span>}
-                      {article.media_kind && releaseDate && (
+                      {(roundup || article.media_kind) && releaseDate && (
                         <span className="text-muted-foreground"> · Release {releaseDate}</span>
                       )}
-                      {article.media_kind && title.languages?.length > 0 && (
+                      {(roundup || article.media_kind) && title.languages?.length > 0 && (
                         <span className="text-muted-foreground"> · {title.languages.join(", ")}</span>
                       )}
                     </li>
@@ -177,18 +178,24 @@ function ArticlePage() {
             </section>
           )}
 
-          <a
-            href={article.source_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-8 inline-flex items-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold hover:bg-muted"
-          >
-            {isVideo
-              ? providerName ? `Watch on ${providerName}` : "Watch original video"
-              : `${article.media_kind === "poster" ? "View" : "Read"} original at ${article.publisher || article.source_name}`}
-            <ExternalLink className="size-4" aria-hidden="true" />
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
+          {roundup ? (
+            <Link to="/ott" className="mt-8 inline-flex items-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold hover:bg-muted">
+              Browse the full OTT calendar
+            </Link>
+          ) : (
+            <a
+              href={article.source_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-8 inline-flex items-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold hover:bg-muted"
+            >
+              {isVideo
+                ? providerName ? `Watch on ${providerName}` : "Watch original video"
+                : `${article.media_kind === "poster" ? "View" : "Read"} original at ${roundup ? "Reelcast Editorial" : article.publisher || article.source_name}`}
+              <ExternalLink className="size-4" aria-hidden="true" />
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          )}
         </article>
       )}
       {article && <RelatedArticles articleId={article.id} />}

@@ -62,7 +62,7 @@ export const announcementsInfiniteQuery = (
 
 export const featuredSpotlightQuery = () =>
   queryOptions({
-    queryKey: ["featured-spotlight", "avengers-doomsday"],
+    queryKey: ["featured-spotlight"],
     queryFn: () => {
       const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
       const from = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", dateStyle: "short" })

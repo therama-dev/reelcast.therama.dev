@@ -103,7 +103,7 @@ export type Announcement = {
   title: string;
   source_url: string;
   featured?: boolean;
-  featured_topics?: "avengers-doomsday"[];
+  featured_topics?: ("avengers-doomsday" | "ott-roundup")[];
   featured_priority?: number;
   media_kind?: "trailer" | "teaser" | "motion_poster" | "poster" | null;
   published_at: string;
@@ -128,6 +128,12 @@ export type Announcement = {
   };
 };
 
-export function isDoomsdayFeatured(article: Announcement): boolean {
-  return article.featured === true && article.featured_topics?.includes("avengers-doomsday") === true;
+export function isOttRoundup(article: Announcement): boolean {
+  return article.featured_topics?.includes("ott-roundup") === true;
+}
+
+export function isFeaturedArticle(article: Announcement): boolean {
+  return article.featured === true && (
+    isOttRoundup(article) || article.featured_topics?.includes("avengers-doomsday") === true
+  );
 }

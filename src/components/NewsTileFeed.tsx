@@ -25,7 +25,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { isDoomsdayFeatured, type Announcement } from "@/lib/movies.types";
+import { isFeaturedArticle, type Announcement } from "@/lib/movies.types";
 import { cn } from "@/lib/utils";
 
 export type TileTopic = "all" | "featured" | "ott" | "theatrical" | "media" | "casting";
@@ -43,7 +43,7 @@ export function filterTileStories(stories: Announcement[], topic: TileTopic): An
   // Only published stories and eligible media appear in tile view.
   const analysed = stories.filter((s) => s.ai.status === "done");
   if (topic === "all") return analysed;
-  if (topic === "featured") return analysed.filter(isDoomsdayFeatured);
+  if (topic === "featured") return analysed.filter(isFeaturedArticle);
   if (topic === "media") {
     return analysed.filter((s) =>
       s.media_kind === "trailer" || s.media_kind === "teaser" ||
@@ -136,7 +136,7 @@ function PublisherLine({ item, overlay = false }: { item: Announcement; overlay?
 
 export function selectFeaturedSpotlight(stories: Announcement[]): Announcement[] {
   const seen = new Set<string>();
-  return stories.filter(isDoomsdayFeatured).filter((story) => {
+  return stories.filter(isFeaturedArticle).filter((story) => {
     const title = story.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
     if (seen.has(title)) return false;
     seen.add(title);
@@ -152,7 +152,7 @@ export function FeaturedCarousel({ stories }: { stories: Announcement[] }) {
 
   return (
     <section
-      aria-label={stories.every(isDoomsdayFeatured) ? "Featured stories" : "News spotlight"}
+      aria-label={stories.every(isFeaturedArticle) ? "Featured stories" : "News spotlight"}
       aria-roledescription="carousel"
       className="group relative min-h-[300px] overflow-hidden rounded-xl border bg-card sm:col-span-2 sm:min-h-[340px]"
     >
@@ -173,8 +173,8 @@ export function FeaturedCarousel({ stories }: { stories: Announcement[] }) {
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/15" />
         <div className="absolute left-4 top-4 flex items-center gap-2">
-          {isDoomsdayFeatured(story) && <FeaturedBadge />}
-          {(!isDoomsdayFeatured(story) || story.media_kind) && (
+          {isFeaturedArticle(story) && <FeaturedBadge />}
+          {(!isFeaturedArticle(story) || story.media_kind) && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur-xs">
               <Radio className="size-3 text-rose-400" />
               {story.media_kind ? story.media_kind.replace(/_/g, " ") : "Spotlight"}
@@ -282,7 +282,7 @@ export function TileCard({ item }: { item: Announcement }) {
         )}
         <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-[11px] text-muted-foreground">
           <div className="flex flex-wrap items-center gap-1.5">
-            {isDoomsdayFeatured(item) && <FeaturedBadge />}
+            {isFeaturedArticle(item) && <FeaturedBadge />}
             {item.ai.isOtt && <Badge variant="secondary">OTT</Badge>}
             {category && (
               <span className="capitalize text-muted-foreground">
@@ -368,7 +368,7 @@ export function StoryWidget({
               className="block py-3 transition-colors hover:text-primary"
             >
               <PublisherLine item={story} />
-              {isDoomsdayFeatured(story) && <FeaturedBadge />}
+              {isFeaturedArticle(story) && <FeaturedBadge />}
               <h3 className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug">
                 {story.title}
               </h3>
@@ -498,8 +498,6 @@ export function NewsTileFeed({
           </Button>
         </div>
       </div>
-
-      {topic === "featured" && <h2 className="text-xl font-semibold">Avengers: Doomsday</h2>}
 
       {error && (
         <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">

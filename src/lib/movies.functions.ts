@@ -104,7 +104,6 @@ export const getAnnouncements = createServerFn({ method: "GET" })
         status: data.status, limit: String(data.limit), offset: String(data.offset),
       });
       if (data.tag) params.set("tag", data.tag);
-      if (data.tag === "featured") params.set("topic", "avengers-doomsday");
       if (data.from) params.set("from", data.from);
       const r = await apiGet<Announcement[]>(
         `/ott/announcements?${params}`,

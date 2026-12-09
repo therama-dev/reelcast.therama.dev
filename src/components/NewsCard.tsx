@@ -7,7 +7,7 @@ import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { Badge } from "@/components/ui/badge";
 import { ActorChip } from "@/components/ActorChip";
 import { ArticleImage } from "@/components/ArticleImage";
-import { isDoomsdayFeatured, type Announcement } from "@/lib/movies.types";
+import { isFeaturedArticle, type Announcement } from "@/lib/movies.types";
 import { cn } from "@/lib/utils";
 
 // Card layout follows news.therama.dev's StoryCard: source + time line, headline,
@@ -105,7 +105,7 @@ export function NewsCard({ item }: { item: Announcement }) {
               +{item.duplicate_count} more source{item.duplicate_count > 1 ? "s" : ""}
             </span>
           )}
-          {isDoomsdayFeatured(item) && <FeaturedBadge />}
+          {isFeaturedArticle(item) && <FeaturedBadge />}
           {ai.isOtt && <Badge variant="secondary">OTT</Badge>}
           {ai.category && ai.category !== "other" && (
             <Badge variant="secondary" className="capitalize">

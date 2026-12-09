@@ -57,6 +57,22 @@ const MATRIX_COLUMNS = [
   { key: "bluesky", label: "Bluesky" },
 ] as const;
 
+const MATRIX_FILTERS = [
+  { id: "all", label: "All articles", empty: "No articles in this window." },
+  { id: "media", label: "Trailers, teasers & posters", empty: "No media articles in this window." },
+  {
+    id: "featureplus",
+    label: "FeaturePlus articles",
+    empty: "No FeaturePlus articles in this window.",
+  },
+] as const;
+
+const EXTRA_MATRIX_COLUMNS = [
+  { key: "discord", label: "Discord" },
+  { key: "reddit", label: "Reddit" },
+  { key: "mastodon", label: "Mastodon" },
+] as const;
+
 function MatrixCell({
   entry,
   platformLabel,
@@ -111,7 +127,7 @@ function MatrixCell({
 export function StatusSocialPanel({ now }: { now: number }) {
   const [days, setDays] = useState<AnalyticsDays>("30");
   const [selectedDay, setSelectedDay] = useState<string>("latest");
-  const [mediaOnly, setMediaOnly] = useState(false);
+  const [matrixFilter, setMatrixFilter] = useState<(typeof MATRIX_FILTERS)[number]["id"]>("all");
 
   const { data, isPending, isFetching, error } = useQuery<SocialAnalyticsResult>({
     queryKey: ["status", "social", days],
@@ -125,7 +141,27 @@ export function StatusSocialPanel({ now }: { now: number }) {
 
   const social = data?.social ?? null;
   const rows = social?.hourlyByDay ?? [];
-  const matrixRows = (social?.articleMatrix ?? []).filter((row) => !mediaOnly || row.mediaKind);
+  const matrixRows = (social?.articleMatrix ?? []).filter((row) => {
+    switch (matrixFilter) {
+      case "media":
+        return Boolean(row.mediaKind);
+      case "featureplus":
+        return row.isFeaturePlus === true;
+      default:
+        return true;
+    }
+  });
+  const matrixColumns =
+    matrixFilter === "featureplus"
+      ? [
+          ...MATRIX_COLUMNS,
+          ...EXTRA_MATRIX_COLUMNS.filter(
+            ({ key }) =>
+              social?.configuredDestinations.includes(key) ||
+              matrixRows.some((row) => row.deliveries[key]),
+          ),
+        ]
+      : MATRIX_COLUMNS;
 
   const availableDays = useMemo(
     () => Array.from(new Set(rows.map((r) => r.day))).sort((a, b) => a.localeCompare(b)),
@@ -287,18 +323,24 @@ export function StatusSocialPanel({ now }: { now: number }) {
             note="Recent queue activity and media articles"
           >
             <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Article posting matrix filter">
-              <Button size="sm" variant={mediaOnly ? "outline" : "secondary"} aria-pressed={!mediaOnly} onClick={() => setMediaOnly(false)}>
-                All articles
-              </Button>
-              <Button size="sm" variant={mediaOnly ? "secondary" : "outline"} aria-pressed={mediaOnly} onClick={() => setMediaOnly(true)}>
-                Trailers, teasers &amp; posters
-              </Button>
+              {MATRIX_FILTERS.map(({ id, label }) => (
+                <Button
+                  key={id}
+                  type="button"
+                  size="sm"
+                  variant={matrixFilter === id ? "secondary" : "outline"}
+                  aria-pressed={matrixFilter === id}
+                  onClick={() => setMatrixFilter(id)}
+                >
+                  {label}
+                </Button>
+              ))}
             </div>
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Article</TableHead>
-                  {MATRIX_COLUMNS.map((col) => (
+                  {matrixColumns.map((col) => (
                     <TableHead key={col.key} className="text-center">
                       {col.label}
                     </TableHead>
@@ -308,7 +350,9 @@ export function StatusSocialPanel({ now }: { now: number }) {
               </TableHeader>
               <TableBody>
                 {matrixRows.length === 0 ? (
-                  <EmptyRow cols={8}>{mediaOnly ? "No media articles in this window." : "No articles in this window."}</EmptyRow>
+                  <EmptyRow cols={matrixColumns.length + 2}>
+                    {MATRIX_FILTERS.find(({ id }) => id === matrixFilter)?.empty}
+                  </EmptyRow>
                 ) : (
                   matrixRows.map((row) => (
                     <TableRow key={row.eventKey}>
@@ -330,7 +374,7 @@ export function StatusSocialPanel({ now }: { now: number }) {
                           </span>
                         )}
                       </TableCell>
-                      {MATRIX_COLUMNS.map((col) => (
+                      {matrixColumns.map((col) => (
                         <TableCell key={col.key} className="text-center">
                           <MatrixCell entry={row.deliveries[col.key]} platformLabel={col.label} />
                         </TableCell>

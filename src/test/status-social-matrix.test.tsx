@@ -5,14 +5,14 @@ import { StatusSocialPanel } from "@/components/StatusSocialPanel";
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("shows unqueued media separately from real delivery outcomes", async () => {
+it("filters media and FeaturePlus articles while preserving delivery outcomes", async () => {
   const createdAt = "2026-12-09T12:30:00Z";
   vi.stubGlobal("fetch", vi.fn(async () => ({
     ok: true,
     json: async () => ({
       social: {
         windowDays: 30,
-        configuredDestinations: [],
+        configuredDestinations: ["reddit"],
         byDestination: [],
         hourlyByDay: [],
         recentDeliveries: [],
@@ -20,6 +20,11 @@ it("shows unqueued media separately from real delivery outcomes", async () => {
           {
             title: "Bouma official trailer", eventKey: "article:bouma", articleUrl: "/article/bouma",
             mediaKind: "trailer", createdAt, queuedAt: null, deliveries: {},
+          },
+          {
+            title: "Find what’s playing in more cities", eventKey: "article:featureplus", articleUrl: "/article/featureplus",
+            isFeaturePlus: true, mediaKind: null, createdAt, queuedAt: createdAt,
+            deliveries: { reddit: { status: "sent", postUrl: "https://www.reddit.com/r/example/comments/1", lastError: null } },
           },
           {
             title: "Theatrical release story", eventKey: "article:release", articleUrl: "/article/release",
@@ -41,4 +46,17 @@ it("shows unqueued media separately from real delivery outcomes", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Trailers, teasers & posters" }));
   expect(mediaRow).toBeInTheDocument();
   expect(screen.queryByText("Theatrical release story")).not.toBeInTheDocument();
+  expect(screen.queryByText("Find what’s playing in more cities")).not.toBeInTheDocument();
+
+  const featurePlusFilter = screen.getByRole("button", { name: "FeaturePlus articles" });
+  fireEvent.click(featurePlusFilter);
+  expect(featurePlusFilter).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("row", { name: /Find what’s playing in more cities/ })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "View post on Reddit" })).toBeInTheDocument();
+  expect(mediaRow).not.toBeInTheDocument();
+  expect(screen.queryByText("Theatrical release story")).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "All articles" }));
+  expect(screen.getByText("Theatrical release story")).toBeInTheDocument();
+  expect(screen.queryByRole("columnheader", { name: "Reddit" })).not.toBeInTheDocument();
 });

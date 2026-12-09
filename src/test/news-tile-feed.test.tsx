@@ -72,15 +72,18 @@ function renderWithQuery(ui: ReactNode) {
 }
 
 describe("NewsTileFeed", () => {
-  it("features only Doomsday stories, including those without artwork, and deduplicates headlines", () => {
+  it("features Doomsday stories and Reelcast OTT roundups and deduplicates headlines", () => {
     const marvel = makeAnnouncement("a", "Marvel film news", { featured: true, featured_priority: 1 });
     const doomsday = makeAnnouncement("b", "Avengers: Doomsday trailer", {
       featured: true, featured_topics: ["avengers-doomsday"], featured_priority: 2, image_url: null, media_kind: "trailer",
     });
     const copy = makeAnnouncement("c", "Avengers Doomsday trailer", { featured: true, featured_topics: ["avengers-doomsday"], featured_priority: 2 });
     const regular = makeAnnouncement("d", "Another film");
-    expect(selectFeaturedSpotlight([marvel, doomsday, copy])).toEqual([doomsday]);
-    expect(filterTileStories([marvel, doomsday, regular], "featured")).toEqual([doomsday]);
+    const roundup = makeAnnouncement("e", "New on the OTT calendar", {
+      featured: true, featured_topics: ["ott-roundup"], featured_priority: 1,
+    });
+    expect(selectFeaturedSpotlight([roundup, marvel, doomsday, copy])).toEqual([roundup, doomsday]);
+    expect(filterTileStories([roundup, marvel, doomsday, regular], "featured")).toEqual([roundup, doomsday]);
     expect(filterTileStories([doomsday, regular], "media")).toEqual([doomsday]);
   });
 
