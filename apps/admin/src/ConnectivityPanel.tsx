@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Search } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Info, Search } from "lucide-react";
+import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { connectionInfoFor } from "./connectivity-info";
 import { api } from "./queries";
 
 type Status = "healthy" | "reachable" | "degraded" | "down" | "stale" | "unverified" | "checking" | "disabled";
@@ -101,6 +103,28 @@ function FeedPolls({ feeds, open }: { feeds: FeedPoll[]; open: boolean }) {
         </table>
       </div>
     </details>
+  );
+}
+
+function ConnectionInfoButton({ connection }: { connection: Connection }) {
+  const headingId = useId();
+  const info = connectionInfoFor(connection);
+  return (
+    <Popover>
+      <PopoverTrigger type="button" aria-label={`About ${connection.from} to ${connection.to}`}
+        className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary">
+        <Info className="size-4" aria-hidden="true" />
+      </PopoverTrigger>
+      <PopoverContent aria-labelledby={headingId} align="end" collisionPadding={12}
+        className="max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-1.5rem)] space-y-3 overflow-y-auto">
+        <h3 id={headingId} className="text-sm font-semibold">{connection.from} → {connection.to}</h3>
+        <p className="text-sm leading-relaxed text-muted-foreground">{info.purpose}</p>
+        <dl className="space-y-2 text-sm leading-relaxed">
+          <div><dt className="font-medium">How it’s checked</dt><dd className="text-muted-foreground">{info.check}</dd></div>
+          <div><dt className="font-medium">Where to look</dt><dd className="text-muted-foreground">{info.diagnosis}</dd></div>
+        </dl>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -204,7 +228,12 @@ export function ConnectivityPanel() {
                   className="border-b px-4 py-3 last:border-b-0">
                   <summary className="cursor-pointer text-sm font-semibold text-muted-foreground">{name}</summary>
                   <div className="mt-2 space-y-2">
-                    {links.map((item) => <EdgeButton key={item.id} connection={item} selected={selected.id === item.id} choose={() => setSelectedId(item.id)} />)}
+                    {links.map((item) => (
+                      <div key={item.id} className="flex items-center gap-1">
+                        <EdgeButton connection={item} selected={selected.id === item.id} choose={() => setSelectedId(item.id)} />
+                        <ConnectionInfoButton connection={item} />
+                      </div>
+                    ))}
                   </div>
                 </details>
               );
@@ -238,9 +267,12 @@ export function ConnectivityPanel() {
                 {visible.map((item) => (
                   <tr key={item.id} className={`border-t ${selected.id === item.id ? "bg-primary/10" : ""}`}>
                     <td className="px-4 py-2">
-                      <button type="button" aria-pressed={selected.id === item.id} className="text-left hover:underline" onClick={() => setSelectedId(item.id)}>
-                        {item.from} → {item.to}<span className="ml-2 text-xs text-muted-foreground">{item.kind}</span>
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button type="button" aria-pressed={selected.id === item.id} className="text-left hover:underline" onClick={() => setSelectedId(item.id)}>
+                          {item.from} → {item.to}<span className="ml-2 text-xs text-muted-foreground">{item.kind}</span>
+                        </button>
+                        <ConnectionInfoButton connection={item} />
+                      </div>
                     </td>
                     <td className="px-4 py-2"><StatusLabel status={item.status} /></td>
                     <td className="whitespace-nowrap px-4 py-2">{item.latencyMs === null ? "—" : `${item.latencyMs} ms`}</td>

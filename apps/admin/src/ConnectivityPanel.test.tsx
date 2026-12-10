@@ -60,3 +60,33 @@ it("shows the worker heartbeat separately and lists quiet and failed per-feed po
   fireEvent.click(screen.getByRole("button", { name: "Huginn to Private ingest gateway, Healthy" }));
   expect(screen.getByText("The Huginn worker received HTTP 200 from the private gateway")).toBeVisible();
 });
+
+it("opens per-connection information from the map and details table without changing selection", async () => {
+  const base = {
+    group: "Article intake", checkedAt: null, lastSuccessAt: null, intervalSeconds: null, latencyMs: null,
+  };
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+    updatedAt: "2026-12-10T09:00:00Z", refreshSeconds: 10, edges: [
+      { ...base, id: "huginn", from: "Huginn", to: "Private ingest gateway", status: "healthy",
+        kind: "Worker heartbeat", detail: "Heartbeat received" },
+      { ...base, id: "admin-tunnel", from: "Cloudflare Access", to: "Admin UI",
+        status: "unverified", kind: "Topology", detail: "Mapped route" },
+    ],
+  }))));
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}><ConnectivityPanel /></QueryClientProvider>);
+
+  const table = await screen.findByRole("table");
+  fireEvent.click(within(table).getByRole("button", { name: "About Huginn to Private ingest gateway" }));
+  const workerInfo = await screen.findByRole("dialog", { name: "Huginn → Private ingest gateway" });
+  expect(within(workerInfo).getByText(/requests a read-only gateway health route every minute/)).toBeVisible();
+  expect(within(table).getByRole("button", { name: /Cloudflare Access → Admin UI/ })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.keyDown(workerInfo, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+  fireEvent.click(within(table).getByRole("button", { name: "About Cloudflare Access to Admin UI" }));
+  const tunnelInfo = await screen.findByRole("dialog", { name: "Cloudflare Access → Admin UI" });
+  expect(within(tunnelInfo).getByText(/A successful remote sign-in verifies the full route/)).toBeVisible();
+  fireEvent.keyDown(tunnelInfo, { key: "Escape" });
+  expect(screen.getAllByRole("button", { name: "About Huginn to Private ingest gateway" })).toHaveLength(2);
+});
