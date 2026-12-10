@@ -133,7 +133,10 @@ export function isOttRoundup(article: Announcement): boolean {
 }
 
 export function isFeaturedArticle(article: Announcement): boolean {
-  return article.featured === true && (
-    isOttRoundup(article) || article.featured_topics?.includes("avengers-doomsday") === true
+  return (
+    article.featured === true &&
+    (article.featured_topics?.length === 0 ||
+      isOttRoundup(article) ||
+      article.featured_topics?.includes("avengers-doomsday") === true)
   );
 }

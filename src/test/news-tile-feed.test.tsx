@@ -83,7 +83,16 @@ describe("NewsTileFeed", () => {
       featured: true, featured_topics: ["ott-roundup"], featured_priority: 1,
     });
     expect(selectFeaturedSpotlight([roundup, marvel, doomsday, copy])).toEqual([roundup, doomsday]);
-    expect(filterTileStories([roundup, marvel, doomsday, regular], "featured")).toEqual([roundup, doomsday]);
+    const original = makeAnnouncement("f", "Find what’s playing in more cities", {
+      featured: true,
+      featured_topics: [],
+      featured_priority: 1,
+    });
+    expect(filterTileStories([roundup, marvel, doomsday, regular, original], "featured")).toEqual([
+      roundup,
+      doomsday,
+      original,
+    ]);
     expect(filterTileStories([doomsday, regular], "media")).toEqual([doomsday]);
   });
 

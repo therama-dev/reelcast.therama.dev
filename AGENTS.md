@@ -4,3 +4,4 @@
 - Calendar view/date/platform live in URL search params, all optional with defaults in the component.
 - Posters go through components/Poster.tsx, which falls back to a title card when images fail to load.
 - Public articles, FeaturePlus drafts, social copy, and user-facing documentation must omit upstream theatrical data providers, API names, and endpoints. Describe coverage and refresh timing in reader-facing terms.
+- FeaturePlus is an internal label for Reelcast originals. Place those articles in the existing Featured feed. Keep FeaturePlus out of public titles, articles, share cards, social copy, and labels.
