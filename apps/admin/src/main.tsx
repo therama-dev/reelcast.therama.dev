@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ConnectivityPanel } from "./ConnectivityPanel";
 import { EditorialPanel } from "./EditorialPanel";
 import { StatusPage } from "./StatusPage";
 import { api, ApiError } from "./queries";
@@ -15,7 +16,7 @@ function Admin() {
   const [session, setSession] = useState<Session | null>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const [editorial, setEditorial] = useState(false);
+  const [view, setView] = useState<"operations" | "editorial" | "connectivity">("operations");
 
   useEffect(() => {
     const expire = () => {
@@ -65,13 +66,19 @@ function Admin() {
   if (session) return (
     <>
       {error && <p role="alert" className="p-4 text-destructive">{error}</p>}
-      <div className="mx-auto max-w-6xl px-4 pt-5">
-        <Button variant="outline" onClick={() => setEditorial((open) => !open)} aria-pressed={editorial}>
-          {editorial ? "Operations dashboard" : "Reelcast originals"}
-        </Button>
-        {editorial && <EditorialPanel csrf={session.csrf} />}
-      </div>
-      {!editorial && <Suspense fallback={<p className="p-8" role="status">Loading operations…</p>}>
+      <nav aria-label="Reelcast Admin" className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 border-b px-4 py-3">
+        <span className="mr-3 font-display font-semibold">Reelcast Admin</span>
+        <Button size="sm" variant={view === "operations" ? "secondary" : "ghost"}
+          onClick={() => setView("operations")} aria-pressed={view === "operations"}>Operations</Button>
+        <Button size="sm" variant={view === "editorial" ? "secondary" : "ghost"}
+          onClick={() => setView("editorial")} aria-pressed={view === "editorial"}>Reelcast originals</Button>
+        <Button size="sm" variant={view === "connectivity" ? "secondary" : "ghost"}
+          onClick={() => setView("connectivity")} aria-pressed={view === "connectivity"}>Connectivity</Button>
+        {view !== "operations" && <Button size="sm" variant="outline" className="ml-auto" onClick={() => void signOut()}>Sign out</Button>}
+      </nav>
+      {view === "editorial" && <div className="mx-auto max-w-6xl px-4"><EditorialPanel csrf={session.csrf} /></div>}
+      {view === "connectivity" && <ConnectivityPanel />}
+      {view === "operations" && <Suspense fallback={<p className="p-8" role="status">Loading operations…</p>}>
         <StatusPage onSignOut={() => void signOut()} />
       </Suspense>}
     </>
