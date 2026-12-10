@@ -107,12 +107,21 @@ function ArticlePage() {
           <section className="mt-7 rounded-lg border bg-card p-5 sm:p-7" aria-labelledby="summary">
             <h2 id="summary" className="flex items-center gap-2 font-display text-xl font-semibold">
               <Sparkles className="size-4 text-primary" />
-              {roundup ? "OTT roundup" : analysisPending ? "Publisher description" : isVideo ? "AI analysis" : "Article summary"}
+              {article.editorial ? "Article" : roundup ? "OTT roundup" : analysisPending ? "Publisher description" : isVideo ? "AI analysis" : "Article summary"}
             </h2>
             {analysisPending && (
               <p className="mt-2 text-sm text-muted-foreground">AI analysis is pending.</p>
             )}
-            {article.ai.summary ? (
+            {article.editorial ? (
+              <div className="space-y-4">
+                <p className="whitespace-pre-wrap">{article.editorial.body}</p>
+                {article.editorial.ctaUrl && article.editorial.ctaLabel && (
+                  <a href={article.editorial.ctaUrl} className="inline-block font-medium text-primary underline">
+                    {article.editorial.ctaLabel}
+                  </a>
+                )}
+              </div>
+            ) : article.ai.summary ? (
               <>
                 <p className="mt-3 whitespace-pre-line leading-relaxed text-foreground/90">
                   {article.ai.summary}

@@ -1,4 +1,3 @@
-import { createFileRoute, redirect, type ErrorComponentProps } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Activity, BarChart3, Clapperboard, Clock, Cpu, Globe, KeyRound, RefreshCw, Rss, Share2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -24,56 +23,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { statusQuery, STATUS_REFRESH_MS } from "@/lib/queries";
+import { statusQuery, STATUS_REFRESH_MS } from "./queries";
 import { aiHealth, ago, until, type IngestRun, type Tone } from "@/lib/status.types";
-import { getAdminSession } from "@/lib/admin-auth.functions";
-import { AdminSignOutButton } from "@/components/AdminSignOutButton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { OttStatusPanel } from "./ott-status";
-import { StatusAnalyticsPanel } from "@/components/StatusAnalyticsPanel";
-import { StatusSocialPanel } from "@/components/StatusSocialPanel";
-import { StatusVisitorsPanel } from "@/components/StatusVisitorsPanel";
+import { StatusAnalyticsPanel } from "./StatusAnalyticsPanel";
+import { StatusSocialPanel } from "./StatusSocialPanel";
+import { StatusVisitorsPanel } from "./StatusVisitorsPanel";
 import type {
   AnnouncementStats,
   ConfiguredAiKey,
   DailyKeyMetric,
   HourlyProcessingRow,
 } from "@/lib/status.types";
-
-/**
- * Hidden operations page for ott-api (AI queue, Gemini/Ollama/Claude keys, feeds, movie ingest runs).
- * Not linked from the site, marked noindex, and gated by the server-verified admin session.
- */
-export const Route = createFileRoute("/status")({
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { statusTab: "service" | "harvest" | "keys" | "analytics" | "visitors" | "social" } => ({
-    statusTab:
-      search["statusTab"] === "harvest" ||
-      search["statusTab"] === "keys" ||
-      search["statusTab"] === "analytics" ||
-      search["statusTab"] === "visitors" ||
-      search["statusTab"] === "social"
-        ? search["statusTab"]
-        : "service",
-  }),
-  beforeLoad: async ({ location }) => {
-    const session = await getAdminSession();
-    if (!session.authenticated) {
-      throw redirect({ to: "/admin/login", search: { redirect: location.href } });
-    }
-  },
-  loader: ({ context }) => context.queryClient.ensureQueryData(statusQuery()),
-  head: () => ({
-    meta: [{ title: "Status — Reelcast" }, { name: "robots", content: "noindex, nofollow" }],
-  }),
-  component: StatusPage,
-  errorComponent: ({ error }: ErrorComponentProps) => (
-    <p className="p-12 text-center text-muted-foreground">
-      {error instanceof Error ? error.message : "Something went wrong."}
-    </p>
-  ),
-});
 
 function runTone(status: string): Tone {
   return toneForStatus(status);
@@ -89,11 +51,10 @@ function useNow(ms = 5000) {
   return now;
 }
 
-function StatusPage() {
+export function StatusPage({ onSignOut }: { onSignOut: () => void }) {
   const { data, refetch, isFetching } = useSuspenseQuery(statusQuery());
   const now = useNow();
-  const { statusTab } = Route.useSearch();
-  const navigate = Route.useNavigate();
+  const [statusTab, setStatusTab] = useState("service");
   const { stats, runs } = data;
   const q = stats?.queue;
   const health = q ? aiHealth(q, now) : null;
@@ -133,7 +94,7 @@ function StatusPage() {
         <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
           <RefreshCw className={cn("size-4", isFetching && "animate-spin")} /> Refresh
         </Button>
-        <AdminSignOutButton />
+        <Button variant="outline" size="sm" onClick={onSignOut}>Sign out</Button>
       </div>
       <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
         Monitor platform health, OTT harvesting, and daily AI provider reliability.
@@ -149,21 +110,7 @@ function StatusPage() {
 
         <Tabs
           value={statusTab}
-          onValueChange={(value) => {
-            if (
-              value === "service" ||
-              value === "harvest" ||
-              value === "keys" ||
-              value === "analytics" ||
-              value === "visitors" ||
-              value === "social"
-            ) {
-              void navigate({
-                search: (current) => ({ ...current, statusTab: value }),
-                replace: true,
-              });
-            }
-          }}
+          onValueChange={setStatusTab}
         >
           <TabsList className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg p-1 sm:grid-cols-3 lg:grid-cols-6">
             <TabsTrigger
@@ -174,7 +121,7 @@ function StatusPage() {
               <span className="text-left">
                 <span className="block">Platform health</span>
                 <span className="hidden text-xs font-normal text-muted-foreground sm:block">
-                  Queue · feeds · PVR
+                  Queue · feeds · theatrical
                 </span>
               </span>
             </TabsTrigger>
@@ -279,7 +226,7 @@ function StatusPage() {
             <div>
               <h2 className="text-lg font-semibold">Analytics</h2>
               <p className="text-sm text-muted-foreground">
-                Cross-service insights across announcements, OTT releases, theatrical PVR, TMDB
+                Cross-service insights across announcements, OTT releases, theatrical releases, TMDB
                 enrichment, ratings, and notifications.
               </p>
             </div>
@@ -421,7 +368,7 @@ function PlatformHealthTab({
               }
             />
             <Tile
-              label="PVR ingest (latest)"
+              label="Theatrical ingest (latest)"
               value={latestRun ? <Pill tone={runTone(latestRun.status)}>{latestRun.status}</Pill> : "—"}
               sub={latestRun ? `${latestRun.trigger} · ${ago(latestRun.startedAt, now)}` : "no runs yet"}
             />
@@ -673,7 +620,7 @@ function PlatformHealthTab({
           </Section>
         )}
 
-        <Section title="Movie ingest runs" note="(PVR · 5 metro cities)">
+        <Section title="Movie ingest runs" note="(all active cities)">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -1101,4 +1048,3 @@ function HourlyProcessingSection({ rows }: { rows: HourlyProcessingRow[] }) {
     </Section>
   );
 }
-

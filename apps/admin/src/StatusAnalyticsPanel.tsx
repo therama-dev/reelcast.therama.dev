@@ -31,7 +31,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { analyticsQuery } from "@/lib/queries";
+import { analyticsQuery } from "./queries";
 import { ago, type AnalyticsDays } from "@/lib/status.types";
 
 function fmtCompact(n: number): string {
@@ -212,7 +212,7 @@ export function StatusAnalyticsPanel({ now }: { now: number }) {
           sub={`${ov.ottMovies} movies · ${ov.ottTv} TV · ${ov.ottUpcoming} upcoming`}
         />
         <KpiCard
-          label="Theatrical (PVR)"
+          label="Theatrical"
           value={ov.nowShowingFilms + ov.upcomingMovies}
           sub={`${ov.nowShowingFilms} playing · ${ov.upcomingMovies} upcoming · ${ov.activeCities} cities`}
         />
@@ -707,9 +707,9 @@ export function StatusAnalyticsPanel({ now }: { now: number }) {
         </div>
       </Section>
 
-      {/* 3. Theatrical (PVR) & Release Date Tracking */}
+      {/* 3. Theatrical & Release Date Tracking */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Theatrical coverage by city" note="PVR active + upcoming">
+        <Section title="Theatrical coverage by city" note="Current and upcoming">
           {a.theatrical.byCity.length > 0 ? (
             <ChartContainer config={cityConfig} className="h-60 w-full">
               <BarChart data={a.theatrical.byCity} margin={{ left: -12, right: 8 }}>

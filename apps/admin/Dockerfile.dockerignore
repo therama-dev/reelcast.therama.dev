@@ -1,0 +1,10 @@
+**
+!package.json
+!bun.lock
+!bunfig.toml
+!src/
+!src/**
+!apps/
+!apps/admin/
+!apps/admin/**
+apps/admin/dist/

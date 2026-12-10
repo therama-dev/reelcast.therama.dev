@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -22,23 +21,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { analyticsQuery } from "@/lib/queries";
+import { analyticsQuery } from "./queries";
 import type { AnalyticsDays, OttReleaseScraperStatus, StatusResult } from "@/lib/status.types";
 import { ago } from "@/lib/status.types";
-
-/** Legacy URL retained so existing bookmarks open the OTT harvesting tab. */
-export const Route = createFileRoute("/ott-status")({
-  loader: () => {
-    throw redirect({ href: "/status?statusTab=harvest" });
-  },
-  head: () => ({
-    meta: [
-      { title: "OTT ingest status — Reelcast" },
-      { name: "robots", content: "noindex, nofollow" },
-    ],
-  }),
-  component: () => null,
-});
 
 const platformConfig = {
   movies: { label: "Movies", color: "#a78bfa" },

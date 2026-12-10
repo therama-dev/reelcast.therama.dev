@@ -16,19 +16,12 @@ import { Route as LinksRouteImport } from './routes/links'
 import { Route as NewsRouteImport } from './routes/news'
 import { Route as NowShowingRouteImport } from './routes/now-showing'
 import { Route as OttRouteImport } from './routes/ott'
-import { Route as OttStatusRouteImport } from './routes/ott-status'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as StatsRouteImport } from './routes/stats'
-import { Route as StatusRouteImport } from './routes/status'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ActorTmdbIdRouteImport } from './routes/actor.$tmdbId'
-import { Route as AdminLoginRouteImport } from './routes/admin/login'
-import { Route as ApiAnalyticsRouteImport } from './routes/api/analytics'
-import { Route as ApiSocialRouteImport } from './routes/api/social'
-import { Route as ApiStatusRouteImport } from './routes/api/status'
 import { Route as ApiTrackRouteImport } from './routes/api/track'
-import { Route as ApiVisitorsRouteImport } from './routes/api/visitors'
 import { Route as ArticleIdRouteImport } from './routes/article.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -66,11 +59,6 @@ const OttRoute = OttRouteImport.update({
   path: '/ott',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OttStatusRoute = OttStatusRouteImport.update({
-  id: '/ott-status',
-  path: '/ott-status',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PrivacyRoute = PrivacyRouteImport.update({
   id: '/privacy',
   path: '/privacy',
@@ -86,11 +74,6 @@ const StatsRoute = StatsRouteImport.update({
   path: '/stats',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StatusRoute = StatusRouteImport.update({
-  id: '/status',
-  path: '/status',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const TermsRoute = TermsRouteImport.update({
   id: '/terms',
   path: '/terms',
@@ -101,34 +84,9 @@ const ActorTmdbIdRoute = ActorTmdbIdRouteImport.update({
   path: '/actor/$tmdbId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminLoginRoute = AdminLoginRouteImport.update({
-  id: '/admin/login',
-  path: '/admin/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAnalyticsRoute = ApiAnalyticsRouteImport.update({
-  id: '/api/analytics',
-  path: '/api/analytics',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSocialRoute = ApiSocialRouteImport.update({
-  id: '/api/social',
-  path: '/api/social',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiStatusRoute = ApiStatusRouteImport.update({
-  id: '/api/status',
-  path: '/api/status',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiTrackRoute = ApiTrackRouteImport.update({
   id: '/api/track',
   path: '/api/track',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiVisitorsRoute = ApiVisitorsRouteImport.update({
-  id: '/api/visitors',
-  path: '/api/visitors',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArticleIdRoute = ArticleIdRouteImport.update({
@@ -145,19 +103,12 @@ export interface FileRoutesByFullPath {
   '/news': typeof NewsRoute
   '/now-showing': typeof NowShowingRoute
   '/ott': typeof OttRoute
-  '/ott-status': typeof OttStatusRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/stats': typeof StatsRoute
-  '/status': typeof StatusRoute
   '/terms': typeof TermsRoute
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
-  '/admin/login': typeof AdminLoginRoute
-  '/api/analytics': typeof ApiAnalyticsRoute
-  '/api/social': typeof ApiSocialRoute
-  '/api/status': typeof ApiStatusRoute
   '/api/track': typeof ApiTrackRoute
-  '/api/visitors': typeof ApiVisitorsRoute
   '/article/$id': typeof ArticleIdRoute
 }
 export interface FileRoutesByTo {
@@ -168,19 +119,12 @@ export interface FileRoutesByTo {
   '/news': typeof NewsRoute
   '/now-showing': typeof NowShowingRoute
   '/ott': typeof OttRoute
-  '/ott-status': typeof OttStatusRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/stats': typeof StatsRoute
-  '/status': typeof StatusRoute
   '/terms': typeof TermsRoute
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
-  '/admin/login': typeof AdminLoginRoute
-  '/api/analytics': typeof ApiAnalyticsRoute
-  '/api/social': typeof ApiSocialRoute
-  '/api/status': typeof ApiStatusRoute
   '/api/track': typeof ApiTrackRoute
-  '/api/visitors': typeof ApiVisitorsRoute
   '/article/$id': typeof ArticleIdRoute
 }
 export interface FileRoutesById {
@@ -192,19 +136,12 @@ export interface FileRoutesById {
   '/news': typeof NewsRoute
   '/now-showing': typeof NowShowingRoute
   '/ott': typeof OttRoute
-  '/ott-status': typeof OttStatusRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/stats': typeof StatsRoute
-  '/status': typeof StatusRoute
   '/terms': typeof TermsRoute
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
-  '/admin/login': typeof AdminLoginRoute
-  '/api/analytics': typeof ApiAnalyticsRoute
-  '/api/social': typeof ApiSocialRoute
-  '/api/status': typeof ApiStatusRoute
   '/api/track': typeof ApiTrackRoute
-  '/api/visitors': typeof ApiVisitorsRoute
   '/article/$id': typeof ArticleIdRoute
 }
 export interface FileRouteTypes {
@@ -217,19 +154,12 @@ export interface FileRouteTypes {
     | '/news'
     | '/now-showing'
     | '/ott'
-    | '/ott-status'
     | '/privacy'
     | '/search'
     | '/stats'
-    | '/status'
     | '/terms'
     | '/actor/$tmdbId'
-    | '/admin/login'
-    | '/api/analytics'
-    | '/api/social'
-    | '/api/status'
     | '/api/track'
-    | '/api/visitors'
     | '/article/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -240,19 +170,12 @@ export interface FileRouteTypes {
     | '/news'
     | '/now-showing'
     | '/ott'
-    | '/ott-status'
     | '/privacy'
     | '/search'
     | '/stats'
-    | '/status'
     | '/terms'
     | '/actor/$tmdbId'
-    | '/admin/login'
-    | '/api/analytics'
-    | '/api/social'
-    | '/api/status'
     | '/api/track'
-    | '/api/visitors'
     | '/article/$id'
   id:
     | '__root__'
@@ -263,19 +186,12 @@ export interface FileRouteTypes {
     | '/news'
     | '/now-showing'
     | '/ott'
-    | '/ott-status'
     | '/privacy'
     | '/search'
     | '/stats'
-    | '/status'
     | '/terms'
     | '/actor/$tmdbId'
-    | '/admin/login'
-    | '/api/analytics'
-    | '/api/social'
-    | '/api/status'
     | '/api/track'
-    | '/api/visitors'
     | '/article/$id'
   fileRoutesById: FileRoutesById
 }
@@ -287,19 +203,12 @@ export interface RootRouteChildren {
   NewsRoute: typeof NewsRoute
   NowShowingRoute: typeof NowShowingRoute
   OttRoute: typeof OttRoute
-  OttStatusRoute: typeof OttStatusRoute
   PrivacyRoute: typeof PrivacyRoute
   SearchRoute: typeof SearchRoute
   StatsRoute: typeof StatsRoute
-  StatusRoute: typeof StatusRoute
   TermsRoute: typeof TermsRoute
   ActorTmdbIdRoute: typeof ActorTmdbIdRoute
-  AdminLoginRoute: typeof AdminLoginRoute
-  ApiAnalyticsRoute: typeof ApiAnalyticsRoute
-  ApiSocialRoute: typeof ApiSocialRoute
-  ApiStatusRoute: typeof ApiStatusRoute
   ApiTrackRoute: typeof ApiTrackRoute
-  ApiVisitorsRoute: typeof ApiVisitorsRoute
   ArticleIdRoute: typeof ArticleIdRoute
 }
 
@@ -354,13 +263,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OttRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/ott-status': {
-      id: '/ott-status'
-      path: '/ott-status'
-      fullPath: '/ott-status'
-      preLoaderRoute: typeof OttStatusRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/privacy': {
       id: '/privacy'
       path: '/privacy'
@@ -382,13 +284,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StatsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/status': {
-      id: '/status'
-      path: '/status'
-      fullPath: '/status'
-      preLoaderRoute: typeof StatusRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/terms': {
       id: '/terms'
       path: '/terms'
@@ -403,46 +298,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ActorTmdbIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/login': {
-      id: '/admin/login'
-      path: '/admin/login'
-      fullPath: '/admin/login'
-      preLoaderRoute: typeof AdminLoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/analytics': {
-      id: '/api/analytics'
-      path: '/api/analytics'
-      fullPath: '/api/analytics'
-      preLoaderRoute: typeof ApiAnalyticsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/social': {
-      id: '/api/social'
-      path: '/api/social'
-      fullPath: '/api/social'
-      preLoaderRoute: typeof ApiSocialRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/status': {
-      id: '/api/status'
-      path: '/api/status'
-      fullPath: '/api/status'
-      preLoaderRoute: typeof ApiStatusRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/track': {
       id: '/api/track'
       path: '/api/track'
       fullPath: '/api/track'
       preLoaderRoute: typeof ApiTrackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/visitors': {
-      id: '/api/visitors'
-      path: '/api/visitors'
-      fullPath: '/api/visitors'
-      preLoaderRoute: typeof ApiVisitorsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/article/$id': {
@@ -463,19 +323,12 @@ const rootRouteChildren: RootRouteChildren = {
   NewsRoute: NewsRoute,
   NowShowingRoute: NowShowingRoute,
   OttRoute: OttRoute,
-  OttStatusRoute: OttStatusRoute,
   PrivacyRoute: PrivacyRoute,
   SearchRoute: SearchRoute,
   StatsRoute: StatsRoute,
-  StatusRoute: StatusRoute,
   TermsRoute: TermsRoute,
   ActorTmdbIdRoute: ActorTmdbIdRoute,
-  AdminLoginRoute: AdminLoginRoute,
-  ApiAnalyticsRoute: ApiAnalyticsRoute,
-  ApiSocialRoute: ApiSocialRoute,
-  ApiStatusRoute: ApiStatusRoute,
   ApiTrackRoute: ApiTrackRoute,
-  ApiVisitorsRoute: ApiVisitorsRoute,
   ArticleIdRoute: ArticleIdRoute,
 }
 export const routeTree = rootRouteImport

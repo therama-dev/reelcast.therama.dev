@@ -12,7 +12,7 @@ import {
   searchAnnouncements,
 } from "./movies.functions";
 import type { ArticleStatus, ArticleTag } from "./movies.functions";
-import { getAnalytics, getPublicStats, getStatus } from "./status.functions";
+import { getPublicStats } from "./status.functions";
 import type { AnalyticsDays } from "./status.types";
 
 const STALE = 1000 * 60 * 30;
@@ -98,26 +98,6 @@ export const announcementSearchQuery = (query: string) =>
     queryKey: ["announcement-search", query.toLocaleLowerCase()],
     queryFn: () => searchAnnouncements({ data: { query } }),
     staleTime: (q) => (q.state.data?.error ? 0 : 1000 * 60 * 5),
-  });
-
-export const STATUS_REFRESH_MS = 30_000;
-
-/** Hidden /status page: always fresh, refetched every 30 seconds while open. */
-export const statusQuery = () =>
-  queryOptions({
-    queryKey: ["status"],
-    queryFn: () => getStatus(),
-    staleTime: 0,
-    refetchInterval: STATUS_REFRESH_MS,
-  });
-
-export const analyticsQuery = (days: AnalyticsDays = "30") =>
-  queryOptions({
-    queryKey: ["status-analytics", days],
-    queryFn: () => getAnalytics({ data: { days } }),
-    placeholderData: keepPreviousData,
-    staleTime: 60_000,
-    refetchInterval: 60_000,
   });
 
 export const publicStatsQuery = (days: AnalyticsDays = "30") =>

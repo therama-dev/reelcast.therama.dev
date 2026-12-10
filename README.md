@@ -9,7 +9,7 @@ City-wise Indian theatrical movie listings, OTT release calendars, live release 
 - **Theatre Calendar (`/calendar`)**: Day, week, and month release calendar for theatrical titles by city.
 - **OTT Releases (`/ott`)**: Streaming release calendar filterable by platform, media type (movies/series), and date view, complete with publisher evidence and TMDB artwork.
 - **Public Statistics (`/stats`)**: Live overview and charts (Recharts) for theatrical releases, OTT titles by platform and language, and news volume across 7d / 14d / 30d / 90d / all-time windows.
-- **Operations Dashboard (`/status`, `/admin/login`)**: Session-gated (`noindex`) ops dashboard for monitoring `ott-api` health, ingest runs, AI queue metrics, and analytics.
+- **Operations Dashboard** runs from the separate `apps/admin` project in Docker.
 
 ## Tech Stack
 
@@ -34,9 +34,6 @@ See [`.env.example`](.env.example) for server-side configuration (never prefix s
 | --- | --- | --- |
 | `OTT_API_BASE_URL` | No | Upstream API base URL (defaults to `https://ott-api.therama.dev`). |
 | `MDBLIST_API_KEY` | No | Optional server-side MDBList API key to enrich theatrical listings with IMDb and Rotten Tomatoes ratings. |
-| `ADMIN_USERNAME` | For `/status` | Admin username for the operations dashboard and `ott-api` admin endpoints. |
-| `ADMIN_PASSWORD` | For `/status` | Admin password matching the upstream `ott-api` basic-auth credentials. |
-| `ADMIN_SESSION_SECRET` | For `/status` | Secret used to sign admin session cookies (`openssl rand -hex 32`). |
 
 ## Scripts
 
