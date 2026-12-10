@@ -18,7 +18,20 @@ type Connection = {
   latencyMs: number | null;
   intervalSeconds: number | null;
 };
-type Snapshot = { updatedAt: string; refreshSeconds: number; edges: Connection[] };
+type FeedPoll = {
+  id: number;
+  name: string;
+  kind: "RSS" | "YouTube";
+  status: Status;
+  lastAttemptAt: string | null;
+  lastSuccessAt: string | null;
+  lastEventAt: string | null;
+  nextPollAt: string | null;
+  intervalSeconds: number | null;
+  items: number | null;
+  error: string | null;
+};
+type Snapshot = { updatedAt: string; refreshSeconds: number; edges: Connection[]; feedPolls?: FeedPoll[] | null };
 
 const states: Record<Status, { label: string; color: string }> = {
   healthy: { label: "Healthy", color: "text-emerald-400" },
@@ -47,6 +60,48 @@ function StatusLabel({ status }: { status: Status }) {
   return <span className={"inline-flex items-center gap-2 whitespace-nowrap " + color}>
     <span className="size-2 shrink-0 rounded-full bg-current" aria-hidden="true" />{label}
   </span>;
+}
+
+function FeedPolls({ feeds, open }: { feeds: FeedPoll[]; open: boolean }) {
+  const [search, setSearch] = useState("");
+  const filtered = feeds.filter((feed) => [feed.name, feed.kind, feed.status].join(" ").toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => rank[a.status] - rank[b.status] || a.name.localeCompare(b.name));
+  return (
+    <details open={open} className="overflow-hidden rounded-xl border bg-card">
+      <summary className="cursor-pointer px-4 py-3 font-semibold">Huginn feed polls <span className="ml-2 text-sm font-normal text-muted-foreground">({feeds.length})</span></summary>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3">
+        <p className="text-sm text-muted-foreground">A successful poll can return zero new items.</p>
+        <Input type="search" aria-label="Search Huginn feeds" placeholder="Search name, type or status" className="sm:w-64"
+          value={search} onChange={(event) => setSearch(event.target.value)} />
+      </div>
+      <div className="overflow-x-auto">
+        <table aria-label="Huginn feed poll results" className="w-full text-left text-sm">
+          <thead className="bg-muted/35 text-muted-foreground"><tr>
+            {["Feed", "Status", "Last attempt", "Last successful", "Next expected"].map((label) =>
+              <th key={label} scope="col" className="px-4 py-2 font-medium">{label}</th>)}
+          </tr></thead>
+          <tbody>
+            {filtered.length === 0 ? <tr><td colSpan={5} className="px-4 py-3 text-muted-foreground">No feeds match.</td></tr>
+              : filtered.map((feed) => (
+                <tr key={feed.id} className="border-t">
+                  <td className="px-4 py-3 font-medium">
+                    {feed.name}<span className="block text-xs font-normal text-muted-foreground">{feed.kind} · {asInterval(feed.intervalSeconds)}</span>
+                  </td>
+                  <td className="px-4 py-3">
+                    {feed.status === "disabled" ? <span className="text-muted-foreground">Disabled</span> : <StatusLabel status={feed.status} />}
+                    {feed.error && <span className="block text-xs text-muted-foreground">{feed.error}</span>}
+                    {feed.items !== null && !feed.error && <span className="block text-xs text-muted-foreground">{feed.items} new {feed.items === 1 ? "item" : "items"}</span>}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3">{timestamp(feed.lastAttemptAt)}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{timestamp(feed.lastSuccessAt)}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{timestamp(feed.nextPollAt)}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
 }
 
 function EdgeButton({ connection: item, selected, choose }: {
@@ -171,6 +226,7 @@ export function ConnectivityPanel() {
             </div>
           </section>
         </div>
+        {snapshot.feedPolls && <FeedPolls feeds={snapshot.feedPolls} open={selected.id === "feeds"} />}
         <section className="overflow-hidden rounded-xl border bg-card">
           <h2 className="border-b px-4 py-3 font-semibold">Connection details</h2>
           <div className="overflow-x-auto">

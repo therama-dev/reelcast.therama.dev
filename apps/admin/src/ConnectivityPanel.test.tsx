@@ -31,3 +31,32 @@ it("isolates a failed link and allows inspecting and filtering the adjacent heal
   fireEvent.change(screen.getByRole("searchbox", { name: "Search services" }), { target: { value: "Redis" } });
   expect(screen.getByText("No connections match these filters.")).toBeVisible();
 });
+
+it("shows the worker heartbeat separately and lists quiet and failed per-feed polls", async () => {
+  const checkedAt = "2026-12-10T09:00:00Z";
+  const base = {
+    group: "Article intake", checkedAt, lastSuccessAt: checkedAt, intervalSeconds: 60, latencyMs: null,
+  };
+  const poll = { kind: "RSS", lastAttemptAt: checkedAt, lastSuccessAt: checkedAt,
+    nextPollAt: checkedAt, lastEventAt: null, intervalSeconds: 1800 };
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({
+    updatedAt: checkedAt, refreshSeconds: 10, edges: [
+      { ...base, id: "feeds", from: "RSS and YouTube", to: "Huginn", status: "degraded",
+        kind: "Huginn poll results", detail: "1 healthy · 1 failed" },
+      { ...base, id: "huginn", from: "Huginn", to: "Private ingest gateway", status: "healthy",
+        kind: "Worker heartbeat", detail: "The Huginn worker received HTTP 200 from the private gateway" },
+    ],
+    feedPolls: [
+      { ...poll, id: 1, name: "Quiet source", status: "healthy", items: 0, error: null },
+      { ...poll, id: 2, name: "Failed source", status: "down", items: null, error: "Upstream returned HTTP 403" },
+    ],
+  }))));
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}><ConnectivityPanel /></QueryClientProvider>);
+
+  const table = await screen.findByRole("table", { name: "Huginn feed poll results" });
+  expect(within(table).getByText("0 new items")).toBeVisible();
+  expect(within(table).getByText("Upstream returned HTTP 403")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Huginn to Private ingest gateway, Healthy" }));
+  expect(screen.getByText("The Huginn worker received HTTP 200 from the private gateway")).toBeVisible();
+});
