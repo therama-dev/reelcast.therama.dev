@@ -6,8 +6,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAdminSession } from "./AdminSession";
 import { api } from "./queries";
 
-const labels = { queued: "Queued for private upload", uploading: "Uploading privately", processing: "Processing on YouTube",
-  captions: "Checking English captions", ready: "Private test ready", failed: "Test failed", unconfirmed: "Test outcome unconfirmed" };
+const labels = { queued: "Queued for YouTube", uploading: "Uploading to YouTube", processing: "Processing on YouTube",
+  captions: "Checking captions and publication", ready: "Private upload ready", failed: "YouTube publication failed", unconfirmed: "YouTube publication unconfirmed" };
 type Draft = { title: string; description: string; tags: string[]; categoryId: "1" | "24" };
 type Publication = { status: keyof typeof labels; channelId: string; videoId: string | null; captionId: string | null;
   copy: Draft & { madeForKids: boolean }; lastError: string | null; publicAt?: string | null };
@@ -58,8 +58,8 @@ export function YoutubeShortsTest({ jobId, youtube, articleUrl, sha256, played, 
   const channelId = publication?.channelId ?? youtube.channelId;
   const approved = reviewed === checkedCopy;
 
-  return <section aria-label="YouTube Shorts private test" className="space-y-3 rounded-lg border p-3 text-sm">
-    <h4 className="font-semibold">YouTube Shorts private test</h4>
+  return <section aria-label="YouTube Shorts publishing" className="space-y-3 rounded-lg border p-3 text-sm">
+    <h4 className="font-semibold">YouTube Shorts publishing</h4>
     {channelId && <a className="block break-all underline" href={"https://www.youtube.com/channel/" + channelId}
       target="_blank" rel="noreferrer">YouTube channel {channelId}</a>}
     {submit.isError && <p role="alert" className="text-destructive">{submit.error.message}</p>}
@@ -70,14 +70,14 @@ export function YoutubeShortsTest({ jobId, youtube, articleUrl, sha256, played, 
       {publication.videoId && <a className="underline"
         href={publication.publicAt ? "https://www.youtube.com/watch?v=" + publication.videoId
           : "https://studio.youtube.com/video/" + publication.videoId + "/edit"}
-        target="_blank" rel="noreferrer">{publication.publicAt ? "View on YouTube" : "Open private test in YouTube Studio"}</a>}
+        target="_blank" rel="noreferrer">{publication.publicAt ? "View on YouTube" : "Open in YouTube Studio"}</a>}
       {publication.captionId && <p>English captions verified</p>}
       {publication.lastError && <p role="alert" className="text-destructive">{publication.lastError}</p>}
     </> : <>
       {!youtube.connected && <p className="text-muted-foreground">Google OAuth connection required before approving.</p>}
-      {youtube.connected && !ready && <p className="text-muted-foreground">Private uploads are paused or the archived video and captions need verification.</p>}
+      {youtube.connected && !ready && <p className="text-muted-foreground">YouTube publishing is paused or the archived video and captions need verification.</p>}
       {ready && !played && <p className="text-muted-foreground">Play the saved video to enable approval.</p>}
-      <p className="text-muted-foreground">Private visibility · Subscriber notifications off · English caption track</p>
+      <p className="text-muted-foreground">Public after YouTube processes the video and English captions</p>
       {youtube.manifestSha256 && <a className="underline" target="_blank" rel="noreferrer"
         href={"/api/v2/editorial/videos/jobs/" + encodeURIComponent(jobId) + "/reelcast/preview/captions.vtt"}>Review the English caption track</a>}
       <form className="space-y-3" onSubmit={(event) => {
@@ -116,9 +116,9 @@ export function YoutubeShortsTest({ jobId, youtube, articleUrl, sha256, played, 
         <label className="flex items-start gap-2">
           <input type="checkbox" disabled={!played || !ready || !valid} checked={approved}
             onChange={(event) => setReviewed(event.target.checked ? checkedCopy : undefined)} />
-          I reviewed the saved video, caption track and copy, and approve a private upload to this channel.
+          I reviewed the saved video, caption track and copy, and approve publishing publicly to this channel.
         </label>
-        <Button type="submit" disabled={!ready || !played || !valid || !approved || submit.isPending}>Approve private YouTube test</Button>
+        <Button type="submit" disabled={!ready || !played || !valid || !approved || submit.isPending}>Approve & publish to YouTube</Button>
       </form>
     </>}
   </section>;
