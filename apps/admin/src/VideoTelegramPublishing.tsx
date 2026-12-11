@@ -16,7 +16,7 @@ type Publication = TelegramHistory & {
   channel: string; caption: string; hashtags: string[]; articleUrl?: string | null; imported: boolean; lastError: string | null;
 };
 export type TelegramPublishing = {
-  enabled: boolean; articleUrl?: string | null; publication: Publication | null;
+  enabled: boolean; eligible?: boolean; articleUrl?: string | null; publication: Publication | null;
 };
 export type TelegramChannel = { channel: string; title: string };
 
@@ -34,13 +34,13 @@ export function VideoTelegramPublishing({ jobId, title, sha256, channel, telegra
       "v2/editorial/videos/jobs/" + encodeURIComponent(jobId) + "/telegram/approve", {
         method: "POST",
         headers: { "content-type": "application/json", "x-csrf-token": csrf },
-        body: JSON.stringify({ ...copy, archiveSha256: sha256, channel: channel?.channel }),
+        body: JSON.stringify({ ...copy, archiveSha256: sha256, channel: channel?.channel, articleUrl: telegram.articleUrl }),
       },
     ),
     onSuccess: onChange,
   });
   const publication = telegram.publication ?? send.data?.data;
-  const ready = telegram.enabled && Boolean(channel && sha256 && telegram.articleUrl);
+  const ready = telegram.enabled && telegram.eligible !== false && Boolean(channel && sha256 && telegram.articleUrl);
 
   return (
     <section aria-label="Telegram publishing" className="space-y-3 rounded-lg border p-3 text-sm">
@@ -64,7 +64,9 @@ export function VideoTelegramPublishing({ jobId, title, sha256, channel, telegra
           confirmation="I reviewed the saved video and copy and approve posting to this channel."
           submitLabel="Approve & publish to Telegram" onApprove={(caption, hashtags) => send.mutate({ caption, hashtags })} />
       </> : <p className="text-muted-foreground">
-        {telegram.enabled && !telegram.articleUrl ? "A ReelCast article link is required for publishing." : "Telegram publishing is paused."}
+        {telegram.eligible === false ? "This video exceeds Telegram’s media limits."
+          : telegram.enabled && !telegram.articleUrl ? "A ReelCast short link is required for publishing."
+            : "Telegram publishing is paused."}
       </p>}
     </section>
   );

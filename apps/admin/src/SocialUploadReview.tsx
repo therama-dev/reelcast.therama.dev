@@ -26,7 +26,7 @@ export function socialUploadsActive(uploads?: SocialUpload[] | null) {
 }
 
 export function SocialUploadReview({ jobId, archiveSha256, articleUrl, played, upload, onChange }: {
-  jobId: string; archiveSha256: string; articleUrl: string; played: boolean; upload: SocialUpload;
+  jobId: string; archiveSha256: string; articleUrl?: string | null; played: boolean; upload: SocialUpload;
   onChange: () => Promise<unknown>;
 }) {
   const { csrf } = useAdminSession();
@@ -37,12 +37,12 @@ export function SocialUploadReview({ jobId, archiveSha256, articleUrl, played, u
   const text = message ?? upload.draft.message;
   const attachment = detail ?? upload.draft.detail;
   const copy = { message: text.trim(), detail: attachment.trim() };
-  const preview = copy.message.split(/\s+/).includes(articleUrl) ? copy.message : [copy.message, articleUrl].filter(Boolean).join("\n\n");
+  const preview = articleUrl && copy.message.split(/\s+/).includes(articleUrl) ? copy.message : [copy.message, articleUrl].filter(Boolean).join("\n\n");
   const copyKey = JSON.stringify({ ...copy, preview });
   const length = upload.destination === "threads" ? new TextEncoder().encode(preview).length : preview.length;
   const valid = !!copy.message && length <= upload.limits.message && copy.detail.length <= upload.limits.detail &&
     (upload.destination === "threads" ? !copy.detail || /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .'-]{0,49}$/u.test(copy.detail) : !!copy.detail);
-  const ready = upload.enabled && Boolean(upload.target);
+  const ready = upload.enabled && Boolean(upload.target && articleUrl);
   const send = useMutation({
     mutationFn: (approvedCopy: typeof copy) => api<{ data: Publication }>(
       "v2/editorial/videos/jobs/" + encodeURIComponent(jobId) + "/social-uploads/approve", {
@@ -72,7 +72,7 @@ export function SocialUploadReview({ jobId, archiveSha256, articleUrl, played, u
       {upload.connected && !upload.eligible && <p className="text-muted-foreground">
         This destination needs an MP4 within {upload.limits.bytes / 1024 / 1024} MiB.
       </p>}
-      {upload.connected && upload.eligible && !ready && <p className="text-muted-foreground">Publishing is paused for this destination.</p>}
+      {upload.connected && upload.eligible && !ready && <p className="text-muted-foreground">{articleUrl ? "Publishing is paused for this destination." : "A ReelCast short link is required for publishing."}</p>}
       {ready && !played && <p className="text-muted-foreground">Play the saved video to enable approval.</p>}
       <form className="space-y-3" onSubmit={(event) => {
         event.preventDefault();

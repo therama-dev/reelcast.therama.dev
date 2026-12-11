@@ -45,9 +45,17 @@ type Job = {
   archiveError: string | null; archiveVerifiedAt: string | null;
   telegramPublication?: TelegramHistory | null;
 };
+const destinationLabels: Record<string, string> = {
+  reelcast: "ReelCast", telegram: "Telegram", instagram: "Instagram Reels", facebook: "Facebook Reels",
+  youtube: "YouTube Shorts", threads: "Threads", discord: "Discord", slack: "Slack", mastodon: "Mastodon",
+};
+
+type MediaEligibility = { eligible: boolean; reason: string | null; maxBytes: number; minSeconds: number; maxSeconds: number };
+
 type SocialMetadataReview = {
   enabled: boolean; status: "missing" | "queued" | "running" | "ready" | "failed";
   sourceBasis: keyof typeof metadataSourceLabel | null; sourceTruncated: boolean | null; lastError: string | null;
+  provider?: "claude" | "gemini" | null; model?: string | null;
   drafts: {
     telegram: { caption: string; hashtags: string[] };
     instagram: { text: string };
@@ -66,7 +74,8 @@ type JobDetails = Job & {
   reelCaptionLimit?: number;
   youtubeTest?: YoutubeTest | null;
   socialUploads?: SocialUpload[] | null;
-  articleUrl?: string | null;
+  shortArticleUrl?: string | null;
+  eligibility?: Record<string, MediaEligibility> | null;
 };
 type History = {
   data: Job[]; nextCursor: string | null; enabled: boolean; archiveEnabled: boolean;
@@ -165,6 +174,7 @@ export function EditorialVideos() {
   }
 
   const job = details.data?.data;
+  const drafts = job?.socialMetadata?.drafts;
   const previewSha = job?.archiveAssets?.video?.sha256;
   const previewVersion = job && previewSha ? job.id + ":" + previewSha : undefined;
   const activeArticle = !before && history.data?.data.some((item) => item.articleId === article?.articleId && isGenerating(item));
@@ -224,6 +234,9 @@ export function EditorialVideos() {
                 {voices.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
               </select>
             </label>}
+            <p className="text-xs text-muted-foreground">
+              Up to 180 seconds, depending on the article. JPEG, PNG, WebP or AVIF image up to 20 MB.
+            </p>
             <Button onClick={start} disabled={!article.imageUrl || !history.data?.enabled || write.isPending || activeArticle}>
               {activeArticle ? "Generation in progress" : "Generate video"}
             </Button>
@@ -284,6 +297,22 @@ export function EditorialVideos() {
                 {job.archiveVerifiedAt && <p className="text-xs text-muted-foreground">
                   Verified {dateTime.format(new Date(job.archiveVerifiedAt))} IST
                 </p>}
+                <p className="text-xs text-muted-foreground">
+                  {(job.archiveAssets.video.bytes / 1024 / 1024).toFixed(2)} MiB · {job.artifact.duration.toFixed(1)} seconds
+                </p>
+                {job.eligibility && <details open className="rounded-md border p-2 text-sm">
+                  <summary className="cursor-pointer font-medium">Destination media eligibility</summary>
+                  <ul className="mt-2 grid gap-1 sm:grid-cols-2">
+                    {Object.entries(job.eligibility).map(([destination, media]) => (
+                      <li key={destination} className="text-xs">
+                        <span className="font-medium">{destinationLabels[destination] ?? destination}</span>
+                        {" · "}{media.eligible ? "Fits" : media.reason}
+                        {" · "}{media.maxBytes === 50_000_000 ? "50 MB" : media.maxBytes / 1024 / 1024 + " MiB"}
+                        {media.minSeconds ? ` · ${media.minSeconds}–${media.maxSeconds} s` : ` · up to ${media.maxSeconds} s`}
+                      </li>
+                    ))}
+                  </ul>
+                </details>}
                 <p className="break-all text-xs text-muted-foreground">{job.archiveAssets.video.path}</p>
                 {job.telegramTest && (job.telegramTest.enabled || job.telegramTest.approval) && job.archiveAssets.video.sha256 &&
                   <VideoTelegramTest key={job.id + job.archiveAssets.video.sha256} jobId={job.id} title={job.title}
@@ -294,55 +323,73 @@ export function EditorialVideos() {
             {job.reelcast && (
               <PublishOnReelCast key={job.id + ":" + (job.archiveAssets?.manifest?.sha256 ?? "")} site={job.reelcast}
                 jobId={job.id} duration={job.artifact?.duration ?? 0}
-                manifestSha256={job.archiveStatus === "verified" ? job.archiveAssets?.manifest?.sha256 : undefined}
+                manifestSha256={job.archiveStatus === "verified" && job.eligibility?.reelcast?.eligible !== false
+                  ? job.archiveAssets?.manifest?.sha256 : undefined}
                 onChange={() => cache.invalidateQueries({ queryKey: jobsKey })} />
             )}
-            {previewVersion && job.socialMetadata && <section aria-label="Social metadata" className="space-y-2 rounded-lg border p-3 text-sm">
+            {job.socialMetadata && <section aria-label="Social metadata" className="space-y-2 rounded-lg border p-3 text-sm">
               <h4 className="font-semibold">Social metadata</h4>
               {job.socialMetadata.status === "ready" && job.socialMetadata.sourceBasis &&
-                <p className="text-muted-foreground">Claude drafts ready · {metadataSourceLabel[job.socialMetadata.sourceBasis]}
-                  {job.socialMetadata.sourceTruncated ? " (excerpt)" : ""}</p>}
+                <p className="text-muted-foreground">Drafts ready · {job.socialMetadata.provider === "gemini" ? "Gemini" : "Claude"} · {metadataSourceLabel[job.socialMetadata.sourceBasis]}
+                  {job.socialMetadata.sourceTruncated ? " (excerpt)" : ""}
+                  {job.socialMetadata.model ? " · " + job.socialMetadata.model : ""}</p>}
               {job.socialMetadata.status !== "ready" && !job.socialMetadata.enabled &&
-                <p className="text-muted-foreground">Claude draft generation is unavailable.</p>}
+                <p className="text-muted-foreground">Social draft generation is unavailable.</p>}
               {job.socialMetadata.enabled && (job.socialMetadata.status === "queued" || job.socialMetadata.status === "running") &&
-                <p role="status">Preparing Claude drafts…</p>}
+                <p role="status">Preparing social drafts…</p>}
               {job.socialMetadata.lastError && <p role="alert" className="text-destructive">{job.socialMetadata.lastError}</p>}
               {generateMetadata.isError && generateMetadata.variables === job.id &&
                 <p role="alert" className="text-destructive">{generateMetadata.error.message}</p>}
               {job.socialMetadata.enabled && (job.socialMetadata.status === "missing" || job.socialMetadata.status === "failed") &&
                 <Button size="sm" variant="outline" disabled={generateMetadata.isPending} onClick={() => generateMetadata.mutate(job.id)}>
-                  {job.socialMetadata.status === "failed" ? "Retry Claude drafts" : "Generate Claude drafts"}
+                  {job.socialMetadata.status === "failed" ? "Retry social drafts" : "Generate social drafts"}
                 </Button>}
+            </section>}
+            {(previewVersion || job.socialMetadata?.status === "ready") && !job.shortArticleUrl && <p role="status" className="text-sm text-muted-foreground">
+              The ReelCast short link is unavailable. Social approval requires the short link.
+            </p>}
+            {!previewVersion && drafts && <section aria-label="Social caption previews" className="space-y-3 rounded-lg border p-3 text-sm">
+              <h4 className="font-semibold">Social caption previews</h4>
+              <p className="text-muted-foreground">Publishing requires a verified video preview.</p>
+              {(["telegram", "instagram", "facebook"] as const).map((destination) => {
+                const text = destination === "telegram"
+                  ? [drafts.telegram.caption, job.shortArticleUrl, drafts.telegram.hashtags.join(" ")].filter(Boolean).join("\n\n")
+                  : [drafts[destination].text, job.shortArticleUrl].filter(Boolean).join("\n\n");
+                return <div key={destination}>
+                  <h5 className="font-medium">{destinationLabels[destination]}</h5>
+                  <p className="whitespace-pre-wrap break-words">{text}</p>
+                </div>;
+              })}
             </section>}
             {previewVersion && job.socialMetadata?.drafts?.telegram &&
               (job.telegram?.publication || !job.telegram?.enabled || !job.telegramChannel) && (
               <section aria-label="Telegram draft preview" className="space-y-2 rounded-lg border p-3 text-sm">
                 <h4 className="font-semibold">Telegram draft preview</h4>
                 <p className="whitespace-pre-wrap break-words">{job.socialMetadata.drafts.telegram.caption}</p>
-                {job.articleUrl && <a href={job.articleUrl} className="block break-all underline"
-                  target="_blank" rel="noreferrer">{job.articleUrl}</a>}
+                {job.shortArticleUrl && <a href={job.shortArticleUrl} className="block break-all underline"
+                  target="_blank" rel="noreferrer">{job.shortArticleUrl}</a>}
                 {job.socialMetadata.drafts.telegram.hashtags.length > 0 &&
                   <p className="break-words">{job.socialMetadata.drafts.telegram.hashtags.join(" ")}</p>}
               </section>
             )}
             {job.telegram && (job.telegram.publication || (job.telegramChannel && previewVersion)) &&
-              <VideoTelegramPublishing key={previewVersion ?? job.id} jobId={job.id} title={job.title}
+              <VideoTelegramPublishing key={(previewVersion ?? job.id) + ":" + job.shortArticleUrl} jobId={job.id} title={job.title}
                 sha256={job.archiveStatus === "verified" ? previewSha : undefined}
                 channel={job.telegramChannel} telegram={job.telegram} played={Boolean(previewVersion && reviewedVersion === previewVersion)}
                 draft={job.socialMetadata?.drafts?.telegram ?? job.telegramTest?.approval} onChange={() => cache.invalidateQueries({ queryKey: jobsKey })} />}
             {previewVersion && previewSha && job.metaReels?.map((reel) =>
-              <ReelCastMetaReels key={previewVersion + reel.destination + reel.accountId} jobId={job.id} title={job.title}
-                sha256={previewSha} articleUrl={job.articleUrl} reel={reel}
+              <ReelCastMetaReels key={previewVersion + reel.destination + reel.accountId + ":" + job.shortArticleUrl} jobId={job.id} title={job.title}
+                sha256={previewSha} articleUrl={job.shortArticleUrl} reel={reel}
                 draft={job.socialMetadata?.drafts?.[reel.destination]?.text}
                 captionLimit={job.reelCaptionLimit ?? 2200} played={reviewedVersion === previewVersion}
                 onChange={() => cache.invalidateQueries({ queryKey: jobsKey })} />)}
             {previewVersion && previewSha && job.youtubeTest &&
-              <YoutubeShortsTest key={previewVersion + ":" + job.youtubeTest.channelId + ":" + job.youtubeTest.manifestSha256}
-                jobId={job.id} youtube={job.youtubeTest} articleUrl={job.articleUrl} sha256={previewSha}
+              <YoutubeShortsTest key={previewVersion + ":" + job.youtubeTest.channelId + ":" + job.youtubeTest.manifestSha256 + ":" + job.shortArticleUrl}
+                jobId={job.id} youtube={job.youtubeTest} articleUrl={job.shortArticleUrl} sha256={previewSha}
                 played={reviewedVersion === previewVersion} onChange={() => cache.invalidateQueries({ queryKey: jobsKey })} />}
-            {previewVersion && previewSha && job.articleUrl && job.socialUploads?.map((upload) =>
-              <SocialUploadReview key={previewVersion + ":" + upload.destination + ":" + upload.target} jobId={job.id}
-                archiveSha256={previewSha} articleUrl={job.articleUrl!} played={reviewedVersion === previewVersion}
+            {previewVersion && previewSha && job.socialUploads?.map((upload) =>
+              <SocialUploadReview key={previewVersion + ":" + upload.destination + ":" + upload.target + ":" + job.shortArticleUrl} jobId={job.id}
+                archiveSha256={previewSha} articleUrl={job.shortArticleUrl} played={reviewedVersion === previewVersion}
                 upload={upload} onChange={() => cache.invalidateQueries({ queryKey: jobsKey })} />)}
             {job.artifact && <dl className="space-y-2 text-sm">
               <div><dt className="font-medium">Local worker file</dt><dd className="break-all text-muted-foreground">{job.artifact.path}</dd></div>

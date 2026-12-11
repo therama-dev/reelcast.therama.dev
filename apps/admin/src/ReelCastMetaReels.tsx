@@ -16,7 +16,7 @@ type ReelPublication = {
   containerId: string | null; postId: string | null; postUrl: string | null; lastError: string | null;
 };
 export type ReelReview = {
-  destination: keyof typeof label; accountId: string | null; enabled: boolean; publication: ReelPublication | null;
+  destination: keyof typeof label; accountId: string | null; enabled: boolean; eligible?: boolean; publication: ReelPublication | null;
 };
 
 export function metaReelsActive(reels?: ReelReview[] | null) {
@@ -37,7 +37,7 @@ export function ReelCastMetaReels({ jobId, title, sha256, articleUrl, played, re
   const preview = [caption, link].filter(Boolean).join("\n\n");
   const approved = approvedCopy === preview;
   const accountId = reel.publication?.accountId ?? reel.accountId;
-  const ready = Boolean(reel.enabled && accountId && articleUrl);
+  const ready = Boolean(reel.enabled && reel.eligible !== false && accountId && articleUrl);
   const validCopy = caption.length > 0 && preview.length <= captionLimit;
   const send = useMutation({
     mutationFn: (reviewedText: string) => api<{ data: ReelPublication }>(
@@ -67,8 +67,8 @@ export function ReelCastMetaReels({ jobId, title, sha256, articleUrl, played, re
           <p className="text-xs text-muted-foreground">Upload ID {publication.containerId}</p>}
         {publication.lastError && <p role="status" className="text-muted-foreground">{publication.lastError}</p>}
       </> : <>
-        {!ready && <p className="text-muted-foreground">{reel.enabled
-          ? "A ReelCast article link is required for publishing." : "Publishing is paused for this destination."}</p>}
+        {!ready && <p className="text-muted-foreground">{reel.eligible === false ? "This video is outside the media limits for this destination."
+          : reel.enabled ? "A ReelCast short link is required for publishing." : "Publishing is paused for this destination."}</p>}
         {ready && !played && <p className="text-muted-foreground">Play the saved video to enable approval.</p>}
         <form className="space-y-3" onSubmit={(event) => {
           event.preventDefault();

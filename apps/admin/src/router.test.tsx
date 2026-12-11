@@ -930,16 +930,18 @@ it("binds an explicit Telegram simulation approval to the verified video and rev
 it("keeps Instagram and Facebook approvals independent after previewing the verified video", async () => {
   const id = "10000000-0000-4000-8000-000000000009";
   const base = "/api/v2/editorial/videos";
-  const articleUrl = "https://reelcast.therama.dev/article/source";
+  const articleUrl = "https://r.therama.dev/reel01";
   const sha256 = "a".repeat(64);
   const metaReels = [
     { destination: "instagram", accountId: "111", enabled: true, publication: null },
-    { destination: "facebook", accountId: "222", enabled: false, publication: null },
+    { destination: "facebook", accountId: "222", enabled: true, eligible: false, publication: null },
   ];
-  const job = { id, articleId: "source", articleUrl, reelCaptionLimit: 2200, title: "Film news", status: "completed", stage: "validation",
+  const job = { id, articleId: "source", shortArticleUrl: articleUrl, reelCaptionLimit: 2200, title: "Film news", status: "completed", stage: "validation",
     attemptCount: 1, archiveStatus: "verified", createdAt: "2026-12-11T04:00:00Z",
     artifact: { path: "fixture/video.mp4", duration: 40, timedWords: 50 },
-    archiveAssets: { video: { sha256, path: "reels/video.mp4", bytes: 1024 } }, metaReels };
+    archiveAssets: { video: { sha256, path: "reels/video.mp4", bytes: 1024 } }, metaReels,
+    eligibility: { facebook: { eligible: false, reason: "The saved video is outside the duration limit.",
+      maxBytes: 64 * 1024 * 1024, minSeconds: 4, maxSeconds: 90 } } };
   const requestPath = base + "/jobs/" + id + "/meta-reels/approve";
   const fetch = vi.fn(async (path: string, request?: RequestInit) => {
     if (path === "/api/session") return Response.json(session);
@@ -955,7 +957,8 @@ it("keeps Instagram and Facebook approvals independent after previewing the veri
   renderAdmin("/v2/editorial/videos?job=" + id);
   const instagram = within(await screen.findByRole("region", { name: "Instagram Reels" }));
   const facebook = within(screen.getByRole("region", { name: "Facebook Reels" }));
-  expect(instagram.getByText(/https:\/\/reelcast\.therama\.dev\/article\/source/)).toBeVisible();
+  expect(screen.getByText(/outside the duration limit.*90 s/)).toBeVisible();
+  expect(instagram.getByText(/https:\/\/r\.therama\.dev\/reel01/)).toBeVisible();
   const submit = instagram.getByRole("button", { name: "Approve & publish to Instagram Reels" });
   const approve = instagram.getByRole("checkbox");
   expect(submit).toBeDisabled();
@@ -977,9 +980,9 @@ it("keeps Instagram and Facebook approvals independent after previewing the veri
 
 it("shows a new Telegram draft alongside a historical receipt without offering another post", async () => {
   const id = "10000000-0000-4000-8000-000000000011";
-  const articleUrl = "https://reelcast.therama.dev/article/metadata";
+  const articleUrl = "https://r.therama.dev/reel02";
   const base = "/api/v2/editorial/videos";
-  const job = { id, articleId: "metadata", articleUrl, title: "Film news", status: "completed", stage: "validation",
+  const job = { id, articleId: "metadata", shortArticleUrl: articleUrl, title: "Film news", status: "completed", stage: "validation",
     attemptCount: 1, archiveStatus: "verified", createdAt: "2026-12-11T04:00:00Z",
     artifact: { path: "fixture/video.mp4", duration: 40, timedWords: 50 },
     archiveAssets: { video: { sha256: "b".repeat(64), path: "reels/video.mp4", bytes: 1024 } },
@@ -1013,10 +1016,10 @@ it("shows a new Telegram draft alongside a historical receipt without offering a
 it("prefills three social destinations while keeping manual changes and requiring approval of updated copy", async () => {
   const id = "10000000-0000-4000-8000-000000000010";
   const base = "/api/v2/editorial/videos";
-  const articleUrl = "https://reelcast.therama.dev/article/metadata";
+  const articleUrl = "https://r.therama.dev/reel02";
   const sha256 = "b".repeat(64);
   const draftPath = base + "/jobs/" + id + "/social-metadata";
-  const job = { id, articleId: "metadata", articleUrl, title: "Film news", status: "completed", stage: "validation",
+  const job = { id, articleId: "metadata", shortArticleUrl: articleUrl, title: "Film news", status: "completed", stage: "validation",
     attemptCount: 1, archiveStatus: "verified", createdAt: "2026-12-11T04:00:00Z",
     artifact: { path: "fixture/video.mp4", duration: 40, timedWords: 50 },
     archiveAssets: { video: { sha256, path: "reels/video.mp4", bytes: 1024 } },
@@ -1057,8 +1060,8 @@ it("prefills three social destinations while keeping manual changes and requirin
   fireEvent.change(facebook.getByRole("textbox", { name: "Description and hashtags" }), {
     target: { value: "Manual Facebook copy" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Generate Claude drafts" }));
-  expect(await screen.findByText(/Claude drafts ready/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Generate social drafts" }));
+  expect(await screen.findByText(/Drafts ready · Claude/)).toBeVisible();
   expect(telegram.getByLabelText("Caption")).toHaveValue("Telegram Claude copy");
   expect(telegram.getByLabelText("Hashtags")).toHaveValue("#Dune");
   expect(instagram.getByRole("textbox", { name: "Caption and hashtags" })).toHaveValue("Instagram Claude copy\n\n#Dune");
