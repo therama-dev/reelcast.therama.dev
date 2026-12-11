@@ -2,6 +2,7 @@ import { matches, parseReportSearch } from "./report-period";
 
 export const providerLabels = { ollama: "Ollama", gemini: "Gemini", claude: "Claude", deepseek: "DeepSeek" } as const;
 export const pipelineLabels = {
+  video_narration: "Video narration", social_metadata: "Social metadata",
   announcement: "Announcements", ott_release: "OTT releases", tmdb_disambiguation: "Title matching",
 } as const;
 export const phaseLabels = { request_error: "Request error", task_failure: "Task failure" } as const;

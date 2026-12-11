@@ -10,6 +10,7 @@ import type {
   Film,
   ListResult,
   OttRelease,
+  PublishedArticleVideo,
 } from "./movies.types";
 
 const FALLBACK_ERROR = "Movie listings are unavailable right now. Please try again shortly.";
@@ -317,4 +318,17 @@ export const getActorAnnouncements = createServerFn({ method: "GET" })
       data: [],
       error: "Actor articles are unavailable right now. Please try again shortly.",
     };
+  });
+
+export const getPublishedArticleVideo = createServerFn({ method: "GET" })
+  .inputValidator((value) => z.object({ id: z.guid() }).parse(value))
+  .handler(async ({ data }): Promise<PublishedArticleVideo | null> => {
+    try {
+      const response = await apiGet<{ data: PublishedArticleVideo | null }>(
+        "/api/v1/article-videos/" + encodeURIComponent(data.id), { "cache-control": "no-cache" }, 4000,
+      );
+      return response.data;
+    } catch {
+      return null;
+    }
   });

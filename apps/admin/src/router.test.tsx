@@ -808,3 +808,262 @@ it("can manage FeaturePlus for an original without changing its placement", asyn
   expect(await screen.findByRole("button", { name: "Clear FeaturePlus" })).toBeVisible();
   expect(screen.getByText(/Removed manually/)).toBeVisible();
 });
+
+it("generates an English video with the selected voice and shows its job history", async () => {
+  const base = "/api/v2/editorial/videos";
+  const article = { articleId: "article-test", title: "Friday screening", publisher: "Source",
+    articleUrl: "https://reelcast.test/article/article-test", imageUrl: "https://images.test/film.jpg", summary: "A screening opens Friday." };
+  const job = { id: "10000000-0000-4000-8000-000000000001", articleId: article.articleId, title: article.title, voice: "af_heart", status: "completed", stage: "validation",
+    createdAt: "2026-12-11T08:00:00Z", attemptCount: 1, claudeModel: "claude-test", promptVersion: "en-v1",
+    artifact: { path: "job-test/video.mp4", duration: 58, timedWords: 112 } };
+  let generated = false;
+  const fetch = vi.fn(async (path: string, _request?: RequestInit) => {
+    if (path === "/api/session") return Response.json(session);
+    if (path.startsWith(base + "/articles?")) return Response.json({ data: [article], nextOffset: null });
+    if (path === base + "/jobs") return Response.json({ data: generated ? [job] : [], nextCursor: null, enabled: true,
+      voices: [{ id: "am_michael", label: "Michael" }, { id: "af_heart", label: "Heart" }], defaultVoice: "am_michael" });
+    if (path === base + "/articles/" + article.articleId + "/generate") {
+      generated = true;
+      return Response.json({ data: job }, { status: 202 });
+    }
+    if (path === base + "/jobs/" + job.id) return Response.json({ data: {
+      ...job, script: { segments: [{ text: "The first screening opens Friday." }] },
+    } });
+    throw new Error("Unexpected API path " + path);
+  });
+  vi.stubGlobal("fetch", fetch);
+  renderAdmin("/v2/editorial/videos");
+
+  expect(await screen.findByRole("heading", { name: "Videos" })).toBeVisible();
+  const select = screen.getByRole("region", { name: "Select an article" });
+  expect(within(select).queryByRole("button", { name: "Generate video" })).not.toBeInTheDocument();
+  fireEvent.click(await within(select).findByRole("button", { name: /Friday screening/ }));
+  expect(within(select).getByText(article.summary)).toBeVisible();
+  expect(generated).toBe(false);
+
+  const button = await within(select).findByRole("button", { name: "Generate video" });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.change(within(select).getByRole("combobox", { name: "Narration voice" }), { target: { value: "af_heart" } });
+  fireEvent.click(button);
+  expect(await screen.findByText("58.0 seconds · 112 timed words")).toBeVisible();
+  expect(screen.getByText("job-test/video.mp4")).toBeVisible();
+  expect(screen.getByText("Narration voice · Heart")).toBeVisible();
+  const request = fetch.mock.calls.find(([path]) => path.endsWith("/generate"))?.[1];
+  expect(request?.headers).toMatchObject({ "x-csrf-token": session.csrf });
+  const payload = JSON.parse(String(request?.body));
+  expect(payload.requestId).toMatch(/^[a-f0-9-]{36}$/i);
+  expect(payload.voice).toBe("af_heart");
+  expect(fetch.mock.calls.filter(([, request]) => request?.method === "POST")).toHaveLength(1);
+});
+
+it("opens the selected job directly and plays only the verified Nextcloud video", async () => {
+  const id = "10000000-0000-4000-8000-000000000002";
+  const base = "/api/v2/editorial/videos";
+  const job = {
+    id, title: "Saved screening video", status: "completed", stage: "validation", attemptCount: 1,
+    createdAt: "2026-12-11T08:00:00Z", archiveStatus: "verified", archiveAttemptCount: 1,
+    archiveVerifiedAt: "2026-12-11T08:02:00Z", artifact: { path: "local/video.mp4", duration: 52, timedWords: 106 },
+    archiveAssets: { video: { path: "ReelCast/Videos/video.mp4", bytes: 1000 } },
+  };
+  const fetch = vi.fn(async (path: string) => {
+    if (path === "/api/session") return Response.json(session);
+    if (path.startsWith(base + "/articles?")) return Response.json({ data: [], nextOffset: null });
+    if (path === base + "/jobs") return Response.json({ data: [job], nextCursor: null, enabled: true, archiveEnabled: true });
+    if (path === base + "/jobs/" + id) return Response.json({ data: job });
+    throw new Error("Unexpected API path " + path);
+  });
+  vi.stubGlobal("fetch", fetch);
+  renderAdmin("/v2/editorial/videos?job=" + id);
+  const video = await screen.findByLabelText("Saved video preview");
+  expect(video).toHaveAttribute("src", base + "/jobs/" + id + "/preview");
+  expect(screen.getByText("ReelCast/Videos/video.mp4")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /publish/i })).not.toBeInTheDocument();
+});
+
+it("binds an explicit Telegram simulation approval to the verified video and reviewed copy", async () => {
+  const id = "10000000-0000-4000-8000-000000000004";
+  const base = "/api/v2/editorial/videos";
+  const videoSha = "a".repeat(64);
+  const channel = "@reelcast_video_test";
+  const job = {
+    id, title: "Test screening", status: "completed", stage: "validation", attemptCount: 1,
+    createdAt: "2026-12-11T08:00:00Z", archiveStatus: "verified", archiveAttemptCount: 1,
+    artifact: { duration: 48, timedWords: 96, path: "worker/video.mp4" },
+    archiveAssets: { video: { path: "ReelCast/Videos/video.mp4", bytes: 1700, sha256: videoSha } },
+  };
+  let approved: { caption: string; hashtags: string[] } | undefined;
+  const fetch = vi.fn(async (path: string, request?: RequestInit) => {
+    if (path === "/api/session") return Response.json(session);
+    if (path.startsWith(base + "/articles?")) return Response.json({ data: [], nextOffset: null });
+    if (path === base + "/jobs") return Response.json({ data: [job], nextCursor: null, enabled: true, archiveEnabled: true });
+    if (path === base + "/jobs/" + id) return Response.json({ data: {
+      ...job, telegramTest: { enabled: true, channel, approval: approved && {
+        ...approved, channel, status: "simulated", attempts: 1, receipt: "telegram-mock-fixture",
+      } },
+    } });
+    if (path === base + "/jobs/" + id + "/telegram-test/approve") {
+      approved = JSON.parse(String(request?.body));
+      expect(approved).toEqual({ archiveSha256: videoSha, channel, caption: "Edited caption", hashtags: ["#Film"] });
+      expect(request?.headers).toMatchObject({ "x-csrf-token": session.csrf });
+      return Response.json({ data: approved }, { status: 202 });
+    }
+    throw new Error("Unexpected API path " + path);
+  });
+  vi.stubGlobal("fetch", fetch);
+  renderAdmin("/v2/editorial/videos?job=" + id);
+  expect(await screen.findByLabelText("Saved video preview")).toBeInTheDocument();
+  const review = await screen.findByRole("region", { name: "Telegram simulation" });
+  const submit = within(review).getByRole("button", { name: "Approve & simulate" });
+  expect(submit).toBeDisabled();
+  fireEvent.click(within(review).getByRole("checkbox"));
+  fireEvent.change(within(review).getByLabelText("Caption"), { target: { value: "Edited caption" } });
+  fireEvent.change(within(review).getByLabelText("Hashtags"), { target: { value: "#Film #film" } });
+  expect(submit).toBeDisabled();
+  expect(approved).toBeUndefined();
+  fireEvent.click(within(review).getByRole("checkbox"));
+  fireEvent.click(submit);
+  expect(await within(review).findByText("Telegram simulation succeeded")).toBeVisible();
+  expect(within(review).getByText("Test receipt telegram-mock-fixture")).toBeVisible();
+  expect(fetch.mock.calls.filter(([, request]) => request?.method === "POST")).toHaveLength(1);
+});
+
+it("keeps Instagram and Facebook approvals independent after previewing the verified video", async () => {
+  const id = "10000000-0000-4000-8000-000000000009";
+  const base = "/api/v2/editorial/videos";
+  const articleUrl = "https://reelcast.therama.dev/article/source";
+  const sha256 = "a".repeat(64);
+  const metaReels = [
+    { destination: "instagram", accountId: "111", enabled: true, publication: null },
+    { destination: "facebook", accountId: "222", enabled: false, publication: null },
+  ];
+  const job = { id, articleId: "source", articleUrl, reelCaptionLimit: 2200, title: "Film news", status: "completed", stage: "validation",
+    attemptCount: 1, archiveStatus: "verified", createdAt: "2026-12-11T04:00:00Z",
+    artifact: { path: "fixture/video.mp4", duration: 40, timedWords: 50 },
+    archiveAssets: { video: { sha256, path: "reels/video.mp4", bytes: 1024 } }, metaReels };
+  const requestPath = base + "/jobs/" + id + "/meta-reels/approve";
+  const fetch = vi.fn(async (path: string, request?: RequestInit) => {
+    if (path === "/api/session") return Response.json(session);
+    if (path.startsWith(base + "/articles?")) return Response.json({ data: [], nextOffset: null });
+    if (path === base + "/jobs") return Response.json({ data: [job], nextCursor: null, enabled: true, archiveEnabled: true });
+    if (path === base + "/jobs/" + id) return Response.json({ data: job });
+    if (path === requestPath && request?.method === "POST") {
+      return Response.json({ data: { status: "queued", caption: "Reviewed caption", accountId: "111" } }, { status: 202 });
+    }
+    throw new Error("Unexpected API path " + path);
+  });
+  vi.stubGlobal("fetch", fetch);
+  renderAdmin("/v2/editorial/videos?job=" + id);
+  const instagram = within(await screen.findByRole("region", { name: "Instagram Reels" }));
+  const facebook = within(screen.getByRole("region", { name: "Facebook Reels" }));
+  expect(instagram.getByText(/https:\/\/reelcast\.therama\.dev\/article\/source/)).toBeVisible();
+  const submit = instagram.getByRole("button", { name: "Approve & publish to Instagram Reels" });
+  const approve = instagram.getByRole("checkbox");
+  expect(submit).toBeDisabled();
+  expect(approve).toBeDisabled();
+  fireEvent.playing(screen.getByLabelText("Saved video preview"));
+  fireEvent.click(approve);
+  expect(submit).toBeEnabled();
+  expect(facebook.getByRole("button", { name: "Approve & publish to Facebook Reels" })).toBeDisabled();
+  fireEvent.change(instagram.getByRole("textbox", { name: "Caption and hashtags" }), { target: { value: "Reviewed caption" } });
+  expect(submit).toBeDisabled();
+  fireEvent.click(approve);
+  fireEvent.click(submit);
+  await waitFor(() => expect(fetch.mock.calls.find(([path]) => path === requestPath)).toBeDefined());
+  const request = fetch.mock.calls.find(([path]) => path === requestPath)?.[1];
+  expect(request?.headers).toMatchObject({ "x-csrf-token": session.csrf });
+  expect(JSON.parse(String(request?.body))).toEqual({ destination: "instagram", accountId: "111",
+    archiveSha256: sha256, articleUrl, text: "Reviewed caption" });
+});
+
+it("shows a new Telegram draft alongside a historical receipt without offering another post", async () => {
+  const id = "10000000-0000-4000-8000-000000000011";
+  const articleUrl = "https://reelcast.therama.dev/article/metadata";
+  const base = "/api/v2/editorial/videos";
+  const job = { id, articleId: "metadata", articleUrl, title: "Film news", status: "completed", stage: "validation",
+    attemptCount: 1, archiveStatus: "verified", createdAt: "2026-12-11T04:00:00Z",
+    artifact: { path: "fixture/video.mp4", duration: 40, timedWords: 50 },
+    archiveAssets: { video: { sha256: "b".repeat(64), path: "reels/video.mp4", bytes: 1024 } },
+    telegram: { enabled: true, articleUrl, publication: { status: "sent", caption: "Original posted copy",
+      hashtags: [], imported: true, url: "https://t.me/reelcast_fixture/14" } },
+    socialMetadata: { enabled: true, status: "ready", sourceBasis: "publisher_text", drafts: {
+      telegram: { caption: "New Telegram copy", hashtags: ["#Dune"] },
+      instagram: { text: "Instagram copy" }, facebook: { text: "Facebook copy" },
+    } },
+  };
+  const fetch = vi.fn(async (path: string, request?: RequestInit) => {
+    if (request?.method === "POST") throw new Error("Unexpected POST " + path);
+    if (path === "/api/session") return Response.json(session);
+    if (path.startsWith(base + "/articles?")) return Response.json({ data: [], nextOffset: null });
+    if (path === base + "/jobs") return Response.json({ data: [job], nextCursor: null, enabled: true, archiveEnabled: true });
+    if (path === base + "/jobs/" + id) return Response.json({ data: job });
+    throw new Error("Unexpected API path " + path);
+  });
+  vi.stubGlobal("fetch", fetch);
+  renderAdmin("/v2/editorial/videos?job=" + id);
+  const draft = within(await screen.findByRole("region", { name: "Telegram draft preview" }));
+  const history = within(screen.getByRole("region", { name: "Telegram publishing" }));
+  expect(draft.getByText("New Telegram copy")).toBeVisible();
+  expect(draft.getByText("#Dune")).toBeVisible();
+  expect(draft.getByRole("link")).toHaveAttribute("href", articleUrl);
+  expect(history.getByText("Original posted copy")).toBeVisible();
+  expect(history.getByRole("link", { name: "View Telegram post" })).toHaveAttribute("href", "https://t.me/reelcast_fixture/14");
+  expect(screen.queryByRole("button", { name: "Approve & publish to Telegram" })).toBeNull();
+});
+
+it("prefills three social destinations while keeping manual changes and requiring approval of updated copy", async () => {
+  const id = "10000000-0000-4000-8000-000000000010";
+  const base = "/api/v2/editorial/videos";
+  const articleUrl = "https://reelcast.therama.dev/article/metadata";
+  const sha256 = "b".repeat(64);
+  const draftPath = base + "/jobs/" + id + "/social-metadata";
+  const job = { id, articleId: "metadata", articleUrl, title: "Film news", status: "completed", stage: "validation",
+    attemptCount: 1, archiveStatus: "verified", createdAt: "2026-12-11T04:00:00Z",
+    artifact: { path: "fixture/video.mp4", duration: 40, timedWords: 50 },
+    archiveAssets: { video: { sha256, path: "reels/video.mp4", bytes: 1024 } },
+    telegram: { enabled: true, articleUrl, publication: null },
+    telegramChannel: { channel: "@reelcast_fixture", title: "ReelCast fixture" },
+    metaReels: [
+      { destination: "instagram", accountId: "111", enabled: true, publication: null },
+      { destination: "facebook", accountId: "222", enabled: true, publication: null },
+    ] };
+  let generated = false;
+  const fetch = vi.fn(async (path: string, request?: RequestInit) => {
+    if (path === "/api/session") return Response.json(session);
+    if (path.startsWith(base + "/articles?")) return Response.json({ data: [], nextOffset: null });
+    if (path === base + "/jobs") return Response.json({ data: [job], nextCursor: null, enabled: true, archiveEnabled: true });
+    if (path === base + "/jobs/" + id) return Response.json({ data: { ...job, socialMetadata: generated ? {
+      enabled: true, status: "ready", sourceBasis: "publisher_text",
+      drafts: {
+        telegram: { caption: "Telegram Claude copy", hashtags: ["#Dune"] },
+        instagram: { text: "Instagram Claude copy\n\n#Dune" },
+        facebook: { text: "Facebook Claude copy\n\n#Dune" },
+      },
+    } : { enabled: true, status: "missing", drafts: null } } });
+    if (path === draftPath && request?.method === "POST") {
+      generated = true;
+      expect(request.headers).toMatchObject({ "x-csrf-token": session.csrf });
+      return Response.json({ data: { status: "queued" } }, { status: 202 });
+    }
+    throw new Error("Unexpected API path " + path);
+  });
+  vi.stubGlobal("fetch", fetch);
+  renderAdmin("/v2/editorial/videos?job=" + id);
+  const telegram = within(await screen.findByRole("region", { name: "Telegram publishing" }));
+  const instagram = within(screen.getByRole("region", { name: "Instagram Reels" }));
+  const facebook = within(screen.getByRole("region", { name: "Facebook Reels" }));
+  fireEvent.playing(screen.getByLabelText("Saved video preview"));
+  fireEvent.click(instagram.getByRole("checkbox"));
+  expect(instagram.getByRole("button", { name: "Approve & publish to Instagram Reels" })).toBeEnabled();
+  fireEvent.change(facebook.getByRole("textbox", { name: "Description and hashtags" }), {
+    target: { value: "Manual Facebook copy" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Generate Claude drafts" }));
+  expect(await screen.findByText(/Claude drafts ready/)).toBeVisible();
+  expect(telegram.getByLabelText("Caption")).toHaveValue("Telegram Claude copy");
+  expect(telegram.getByLabelText("Hashtags")).toHaveValue("#Dune");
+  expect(instagram.getByRole("textbox", { name: "Caption and hashtags" })).toHaveValue("Instagram Claude copy\n\n#Dune");
+  expect(facebook.getByRole("textbox", { name: "Description and hashtags" })).toHaveValue("Manual Facebook copy");
+  expect(instagram.getByRole("checkbox")).not.toBeChecked();
+  expect(instagram.getByRole("button", { name: "Approve & publish to Instagram Reels" })).toBeDisabled();
+  expect(fetch.mock.calls.filter(([, request]) => request?.method === "POST").map(([path]) => path)).toEqual([draftPath]);
+});

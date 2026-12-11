@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowLeft, ExternalLink, Play, Sparkles } from "lucide-react";
 import { format, formatDistanceToNowStrict, isValid, parseISO } from "date-fns";
 import { ActorChip } from "@/components/ActorChip";
+import { ArticleVideoPlayer } from "@/components/ArticleVideoPlayer";
 import { ArticleImage } from "@/components/ArticleImage";
 import { ArticleShareMenu } from "@/components/ArticleShareMenu";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
@@ -11,6 +12,7 @@ import { NewsCard } from "@/components/NewsCard";
 import { VideoEmbedFrame } from "@/components/VideoEmbedFrame";
 import { getVideoEmbedUrl } from "@/lib/video-embed";
 import { isFeaturedArticle, isOttRoundup, type Announcement } from "@/lib/movies.types";
+import { getPublishedArticleVideo } from "@/lib/movies.functions";
 import { announcementQuery, relatedAnnouncementsQuery } from "@/lib/queries";
 
 export const Route = createFileRoute("/article/$id")({
@@ -41,6 +43,13 @@ function ArticlePage() {
   const { id } = Route.useParams();
   const { data: result } = useSuspenseQuery(announcementQuery(id));
   const article = result.data;
+  const { data: articleVideo } = useQuery({
+    queryKey: ["article-video", id],
+    queryFn: () => getPublishedArticleVideo({ data: { id } }),
+    enabled: Boolean(article),
+    refetchOnWindowFocus: true,
+  });
+  const player = articleVideo && <ArticleVideoPlayer key={articleVideo.revision} media={articleVideo} />;
   const roundup = article ? isOttRoundup(article) : false;
   const generatedAt = article?.ai.analyzedAt ? formatGeneratedTime(article.ai.analyzedAt) : null;
   const embedUrl = article && article.media_kind !== "poster" ? getVideoEmbedUrl(article.source_url) : null;
@@ -99,6 +108,7 @@ function ArticlePage() {
             </h1>
           </header>
 
+          {articleVideo?.placement === "after-title" && player}
           <ArticleMedia key={article.id} article={article} embedUrl={embedUrl} />
           {isVideo && !embedUrl && (
             <p className="mt-2 text-sm text-muted-foreground">In-app playback is unavailable for this video.</p>
@@ -139,6 +149,8 @@ function ArticlePage() {
               </p>
             )}
           </section>
+
+          {articleVideo?.placement === "after-summary" && player}
 
           {article.ai.titles.length > 0 && (
             <section className="mt-6" aria-labelledby="mentioned-titles">

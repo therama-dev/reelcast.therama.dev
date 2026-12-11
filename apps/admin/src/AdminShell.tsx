@@ -1,5 +1,5 @@
 import { Outlet } from "@tanstack/react-router";
-import { Activity, Search, Gauge, ScrollText, ListChecks, ArrowRight, ChartNoAxesCombined, CircuitBoard, Clapperboard, History, House, LayoutDashboard, LogOut, Menu, GitCompare, MessagesSquare, Network, Newspaper, PenLine, Rss, Star, Users } from "lucide-react";
+import { Activity, Search, Gauge, ScrollText, ListChecks, ArrowRight, ChartNoAxesCombined, CircuitBoard, Clapperboard, History, House, LayoutDashboard, LogOut, Menu, GitCompare, MessagesSquare, Network, Newspaper, PenLine, Rss, Star, Users, Video } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -18,6 +18,11 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
   const publishing = (
     <AdminLink to="/v2/editorial/publishing" activeOptions={{ exact: true }} className={navLink}>
       <PenLine aria-hidden="true" className="size-4" /> Publishing
+    </AdminLink>
+  );
+  const videos = (
+    <AdminLink to="/v2/editorial/videos" activeOptions={{ exact: true }} className={navLink}>
+      <Video aria-hidden="true" className="size-4" /> Videos
     </AdminLink>
   );
   const homepage = (
@@ -107,6 +112,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
       <div className="mt-3">
         <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">Editorial</p>
         {mobile ? <SheetClose asChild>{publishing}</SheetClose> : publishing}
+        {mobile ? <SheetClose asChild>{videos}</SheetClose> : videos}
         {mobile ? <SheetClose asChild>{homepage}</SheetClose> : homepage}
         {mobile ? <SheetClose asChild>{featured}</SheetClose> : featured}
       </div>

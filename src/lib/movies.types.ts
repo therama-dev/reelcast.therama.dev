@@ -142,3 +142,14 @@ export function isFeaturedArticle(article: Announcement): boolean {
       article.featured_topics?.includes("avengers-doomsday") === true)
   );
 }
+
+export type PublishedArticleVideo = {
+  revision: string;
+  placement: "after-summary" | "after-title";
+  videoUrl: string;
+  posterUrl: string;
+  captionsUrl: string;
+  transcript: string;
+  language: string;
+  duration: number;
+};
