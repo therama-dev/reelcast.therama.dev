@@ -471,6 +471,8 @@ export type SocialHourlyRow = {
   bluesky: number;
   telegram: number;
   slack: number;
+  discord?: number;
+  mastodon?: number;
   total: number;
 };
 

@@ -50,7 +50,7 @@ export function Tile({
   sub,
   icon,
 }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   sub?: string | undefined;
   icon?: ReactNode | undefined;

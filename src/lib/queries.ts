@@ -67,7 +67,7 @@ export const featuredSpotlightQuery = () =>
       const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
       const from = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", dateStyle: "short" })
         .format(twoWeeksAgo);
-      return getAnnouncements({ data: { status: "done", limit: 24, offset: 0, tag: "featured", from } });
+      return getAnnouncements({ data: { status: "done", limit: 24, offset: 0, tag: "featured", from, includePinned: true } });
     },
     staleTime: (q) => (q.state.data?.error ? 0 : 1000 * 60 * 5),
   });

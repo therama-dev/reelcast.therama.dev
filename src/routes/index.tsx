@@ -9,6 +9,8 @@ import {
   List,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { HomepageSections } from "@/components/HomepageSections";
+import { homepageQuery } from "@/lib/homepage.functions";
 import { NewsCard } from "@/components/NewsCard";
 import { NewsTileFeed } from "@/components/NewsTileFeed";
 import { SocialLinks } from "@/components/SocialLinks";
@@ -81,9 +83,12 @@ export const Route = createFileRoute("/")({
     page: search.page ?? 1,
     per: search.per ?? NEWS_DEFAULT_PER_PAGE,
   }),
-  loader: ({ context, deps }) => {
+  loader: async ({ context, deps }) => {
     if (deps.view === "tile") {
-      if (!deps.topic || deps.topic === "featured") {
+      const homepage = deps.topic ? null : await context.queryClient
+        .ensureQueryData({ ...homepageQuery(), revalidateIfStale: true }).catch(() => null);
+      if (homepage && !homepage.sections.some((section) => !section.hidden && section.kind === "articles")) return;
+      if (!homepage && (!deps.topic || deps.topic === "featured")) {
         void context.queryClient.prefetchQuery(featuredSpotlightQuery());
       }
       return context.queryClient.ensureInfiniteQueryData(
@@ -132,63 +137,94 @@ function statusOf(tab: ArticleTab): ArticleStatus {
 }
 
 function ArticlesPage() {
-  const search = Route.useSearch();
-  const view: HomeView = search.view ?? "tile";
+  const { view = "tile", topic } = Route.useSearch();
+  return view === "tile" && !topic ? <ManagedHomepage /> : <LegacyArticlesPage view={view} />;
+}
 
+function ManagedHomepage() {
+  const { data } = useQuery(homepageQuery());
+  if (!data) return <LegacyArticlesPage view="tile" />;
+
+  const spotlightIds = data.sections.find((section) => section.kind === "spotlight" && !section.hidden)
+    ?.stories?.map(({ id }) => id) ?? [];
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b pb-4">
-        <div>
-          <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.25em] text-accent">
-            From the press
-          </p>
-          <h1 className="font-display text-3xl font-bold sm:text-4xl">Articles</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Film and streaming headlines from entertainment news sources.
-          </p>
-        </div>
+      <h1 className="sr-only">ReelCast</h1>
+      <HomepageSections content={data} renderArticles={({ title }) => (
+        <>
+          <ArticlesHeading view="tile" title={title} subheading />
+          <TileViewSection embeddedSpotlight={false} excludeStoryIds={spotlightIds} />
+        </>
+      )} />
+    </main>
+  );
+}
 
-        <div
-          role="tablist"
-          aria-label="Article view"
-          className="inline-flex rounded-lg border bg-card p-1"
-        >
-          {VIEW_TABS.map(({ id, label, Icon }) => {
-            const active = view === id;
-            return (
-              <Link
-                key={id}
-                to="/"
-                search={id === "tile" ? {} : { view: "list" }}
-                role="tab"
-                aria-selected={active}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                  active
-                    ? "bg-primary text-primary-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <Icon className="size-3.5" />
-                {label}
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-
+function LegacyArticlesPage({ view }: { view: HomeView }) {
+  return (
+    <main className="mx-auto max-w-7xl px-4 py-8">
+      <ArticlesHeading view={view} />
       {view === "tile" ? <TileViewSection /> : <ListViewSection />}
     </main>
   );
 }
 
-function TileViewSection() {
+function ArticlesHeading({ view, title = "Articles", subheading = false }: {
+  view: HomeView; title?: string; subheading?: boolean;
+}) {
+  const Heading = subheading ? "h2" : "h1";
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b pb-4">
+      <div>
+        <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.25em] text-accent">
+          From the press
+        </p>
+        <Heading className="font-display text-3xl font-bold sm:text-4xl">{title}</Heading>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Film and streaming headlines from entertainment news sources.
+        </p>
+      </div>
+
+      <div
+        role="tablist"
+        aria-label="Article view"
+        className="inline-flex rounded-lg border bg-card p-1"
+      >
+        {VIEW_TABS.map(({ id, label, Icon }) => {
+          const active = view === id;
+          return (
+            <Link
+              key={id}
+              to="/"
+              search={id === "tile" ? {} : { view: "list" }}
+              role="tab"
+              aria-selected={active}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                active
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon className="size-3.5" />
+              {label}
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function TileViewSection({ embeddedSpotlight = true, excludeStoryIds }: {
+  embeddedSpotlight?: boolean; excludeStoryIds?: readonly string[];
+}) {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const topic = search.topic ?? "all";
   const { data, refetch, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } =
     useSuspenseInfiniteQuery(announcementsInfiniteQuery(NEWS_DEFAULT_PER_PAGE, search.topic));
-  const showSpotlight = topic === "all" || topic === "featured";
+  const showSpotlight = embeddedSpotlight && (topic === "all" || topic === "featured");
   const spotlight = useQuery({ ...featuredSpotlightQuery(), enabled: showSpotlight });
   const [refreshNote, setRefreshNote] = useState("");
 
@@ -211,7 +247,8 @@ function TileViewSection() {
   return (
     <NewsTileFeed
       stories={stories}
-      {...(showSpotlight && { spotlight: spotlight.data?.data ?? [] })}
+      {...((showSpotlight || !embeddedSpotlight) && { spotlight: spotlight.data?.data ?? [] })}
+      {...(excludeStoryIds && { excludeStoryIds })}
       topic={topic}
       onTopicChange={(nextTopic) => {
         void navigate({

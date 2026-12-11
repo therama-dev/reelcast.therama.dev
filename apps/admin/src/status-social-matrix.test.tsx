@@ -12,7 +12,7 @@ it("filters media and FeaturePlus articles while preserving delivery outcomes", 
     json: async () => ({
       social: {
         windowDays: 30,
-        configuredDestinations: ["reddit"],
+        configuredDestinations: ["reddit", "discord", "mastodon"],
         byDestination: [],
         hourlyByDay: [],
         recentDeliveries: [],
@@ -29,7 +29,11 @@ it("filters media and FeaturePlus articles while preserving delivery outcomes", 
           {
             title: "Theatrical release story", eventKey: "article:release", articleUrl: "/article/release",
             mediaKind: null, createdAt, queuedAt: createdAt,
-            deliveries: { bluesky: { status: "sent", postUrl: "https://bsky.app/profile/example/post/1", lastError: null } },
+            deliveries: {
+              bluesky: { status: "sent", postUrl: "https://bsky.app/profile/example/post/1", lastError: null },
+              discord: { status: "sent", postUrl: "https://discord.com/channels/1/2/3", lastError: null },
+              mastodon: { status: "sent", postUrl: "https://mastodon.social/@example/1", lastError: null },
+            },
           },
         ],
       },
@@ -42,6 +46,12 @@ it("filters media and FeaturePlus articles while preserving delivery outcomes", 
   expect(within(mediaRow).getByText("Not queued")).toBeInTheDocument();
   expect(within(mediaRow).getByRole("link")).toHaveAttribute("href", "/article/bouma");
   expect(screen.getByRole("link", { name: "View post on Bluesky" })).toBeInTheDocument();
+  for (const platform of ["Discord", "Mastodon"]) {
+    const header = screen.getByRole("columnheader", { name: platform });
+    expect(header).toHaveAttribute("title", platform);
+    expect(header.querySelector("svg")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: `View post on ${platform}` })).toBeInTheDocument();
+  }
 
   fireEvent.click(screen.getByRole("button", { name: "Trailers, teasers & posters" }));
   expect(mediaRow).toBeInTheDocument();

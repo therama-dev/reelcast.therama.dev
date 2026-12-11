@@ -51,6 +51,7 @@ export function filterTileStories(stories: Announcement[], topic: TileTopic): An
     );
   }
   return analysed.filter((s) => {
+    if (s.editorial_sections) return s.editorial_sections.includes(topic);
     if (s.media_kind) return false;
     if (s.ai.tag && s.ai.tag !== "trailer" && s.ai.tag !== "poster") return s.ai.tag === topic;
     const cat = (s.ai.category ?? "").toLowerCase();
@@ -144,23 +145,15 @@ export function selectFeaturedSpotlight(stories: Announcement[]): Announcement[]
   }).slice(0, 7);
 }
 
-export function FeaturedCarousel({ stories }: { stories: Announcement[] }) {
+export function FeaturedCarousel({ stories, preview = false }: { stories: Announcement[]; preview?: boolean }) {
   const [index, setIndex] = useState(0);
   if (stories.length === 0) return null;
   const currentIndex = index % stories.length;
   const story = stories[currentIndex]!;
 
-  return (
-    <section
-      aria-label={stories.every(isFeaturedArticle) ? "Featured stories" : "News spotlight"}
-      aria-roledescription="carousel"
-      className="group relative min-h-[300px] overflow-hidden rounded-xl border bg-card sm:col-span-2 sm:min-h-[340px]"
-    >
-      <StoryLink
-        item={story}
-        className="absolute inset-0 block focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={story.title}
-      >
+  const frameClass = "absolute inset-0 block focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const hero = (
+    <>
         <ArticleImage
           key={story.id}
           src={story.image_url}
@@ -193,7 +186,17 @@ export function FeaturedCarousel({ stories }: { stories: Announcement[] }) {
             <p className="mt-1 line-clamp-2 text-sm text-white/85">{story.ai.summary}</p>
           )}
         </div>
-      </StoryLink>
+    </>
+  );
+
+  return (
+    <section
+      aria-label={stories.every(isFeaturedArticle) ? "Featured stories" : "News spotlight"}
+      aria-roledescription="carousel"
+      className="group relative min-h-[300px] overflow-hidden rounded-xl border bg-card sm:col-span-2 sm:min-h-[340px]"
+    >
+      {preview ? <div className={frameClass}>{hero}</div>
+        : <StoryLink item={story} className={frameClass} aria-label={story.title}>{hero}</StoryLink>}
 
       {stories.length > 1 && (
         <>
@@ -402,6 +405,7 @@ export function StoryWidget({
 export function NewsTileFeed({
   stories,
   spotlight,
+  excludeStoryIds,
   topic: controlledTopic,
   onTopicChange,
   isRefetching,
@@ -414,6 +418,7 @@ export function NewsTileFeed({
 }: {
   stories: Announcement[];
   spotlight?: Announcement[];
+  excludeStoryIds?: readonly string[];
   topic?: TileTopic;
   onTopicChange?: (topic: TileTopic) => void;
   isRefetching: boolean;
@@ -440,7 +445,7 @@ export function NewsTileFeed({
     return filtered.slice(0, 1);
   }, [filtered, spotlight, topic]);
 
-  const featuredIds = useMemo(() => new Set(featured.map((s) => s.id)), [featured]);
+  const featuredIds = useMemo(() => new Set([...featured.map((s) => s.id), ...(excludeStoryIds ?? [])]), [featured, excludeStoryIds]);
   const gridStories = useMemo(
     () => topic === "featured" ? filtered : filtered.filter((s) => !featuredIds.has(s.id)),
     [filtered, featuredIds, topic],

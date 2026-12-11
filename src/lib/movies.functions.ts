@@ -95,6 +95,7 @@ export const getAnnouncements = createServerFn({ method: "GET" })
         status: z.enum(ARTICLE_STATUSES),
         tag: z.enum(ARTICLE_TAGS).optional(),
         from: z.iso.date().optional(),
+        includePinned: z.boolean().optional(),
       })
       .parse(d),
   )
@@ -105,6 +106,7 @@ export const getAnnouncements = createServerFn({ method: "GET" })
       });
       if (data.tag) params.set("tag", data.tag);
       if (data.from) params.set("from", data.from);
+      if (data.includePinned) params.set("include_pinned", "true");
       const r = await apiGet<Announcement[]>(
         `/ott/announcements?${params}`,
       );

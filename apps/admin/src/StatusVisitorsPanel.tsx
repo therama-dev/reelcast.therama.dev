@@ -1,3 +1,4 @@
+import { api } from "./queries";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -25,11 +26,7 @@ export function StatusVisitorsPanel({ now }: { now: number }) {
 
   const { data, isPending, isFetching, error } = useQuery<VisitorAnalyticsResult>({
     queryKey: ["status", "visitors", days],
-    queryFn: async () => {
-      const res = await fetch(`/api/visitors?days=${days}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return (await res.json()) as VisitorAnalyticsResult;
-    },
+    queryFn: () => api<VisitorAnalyticsResult>("visitors?days=" + encodeURIComponent(days)),
     refetchInterval: 60_000,
   });
 

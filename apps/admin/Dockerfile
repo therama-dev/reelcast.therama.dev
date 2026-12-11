@@ -7,5 +7,7 @@ COPY apps/admin ./apps/admin
 RUN bun x vite build --config apps/admin/vite.config.mts
 
 FROM nginx:alpine
-COPY apps/admin/nginx.conf /etc/nginx/conf.d/default.conf
+ENV REELCAST_ADMIN_DEFAULT=v2
+ENV NGINX_ENVSUBST_FILTER=^REELCAST_ADMIN_DEFAULT$
+COPY apps/admin/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/apps/admin/dist /usr/share/nginx/html

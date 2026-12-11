@@ -1,0 +1,196 @@
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+  Outlet,
+  type RouterHistory,
+} from "@tanstack/react-router";
+import { parseDeliverySearch, parseSocialSearch } from "./social-types";
+import { parseCoverageSearch } from "./catalog-coverage-types";
+import { parseActorSearch } from "./actor-review-types";
+import { parseMatchingSearch } from "./tmdb-review-types";
+import { parseIssueSearch, parseReliabilitySearch } from "./ai-reliability-types";
+import { parseRssSearch } from "./rss-types";
+import { parseOperationsOrigin, parseOperationsSearch } from "./operations-types";
+import { parseContentSearch } from "./content-types";
+import { parseAudienceSearch } from "./audience-types";
+import { AdminLink } from "./AdminLink";
+import { AdminSession } from "./AdminSession";
+import { AdminShell, Overview } from "./AdminShell";
+
+const root = createRootRoute({
+  component: () => <AdminSession><Outlet /></AdminSession>,
+  notFoundComponent: () => (
+    <main className="mx-auto max-w-3xl space-y-4 p-8">
+      <h1 className="font-display text-3xl font-semibold">Page not found</h1>
+      <AdminLink to="/v2" className="text-primary underline">Go to admin overview</AdminLink>
+    </main>
+  ),
+});
+
+const legacy = lazyRouteComponent(() => import("./LegacyAdmin"), "LegacyAdmin");
+const currentLanding = createRoute({ getParentRoute: () => root, path: "/", component: legacy });
+const legacyRoute = createRoute({ getParentRoute: () => root, path: "legacy", component: legacy });
+const v2 = createRoute({ getParentRoute: () => root, path: "v2", component: AdminShell });
+const overview = createRoute({ getParentRoute: () => v2, path: "/", component: Overview });
+const connectivity = createRoute({
+  getParentRoute: () => v2,
+  path: "system/connectivity",
+  component: lazyRouteComponent(() => import("./ConnectivityPanel"), "ConnectivityPanel"),
+  pendingComponent: () => <p className="p-8" role="status">Loading connectivity…</p>,
+});
+
+export const deliveryRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "publishing/deliveries/$id",
+  validateSearch: (search) => parseOperationsOrigin(search) ?? parseDeliverySearch(search),
+  component: lazyRouteComponent(() => import("./DeliveryDetail"), "DeliveryDetail"),
+});
+
+const featured = createRoute({
+  getParentRoute: () => v2,
+  path: "editorial/featured",
+  component: lazyRouteComponent(() => import("./FeaturedPlacement"), "FeaturedPlacement"),
+});
+
+const publishing = createRoute({
+  getParentRoute: () => v2,
+  path: "editorial/publishing",
+  component: lazyRouteComponent(() => import("./TemplatePublishing"), "TemplatePublishing"),
+});
+
+const homepage = createRoute({
+  getParentRoute: () => v2,
+  path: "editorial/homepage",
+  component: lazyRouteComponent(() => import("./HomepageEditor"), "HomepageEditor"),
+});
+
+export const audienceRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "analytics/audience",
+  validateSearch: parseAudienceSearch,
+  component: lazyRouteComponent(() => import("./Audience"), "Audience"),
+});
+
+export const contentRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "analytics/content",
+  validateSearch: parseContentSearch,
+  component: lazyRouteComponent(() => import("./ContentReach"), "ContentReach"),
+});
+
+export const socialRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "analytics/social",
+  validateSearch: parseSocialSearch,
+  component: lazyRouteComponent(() => import("./SocialAnalytics"), "SocialAnalytics"),
+});
+
+export const operationsRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "operations",
+  validateSearch: parseOperationsSearch,
+  component: lazyRouteComponent(() => import("./OperationsHistory"), "OperationsHistory"),
+});
+
+const incidents = createRoute({
+  getParentRoute: () => v2,
+  path: "operations/incidents",
+  component: lazyRouteComponent(() => import("./Incidents"), "Incidents"),
+});
+
+export const runRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "operations/runs/$job/$id",
+  validateSearch: parseOperationsSearch,
+  component: lazyRouteComponent(() => import("./RunDetail"), "RunDetail"),
+});
+
+export const rssSourcesRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "operations/sources",
+  validateSearch: parseRssSearch,
+  component: lazyRouteComponent(() => import("./RssSources"), "RssSources"),
+});
+
+export const rssFeedRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "operations/sources/$sourceType/$sourceKey",
+  validateSearch: parseRssSearch,
+  component: lazyRouteComponent(() => import("./RssFeedDetail"), "RssFeedDetail"),
+});
+
+export const aiReliabilityRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "operations/ai-reliability",
+  validateSearch: parseReliabilitySearch,
+  component: lazyRouteComponent(() => import("./AiReliability"), "AiReliability"),
+});
+
+export const aiIssuesRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "operations/ai-reliability/issues",
+  validateSearch: parseIssueSearch,
+  component: lazyRouteComponent(() => import("./AiReliabilityIssues"), "AiReliabilityIssues"),
+});
+
+export const tmdbMatchingRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "operations/tmdb-matching",
+  validateSearch: parseMatchingSearch,
+  component: lazyRouteComponent(() => import("./TmdbMatching"), "TmdbMatching"),
+});
+
+export const tmdbReviewRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "operations/tmdb-matching/$id",
+  validateSearch: parseMatchingSearch,
+  component: lazyRouteComponent(() => import("./TmdbReviewDetail"), "TmdbReviewDetail"),
+});
+
+export const actorReviewRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "operations/actor-review",
+  validateSearch: parseActorSearch,
+  component: lazyRouteComponent(() => import("./ActorReview"), "ActorReview"),
+});
+
+export const actorDetailRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "operations/actor-review/$id",
+  validateSearch: parseActorSearch,
+  component: lazyRouteComponent(() => import("./ActorReviewDetail"), "ActorReviewDetail"),
+});
+
+export const catalogCoverageRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "catalog/coverage",
+  validateSearch: parseCoverageSearch,
+  component: lazyRouteComponent(() => import("./CatalogCoverage"), "CatalogCoverage"),
+});
+
+export const catalogTitleRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "catalog/coverage/$kind/$id",
+  validateSearch: parseCoverageSearch,
+  component: lazyRouteComponent(() => import("./CatalogCoverageDetail"), "CatalogCoverageDetail"),
+});
+
+const diagnostics = createRoute({
+  getParentRoute: () => v2,
+  path: "system/diagnostics",
+  component: lazyRouteComponent(() => import("./Diagnostics"), "Diagnostics"),
+});
+
+const adminAudit = createRoute({
+  getParentRoute: () => v2,
+  path: "system/audit",
+  component: lazyRouteComponent(() => import("./AdminAudit"), "AdminAudit"),
+});
+
+const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, connectivity, deliveryRoute, featured, publishing, homepage, audienceRoute, contentRoute, socialRoute, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit])]);
+
+export function createAdminRouter(history?: RouterHistory) {
+  return createRouter({ routeTree, ...(history && { history }), scrollRestoration: true });
+}

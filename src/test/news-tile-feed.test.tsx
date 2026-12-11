@@ -72,6 +72,18 @@ function renderWithQuery(ui: ReactNode) {
 }
 
 describe("NewsTileFeed", () => {
+  it("shows a manually published article in every selected section", () => {
+    const article: Announcement = {
+      ...makeAnnouncement("manual", "An editorial article", { tag: "ott" }),
+      editorial_sections: ["ott", "theatrical"],
+    };
+    const articlesOnly = { ...article, id: "articles-only", editorial_sections: [] };
+    expect(filterTileStories([article, articlesOnly], "all")).toEqual([article, articlesOnly]);
+    expect(filterTileStories([article, articlesOnly], "ott")).toEqual([article]);
+    expect(filterTileStories([article, articlesOnly], "theatrical")).toEqual([article]);
+    expect(filterTileStories([article, articlesOnly], "casting")).toEqual([]);
+  });
+
   it("features Doomsday stories and Reelcast OTT roundups and deduplicates headlines", () => {
     const marvel = makeAnnouncement("a", "Marvel film news", { featured: true, featured_priority: 1 });
     const doomsday = makeAnnouncement("b", "Avengers: Doomsday trailer", {

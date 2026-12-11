@@ -1,7 +1,9 @@
+import { api } from "./queries";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Clock, ExternalLink, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import BrandIcon from "@/components/BrandIcon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,7 +32,7 @@ const WINDOWS: { id: AnalyticsDays; label: string }[] = [
   { id: "all", label: "All time" },
 ];
 
-const PLATFORMS = ["facebook", "instagram", "threads", "bluesky", "telegram", "slack"] as const;
+const PLATFORMS = ["facebook", "instagram", "threads", "bluesky", "telegram", "slack", "discord", "mastodon"] as const;
 
 const socialChartConfig = {
   facebook: { label: "Facebook", color: "#1877F2" },
@@ -39,6 +41,8 @@ const socialChartConfig = {
   bluesky: { label: "Bluesky", color: "#0085FF" },
   telegram: { label: "Telegram", color: "#26A5E4" },
   slack: { label: "Slack", color: "#eab308" },
+  discord: { label: "Discord", color: "#5865F2" },
+  mastodon: { label: "Mastodon", color: "#8b78f6" },
 } satisfies ChartConfig;
 
 function formatShortDay(day: string): string {
@@ -51,8 +55,8 @@ function formatShortDay(day: string): string {
 const MATRIX_COLUMNS = [
   { key: "telegram", label: "Telegram" },
   { key: "slack", label: "Slack" },
-  { key: "instagram", label: "Insta" },
-  { key: "facebook", label: "FB" },
+  { key: "instagram", label: "Instagram" },
+  { key: "facebook", label: "Facebook" },
   { key: "threads", label: "Threads" },
   { key: "bluesky", label: "Bluesky" },
 ] as const;
@@ -131,11 +135,7 @@ export function StatusSocialPanel({ now }: { now: number }) {
 
   const { data, isPending, isFetching, error } = useQuery<SocialAnalyticsResult>({
     queryKey: ["status", "social", days],
-    queryFn: async () => {
-      const res = await fetch(`/api/social?days=${days}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return (await res.json()) as SocialAnalyticsResult;
-    },
+    queryFn: () => api<SocialAnalyticsResult>("social?days=" + encodeURIComponent(days)),
     refetchInterval: 30_000,
   });
 
@@ -152,16 +152,13 @@ export function StatusSocialPanel({ now }: { now: number }) {
     }
   });
   const matrixColumns =
-    matrixFilter === "featureplus"
-      ? [
-          ...MATRIX_COLUMNS,
-          ...EXTRA_MATRIX_COLUMNS.filter(
-            ({ key }) =>
-              social?.configuredDestinations.includes(key) ||
-              matrixRows.some((row) => row.deliveries[key]),
-          ),
-        ]
-      : MATRIX_COLUMNS;
+    [
+      ...MATRIX_COLUMNS,
+      ...EXTRA_MATRIX_COLUMNS.filter(({ key }) =>
+        (key !== "reddit" || matrixFilter === "featureplus") &&
+        (social?.configuredDestinations.includes(key) || matrixRows.some((row) => row.deliveries[key])),
+      ),
+    ];
 
   const availableDays = useMemo(
     () => Array.from(new Set(rows.map((r) => r.day))).sort((a, b) => a.localeCompare(b)),
@@ -230,7 +227,12 @@ export function StatusSocialPanel({ now }: { now: number }) {
               return (
                 <Tile
                   key={platform}
-                  label={platform}
+                  label={
+                    <span title={socialChartConfig[platform].label}>
+                      <span className="sr-only">{socialChartConfig[platform].label}</span>
+                      <BrandIcon brand={platform} size={16} />
+                    </span>
+                  }
                   value={stat?.sent ?? 0}
                   sub={
                     isConfigured
@@ -341,8 +343,9 @@ export function StatusSocialPanel({ now }: { now: number }) {
                 <TableRow>
                   <TableHead>Article</TableHead>
                   {matrixColumns.map((col) => (
-                    <TableHead key={col.key} className="text-center">
-                      {col.label}
+                    <TableHead key={col.key} scope="col" title={col.label} className="text-center">
+                      <span className="sr-only">{col.label}</span>
+                      <BrandIcon brand={col.key} className="mx-auto" size={16} />
                     </TableHead>
                   ))}
                   <TableHead className="text-right">Queue</TableHead>
@@ -413,6 +416,17 @@ export function StatusSocialPanel({ now }: { now: number }) {
                         <Pill tone={row.status === "sent" ? "ok" : row.status === "failed" ? "bad" : "warn"}>
                           {row.status}
                         </Pill>
+                        {row.status === "sent" && row.postUrl?.startsWith("https://") && (
+                          <a
+                            href={row.postUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Open recent ${row.destination} post`}
+                            className="ml-2 inline-flex text-muted-foreground hover:text-primary"
+                          >
+                            <ExternalLink className="size-3" aria-hidden="true" />
+                          </a>
+                        )}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{row.attempts}</TableCell>
                       <TableCell className="max-w-[260px] truncate text-xs text-muted-foreground">
