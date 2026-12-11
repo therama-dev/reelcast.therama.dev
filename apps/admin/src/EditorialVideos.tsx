@@ -91,12 +91,43 @@ function isActive(job: Job | undefined, archiveEnabled: boolean | undefined) {
     (job.archiveStatus === "pending" || job.archiveStatus === "archiving"));
 }
 
+function CustomVideoImage({ file, onChange }: { file?: File; onChange: (file?: File) => void }) {
+  const [error, setError] = useState<string>();
+  return <div className="space-y-1 text-sm">
+    <label className="grid gap-1">
+      Upload custom image
+      <input type="file" accept=".jpg,.jpeg,.png,.webp,.avif" onChange={(event) => {
+        const input = event.currentTarget;
+        const selected = input.files?.[0];
+        const invalid = selected && (selected.size === 0 || selected.size > 20_000_000 ||
+          !/\.(?:jpe?g|png|webp|avif)$/i.test(selected.name));
+        if (invalid) input.value = "";
+        setError(invalid ? "Choose a JPEG, PNG, WebP or AVIF up to 20 MB." : undefined);
+        onChange(invalid ? undefined : selected);
+      }} />
+    </label>
+    {file && <p className="break-all text-muted-foreground">{file.name} will be used for this video.</p>}
+    {error && <p role="alert" className="text-destructive">{error}</p>}
+  </div>;
+}
+
+function imageBase64(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("The image could not be read. Choose it again."));
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1]);
+    reader.readAsDataURL(file);
+  });
+}
+
 export function EditorialVideos() {
   const { csrf } = useAdminSession();
   const cache = useQueryClient();
   const [search, setSearch] = useState({ q: "", offset: 0 });
   const [article, setArticle] = useState<Article>();
   const [voice, setVoice] = useState<string>();
+  const [customImage, setCustomImage] = useState<File>();
+  const [retryImage, setRetryImage] = useState<{ jobId: string; file?: File }>();
   const [reviewedVersion, setReviewedVersion] = useState<string>();
   const [before, setBefore] = useState<string>();
   const navigate = useNavigate();
@@ -134,11 +165,11 @@ export function EditorialVideos() {
     },
   });
   const write = useMutation({
-    mutationFn: ({ path, values }: { path: string; values: Record<string, string | number> }) =>
+    mutationFn: async ({ path, values, image }: { path: string; values: Record<string, string | number>; image?: File }) =>
       api<{ data: Job }>(base + path, {
         method: "POST",
         headers: { "content-type": "application/json", "x-csrf-token": csrf },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, ...(image ? { customImage: await imageBase64(image) } : {}) }),
       }),
     onSuccess: async ({ data }) => {
       openJob(data.id);
@@ -164,11 +195,12 @@ export function EditorialVideos() {
   const voices = history.data?.voices ?? [];
 
   function start() {
-    if (!article?.imageUrl || write.isPending) return;
+    if (!article || (!article.imageUrl && !customImage) || write.isPending) return;
     const lastRequest = write.variables?.path === "/articles/" + article.articleId + "/generate"
-      && write.variables?.values.voice === selectedVoice && write.isError ? write.variables : null;
+      && write.variables?.values.voice === selectedVoice && write.variables?.image === customImage && write.isError ? write.variables : null;
     write.mutate(lastRequest || {
       path: "/articles/" + article.articleId + "/generate",
+      image: customImage,
       values: { requestId: crypto.randomUUID(), ...(selectedVoice ? { voice: selectedVoice } : {}) },
     });
   }
@@ -203,7 +235,7 @@ export function EditorialVideos() {
               <li key={item.articleId}>
                 <button type="button" aria-pressed={article?.articleId === item.articleId}
                   className="block w-full rounded-sm p-2 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset aria-pressed:bg-muted"
-                  onClick={() => { setArticle(item); if (!write.isPending) write.reset(); }}>
+                  onClick={() => { if (article?.articleId !== item.articleId) setCustomImage(undefined); setArticle(item); if (!write.isPending) write.reset(); }}>
                   <span className="block font-medium">{item.title}</span>
                   <span className="block text-muted-foreground">{item.publisher}{item.imageUrl ? "" : " · Needs an image"}</span>
                 </button>
@@ -237,7 +269,8 @@ export function EditorialVideos() {
             <p className="text-xs text-muted-foreground">
               Up to 180 seconds, depending on the article. JPEG, PNG, WebP or AVIF image up to 20 MB.
             </p>
-            <Button onClick={start} disabled={!article.imageUrl || !history.data?.enabled || write.isPending || activeArticle}>
+            <CustomVideoImage key={article.articleId} file={customImage} onChange={setCustomImage} />
+            <Button onClick={start} disabled={(!article.imageUrl && !customImage) || !history.data?.enabled || write.isPending || activeArticle}>
               {activeArticle ? "Generation in progress" : "Generate video"}
             </Button>
           </div>}
@@ -280,8 +313,14 @@ export function EditorialVideos() {
               Narration voice · {voices.find((voice) => voice.id === job.voice)?.label ?? job.voice}
             </p>}
             {job.lastError && <p className="text-sm text-destructive">{job.lastError}</p>}
-            {job.status === "failed" && history.data?.enabled && <Button size="sm" disabled={write.isPending} onClick={() =>
-              write.mutate({ path: "/jobs/" + job.id + "/retry", values: { attempt: job.attemptCount } })}>Retry generation</Button>}
+            {job.status === "failed" && history.data?.enabled && <div className="space-y-2">
+              <CustomVideoImage key={job.id} file={retryImage?.jobId === job.id ? retryImage.file : undefined}
+                onChange={(file) => setRetryImage({ jobId: job.id, file })} />
+              <Button size="sm" disabled={write.isPending} onClick={() => write.mutate({
+                path: "/jobs/" + job.id + "/retry", values: { attempt: job.attemptCount },
+                image: retryImage?.jobId === job.id ? retryImage.file : undefined,
+              })}>{retryImage?.jobId === job.id && retryImage.file ? "Retry with custom image" : "Retry generation"}</Button>
+            </div>}
             {job.artifact && job.archiveStatus && <div className="space-y-2 rounded-lg border p-3">
               <p className="text-sm font-medium" role="status">{archiveLabel[job.archiveStatus]}</p>
               {job.archiveStatus === "pending" && history.data?.archiveEnabled === false &&

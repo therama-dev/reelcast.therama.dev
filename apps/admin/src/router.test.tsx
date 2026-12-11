@@ -844,6 +844,8 @@ it("generates an English video with the selected voice and shows its job history
   const button = await within(select).findByRole("button", { name: "Generate video" });
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.change(within(select).getByRole("combobox", { name: "Narration voice" }), { target: { value: "af_heart" } });
+  const image = new File(["test image bytes"], "replacement.png", { type: "image/png" });
+  fireEvent.change(within(select).getByLabelText("Upload custom image"), { target: { files: [image] } });
   fireEvent.click(button);
   expect(await screen.findByText("58.0 seconds · 112 timed words")).toBeVisible();
   expect(screen.getByText("job-test/video.mp4")).toBeVisible();
@@ -853,6 +855,7 @@ it("generates an English video with the selected voice and shows its job history
   const payload = JSON.parse(String(request?.body));
   expect(payload.requestId).toMatch(/^[a-f0-9-]{36}$/i);
   expect(payload.voice).toBe("af_heart");
+  expect(payload.customImage).toBe("dGVzdCBpbWFnZSBieXRlcw==");
   expect(fetch.mock.calls.filter(([, request]) => request?.method === "POST")).toHaveLength(1);
 });
 
