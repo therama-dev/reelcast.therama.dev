@@ -30,7 +30,7 @@ type Draft = DraftFields & {
   captions: { destination: string; text: string }[];
   importSource?: {
     name: string; url: string; publishedAt: string | null; title: string | null;
-    warnings: string[]; evidence: { claim: string; excerpt: string }[];
+    socialPending?: boolean; warnings: string[]; evidence: { claim: string; excerpt: string }[];
   };
 };
 type Catalogue = {
@@ -98,9 +98,9 @@ export function TemplatePublishing() {
   const deliveries = useQuery({
     queryKey: ["admin", "template-draft-deliveries", publishedId],
     queryFn: () => api<DraftDetail>(path + "/" + encodeURIComponent(publishedId ?? "")),
-    enabled: Boolean(publishedId && draft?.destinations.length),
+    enabled: Boolean(publishedId && (draft?.importSource || draft?.destinations.length)),
     refetchInterval: ({ state }) =>
-      !state.data || state.data.deliveries?.some(({ status }) => status === "pending" || status === "sending") ? 5_000 : false,
+      !state.data || state.data.data?.importSource?.socialPending || state.data.deliveries?.some(({ status }) => status === "pending" || status === "sending") ? 5_000 : false,
   });
   const data = catalogue.data;
   const template = data?.templates.find(({ id }) => id === fields?.templateId);
@@ -248,7 +248,9 @@ export function TemplatePublishing() {
                   </fieldset>
                   <fieldset className="space-y-2 rounded-lg border p-3">
                     <legend className="px-1 text-sm font-medium">Social destinations</legend>
-                    <p className="text-sm text-muted-foreground">Leave all destinations unchecked to publish on ReelCast only.</p>
+                    <p className="text-sm text-muted-foreground">{draft?.importSource
+                      ? "Leave all destinations unchecked to use the configured social channels after enrichment."
+                      : "Leave all destinations unchecked to publish on ReelCast only."}</p>
                     <div className="flex flex-wrap gap-3">
                       {[...new Set([...data.destinations, ...fields.destinations])].map((destination) => (
                         <label key={destination} className="flex items-center gap-1.5 text-sm capitalize">
@@ -303,7 +305,9 @@ export function TemplatePublishing() {
                 </div>
                 {draft.articleId ? (
                   <div className="space-y-2">
-                    <p role="status">Published on ReelCast{draft.destinations.length > 0 ? ". Check social deliveries below." : "."}</p>
+                    <p role="status">Published on ReelCast{deliveries.data?.data?.importSource?.socialPending
+                      ? ". Social delivery is waiting for article enrichment."
+                      : draft.destinations.length > 0 ? ". Check social deliveries below." : "."}</p>
                     <a href={draft.articleUrl} target="_blank" rel="noreferrer" className="text-primary underline">Open published article</a>
                     {deliveries.isError && <p role="alert" className="text-sm text-destructive">{deliveries.error.message}</p>}
                     {deliveries.data?.deliveries?.map((delivery) => (
@@ -318,7 +322,7 @@ export function TemplatePublishing() {
                   <Button disabled={busy} onClick={() => void publish()}>
                     {busy ? "Working…" : draft.destinations.length
                       ? "Publish on ReelCast and queue " + draft.destinations.length + (draft.destinations.length === 1 ? " destination" : " destinations")
-                      : "Publish on ReelCast only"}
+                      : draft.importSource && draft.captions.length ? "Publish on ReelCast and share automatically" : "Publish on ReelCast only"}
                   </Button>
                 )}
               </section>
