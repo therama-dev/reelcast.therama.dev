@@ -12,6 +12,7 @@ const platforms: { id: Platform; label: string }[] = [
   { id: "slack", label: "Slack" }, { id: "mastodon", label: "Mastodon" },
 ];
 type Job = { id: string; title: string; status: string; archiveStatus: string; createdAt: string; artifact: { duration: number; bytes: number } | null };
+type Article = { articleId: string; title: string; publisher: string; articleUrl: string; imageUrl: string | null; summary: string | null };
 type Detail = Job & { articleUrl?: string | null; shortArticleUrl?: string | null; archiveAssets?: { video?: { sha256: string } } | null;
   socialMetadata?: { drafts?: { telegram?: { caption: string; hashtags: string[] }; instagram?: { text: string }; facebook?: { text: string } } | null } | null;
   telegram?: { publication?: Publication | null; enabled: boolean; articleUrl?: string | null };
@@ -60,10 +61,21 @@ export function EditorialStudio() {
   const [toast, setToast] = useState<Toast>();
   const [publishing, setPublishing] = useState(false);
   const [progress, setProgress] = useState<Record<string, string>>({});
+  const [articleQuery, setArticleQuery] = useState("");
+  const [article, setArticle] = useState<Article>();
+  const [voice, setVoice] = useState<string>();
+  const [customImage, setCustomImage] = useState<File>();
+  const [generationMessage, setGenerationMessage] = useState<string>();
+  const [generationError, setGenerationError] = useState<string>();
+  const articles = useQuery({
+    queryKey: ["admin", "editorial-studio", "articles", articleQuery],
+    queryFn: () => api<{ data: Article[] }>("v2/editorial/videos/articles?" + new URLSearchParams({ q: articleQuery })),
+    enabled: articleQuery.trim().length > 0,
+  });
   const [played, setPlayed] = useState(false);
   const jobs = useQuery({
     queryKey: ["admin", "editorial-studio", "jobs"],
-    queryFn: () => api<{ data: Job[] }>("v2/editorial/videos/jobs"),
+    queryFn: () => api<{ data: Job[]; voices?: { id: string; label: string }[]; defaultVoice?: string; enabled?: boolean }>("v2/editorial/videos/jobs"),
     refetchInterval: 5000,
   });
   const jobDetails = useQuery({
@@ -83,6 +95,29 @@ export function EditorialStudio() {
   const rows = jobs.data?.data ?? [];
   const allDetails = jobDetails.data;
   const publishedCount = useMemo(() => rows.filter((row) => row.status === "completed" && row.archiveStatus === "verified").length, [rows]);
+
+  async function imageBase64(file: File) {
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("The custom image could not be read."));
+      reader.onload = () => resolve(String(reader.result).split(",", 2)[1]);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function generateVideo() {
+    if (!article || (!article.imageUrl && !customImage)) return;
+    setGenerationMessage("Queueing video generation…"); setGenerationError(undefined);
+    try {
+      const customImageData = customImage ? await imageBase64(customImage) : undefined;
+      const response = await api<{ data: Job }>("v2/editorial/videos/articles/" + article.articleId + "/generate", {
+        method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf },
+        body: JSON.stringify({ requestId: crypto.randomUUID(), voice: voice ?? jobs.data?.defaultVoice, ...(customImageData ? { customImage: customImageData } : {}) }),
+      });
+      setSelectedId(response.data.id); setGenerationMessage("Video queued. Studio will update as it renders and archives to Nextcloud.");
+      await cache.invalidateQueries({ queryKey: ["admin", "editorial-studio"] });
+    } catch (error) { setGenerationMessage(undefined); setGenerationError(error instanceof Error ? error.message : "Video generation failed."); }
+  }
 
   function togglePlatform(platform: Platform) {
     setSelectedPlatforms((current) => current.includes(platform) ? current.filter((item) => item !== platform) : [...current, platform]);
@@ -141,6 +176,25 @@ export function EditorialStudio() {
     <header><h1 className="font-display text-3xl font-semibold sm:text-4xl">Video Studio</h1>
       <p className="mt-1 text-sm text-muted-foreground">Review one saved video across every social destination, then approve the selected platforms together.</p></header>
     {toast && <div role="status" className={"rounded-lg border p-3 text-sm " + (toast.kind === "error" ? "border-destructive text-destructive" : "border-green-600 text-green-700")}>{toast.text}</div>}
+    <section aria-labelledby="create-video" className="space-y-4 rounded-xl border bg-card p-4">
+      <div><h2 id="create-video" className="text-lg font-semibold">Create a video</h2><p className="text-sm text-muted-foreground">Search an article, choose the narration voice, add a custom image when needed, and generate without leaving Studio.</p></div>
+      <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); setArticleQuery(new FormData(event.currentTarget).get("article")?.toString().trim() ?? ""); }}>
+        <input aria-label="Search articles" name="article" className="min-w-64 flex-1 rounded-md border bg-background px-3 py-2 text-sm" placeholder="Search by article title, ID, or URL" />
+        <Button type="submit" variant="secondary">Search articles</Button>
+      </form>
+      {articles.isPending && <p role="status" className="text-sm text-muted-foreground">Searching articles…</p>}
+      {articles.data?.data.length ? <div className="grid gap-2 sm:grid-cols-2">{articles.data.data.map((item) => <button type="button" key={item.articleId} className={"rounded-md border p-3 text-left text-sm " + (article?.articleId === item.articleId ? "bg-muted" : "")} onClick={() => { setArticle(item); setCustomImage(undefined); }}><span className="block font-medium">{item.title}</span><span className="text-muted-foreground">{item.publisher}{item.imageUrl ? "" : " · Custom image required"}</span></button>)}</div> : null}
+      {article && <div className="grid gap-4 border-t pt-4 lg:grid-cols-[1fr_auto]">
+        <div><h3 className="font-medium">{article.title}</h3><p className="mt-1 text-sm text-muted-foreground">{article.summary ?? "No summary available"}</p><a className="mt-1 block break-all text-xs underline" href={article.articleUrl} target="_blank" rel="noreferrer">{article.articleUrl}</a></div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:min-w-[26rem]">
+          <label className="grid gap-1 text-sm">Narration voice<select className="rounded-md border bg-background px-3 py-2" value={voice ?? jobs.data?.defaultVoice ?? ""} onChange={(event) => setVoice(event.target.value)}>{(jobs.data?.voices ?? []).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+          <label className="grid gap-1 text-sm">Custom image<input type="file" accept=".jpg,.jpeg,.png,.webp,.avif" onChange={(event) => { const file = event.target.files?.[0]; if (file && file.size <= 20_000_000) setCustomImage(file); else if (file) setGenerationError("Upload a JPEG, PNG, WebP or AVIF image up to 20 MB."); }} /></label>
+          <Button className="sm:col-span-2" disabled={(!article.imageUrl && !customImage) || !jobs.data?.enabled} onClick={() => void generateVideo()}>Generate video in Studio</Button>
+        </div>
+      </div>}
+      {generationMessage && <p role="status" className="text-sm text-muted-foreground">{generationMessage}</p>}
+      {generationError && <p role="alert" className="text-sm text-destructive">{generationError}</p>}
+    </section>
     <section aria-labelledby="published-video-history" className="space-y-3 rounded-xl border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="published-video-history" className="text-lg font-semibold">Published videos and delivery status</h2><span className="text-sm text-muted-foreground">{publishedCount} archived video{publishedCount === 1 ? "" : "s"}</span></div>
       <div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-left text-sm"><thead><tr className="border-b text-muted-foreground"><th className="p-2">Article / video</th><th className="p-2">Archive</th>{platforms.map((platform) => <th key={platform.id} className="p-2">{platform.label}</th>)}</tr></thead>
