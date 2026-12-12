@@ -6,6 +6,7 @@ import { format, formatDistanceToNowStrict, isValid, parseISO } from "date-fns";
 import { ActorChip } from "@/components/ActorChip";
 import { ArticleVideoPlayer } from "@/components/ArticleVideoPlayer";
 import { ArticleImage } from "@/components/ArticleImage";
+import { ImportedArticleSource } from "@/components/ImportedArticleSource";
 import { ArticleShareMenu } from "@/components/ArticleShareMenu";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { NewsCard } from "@/components/NewsCard";
@@ -50,6 +51,7 @@ function ArticlePage() {
     refetchOnWindowFocus: true,
   });
   const player = articleVideo && <ArticleVideoPlayer key={articleVideo.revision} media={articleVideo} />;
+  const importedSource = article?.editorial?.source;
   const roundup = article ? isOttRoundup(article) : false;
   const generatedAt = article?.ai.analyzedAt ? formatGeneratedTime(article.ai.analyzedAt) : null;
   const embedUrl = article && article.media_kind !== "poster" ? getVideoEmbedUrl(article.source_url) : null;
@@ -199,7 +201,9 @@ function ArticlePage() {
             </section>
           )}
 
-          {roundup ? (
+          {importedSource ? (
+            <ImportedArticleSource source={importedSource} />
+          ) : roundup ? (
             <Link to="/ott" className="mt-8 inline-flex items-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold hover:bg-muted">
               Browse the full OTT calendar
             </Link>

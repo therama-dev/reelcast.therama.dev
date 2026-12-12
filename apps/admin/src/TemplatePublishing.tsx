@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { getRouteApi, useBlocker } from "@tanstack/react-router";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -7,6 +8,7 @@ import { AdminLink } from "./AdminLink";
 import { useAdminSession } from "./AdminSession";
 import { api } from "./queries";
 
+const route = getRouteApi("/v2/editorial/publishing");
 const path = "v2/editorial/drafts";
 type Section = "featured" | "ott" | "theatrical" | "casting";
 type Template = { id: string; label: string; body: string; sections: Section[]; original: boolean };
@@ -26,6 +28,10 @@ type Draft = DraftFields & {
   articleId: string | null;
   articleUrl: string;
   captions: { destination: string; text: string }[];
+  importSource?: {
+    name: string; url: string; publishedAt: string | null; title: string | null;
+    warnings: string[]; evidence: { claim: string; excerpt: string }[];
+  };
 };
 type Catalogue = {
   data: Pick<Draft, "id" | "title" | "articleId">[];
@@ -54,6 +60,8 @@ function toggle<T>(items: T[], value: T, checked: boolean) {
 
 export function TemplatePublishing() {
   const { csrf } = useAdminSession();
+  const { draft: requestedDraftId } = route.useSearch();
+  const navigate = route.useNavigate();
   const catalogue = useQuery({ queryKey: ["admin", "template-drafts"], queryFn: () => api<Catalogue>(path) });
   const [fields, setFields] = useState<DraftFields | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -61,6 +69,31 @@ export function TemplatePublishing() {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useBlocker({
+    shouldBlockFn: ({ current, next }) => dirty &&
+      (current.pathname !== next.pathname || current.searchStr !== next.searchStr) &&
+      !window.confirm("Discard unsaved changes to this draft?"),
+    enableBeforeUnload: dirty,
+  });
+
+  useEffect(() => {
+    if (!requestedDraftId) return;
+    const controller = new AbortController();
+    setBusy(true);
+    setError("");
+    void api<DraftDetail>(path + "/" + encodeURIComponent(requestedDraftId), { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        setDraft(data);
+        setFields(fieldsFromDraft(data));
+        setDirty(false);
+        setPreview(true);
+      })
+      .catch((error: Error) => { if (!controller.signal.aborted) setError(error.message); })
+      .finally(() => { if (!controller.signal.aborted) setBusy(false); });
+    return () => controller.abort();
+  }, [requestedDraftId]);
+
   const publishedId = draft?.articleId ? draft.id : null;
   const deliveries = useQuery({
     queryKey: ["admin", "template-draft-deliveries", publishedId],
@@ -83,25 +116,13 @@ export function TemplatePublishing() {
     setDirty(false);
     setDraft(null);
     setFields(newFields(template));
+    if (requestedDraftId) void navigate({ search: {}, ignoreBlocker: true });
     setPreview(false);
     setError("");
   }
 
-  async function open(id: string) {
-    if (dirty && !window.confirm("Discard unsaved changes to this draft?")) return;
-    setBusy(true);
-    setError("");
-    try {
-      const { data: selected } = await api<DraftDetail>(path + "/" + encodeURIComponent(id));
-      setDraft(selected);
-      setFields(fieldsFromDraft(selected));
-      setDirty(false);
-      setPreview(true);
-    } catch (error) {
-      setError((error as Error).message);
-    } finally {
-      setBusy(false);
-    }
+  function open(id: string) {
+    void navigate({ search: { draft: id } });
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -159,14 +180,16 @@ export function TemplatePublishing() {
       )}
       {data && (
         <>
-          <section aria-labelledby="publishing-templates" className="space-y-2">
+          {draft?.importSource ? (
+            <Button variant="outline" onClick={() => { if (template) start(template); }} disabled={busy || !template}>Start another draft</Button>
+          ) : <section aria-labelledby="publishing-templates" className="space-y-2">
             <h2 id="publishing-templates" className="font-display text-lg font-semibold">Start from a template</h2>
             <div className="flex flex-wrap gap-2">
               {data.templates.map((item) => (
                 <Button key={item.id} variant="outline" disabled={busy} onClick={() => start(item)}>{item.label}</Button>
               ))}
             </div>
-          </section>
+          </section>}
           {data.data.length > 0 && (
             <section aria-labelledby="publishing-drafts" className="space-y-2">
               <h2 id="publishing-drafts" className="font-display text-lg font-semibold">Recent drafts and articles</h2>
@@ -248,10 +271,26 @@ export function TemplatePublishing() {
                   <h3 className="break-words font-display text-2xl font-semibold">{draft.title}</h3>
                   <p className="text-muted-foreground">{draft.summary}</p>
                   <p className="whitespace-pre-wrap break-words">{draft.body}</p>
+                  {draft.importSource && (
+                    <a href={draft.importSource.url} target="_blank" rel="noreferrer" className="text-primary underline">
+                      Read the source at {draft.importSource.name}
+                    </a>
+                  )}
                   {draft.ctaUrl && draft.ctaLabel && (
                     <a href={draft.ctaUrl} target="_blank" rel="noreferrer" className="text-primary underline">{draft.ctaLabel}</a>
                   )}
                 </article>
+                {draft.importSource && <details className="space-y-2 rounded-lg border p-3 text-sm" open>
+                  <summary className="cursor-pointer font-medium">Source evidence</summary>
+                  {draft.importSource.title && <p>{draft.importSource.title}</p>}
+                  {draft.importSource.publishedAt && <time dateTime={draft.importSource.publishedAt}>
+                    {new Date(draft.importSource.publishedAt).toLocaleDateString()}
+                  </time>}
+                  {draft.importSource.warnings.map((warning) => <p key={warning} className="text-muted-foreground">{warning}</p>)}
+                  <ul className="space-y-2">{draft.importSource.evidence.map(({ claim, excerpt }, index) => (
+                    <li key={index}><span className="font-medium">{claim}</span><blockquote className="text-muted-foreground">{excerpt}</blockquote></li>
+                  ))}</ul>
+                </details>}
                 <div className="space-y-2 border-t pt-3 text-sm">
                   <p>Sections · {["Articles", ...data.sections.filter(({ id }) => draft.sections.includes(id)).map(({ label }) => label)].join(", ")}</p>
                   <p>{draft.destinations.length ? "Destinations · " + draft.destinations.join(", ") : "ReelCast only"}</p>

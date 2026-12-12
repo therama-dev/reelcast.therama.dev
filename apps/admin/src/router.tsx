@@ -54,9 +54,21 @@ const featured = createRoute({
   component: lazyRouteComponent(() => import("./FeaturedPlacement"), "FeaturedPlacement"),
 });
 
+function optionalEditorialId(value: unknown) {
+  return typeof value === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value) ? value : undefined;
+}
+
+const articleImports = createRoute({
+  getParentRoute: () => v2,
+  path: "editorial/imports",
+  validateSearch: (search) => ({ job: optionalEditorialId(search.job) }),
+  component: lazyRouteComponent(() => import("./ArticleImports"), "ArticleImports"),
+});
+
 const publishing = createRoute({
   getParentRoute: () => v2,
   path: "editorial/publishing",
+  validateSearch: (search) => ({ draft: optionalEditorialId(search.draft) }),
   component: lazyRouteComponent(() => import("./TemplatePublishing"), "TemplatePublishing"),
 });
 
@@ -199,7 +211,7 @@ const adminAudit = createRoute({
   component: lazyRouteComponent(() => import("./AdminAudit"), "AdminAudit"),
 });
 
-const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, connectivity, deliveryRoute, featured, publishing, videos, homepage, audienceRoute, contentRoute, socialRoute, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit])]);
+const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, connectivity, deliveryRoute, featured, publishing, articleImports, videos, homepage, audienceRoute, contentRoute, socialRoute, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit])]);
 
 export function createAdminRouter(history?: RouterHistory) {
   return createRouter({ routeTree, ...(history && { history }), scrollRestoration: true });

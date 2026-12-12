@@ -106,7 +106,10 @@ export type Announcement = {
   featured_topics?: ("avengers-doomsday" | "ott-roundup")[];
   featured_priority?: number;
   editorial_sections?: ("featured" | "ott" | "theatrical" | "casting")[];
-  editorial?: { body: string; ctaLabel: string | null; ctaUrl: string | null };
+  editorial?: {
+    body: string; ctaLabel: string | null; ctaUrl: string | null;
+    source?: { name: string; url: string; publishedAt: string | null };
+  };
   media_kind?: "trailer" | "teaser" | "motion_poster" | "poster" | null;
   published_at: string;
   source_name: string;

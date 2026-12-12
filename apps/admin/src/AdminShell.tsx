@@ -20,6 +20,11 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
       <PenLine aria-hidden="true" className="size-4" /> Publishing
     </AdminLink>
   );
+  const imports = (
+    <AdminLink to="/v2/editorial/imports" activeOptions={{ exact: true, includeSearch: false }} className={navLink}>
+      <Search aria-hidden="true" className="size-4" /> Import Articles
+    </AdminLink>
+  );
   const videos = (
     <AdminLink to="/v2/editorial/videos" activeOptions={{ exact: true }} className={navLink}>
       <Video aria-hidden="true" className="size-4" /> Videos
@@ -112,6 +117,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
       <div className="mt-3">
         <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">Editorial</p>
         {mobile ? <SheetClose asChild>{publishing}</SheetClose> : publishing}
+        {mobile ? <SheetClose asChild>{imports}</SheetClose> : imports}
         {mobile ? <SheetClose asChild>{videos}</SheetClose> : videos}
         {mobile ? <SheetClose asChild>{homepage}</SheetClose> : homepage}
         {mobile ? <SheetClose asChild>{featured}</SheetClose> : featured}

@@ -1073,3 +1073,56 @@ it("prefills three social destinations while keeping manual changes and requirin
   expect(instagram.getByRole("button", { name: "Approve & publish to Instagram Reels" })).toBeDisabled();
   expect(fetch.mock.calls.filter(([, request]) => request?.method === "POST").map(([path]) => path)).toEqual([draftPath]);
 });
+
+it.each(["search", "url"] as const)("converts an article from %s and deep-links to draft review", async (mode) => {
+  const base = "/api/v2/editorial/imports";
+  const drafts = "/api/v2/editorial/drafts";
+  const jobId = "3f8c0330-2b8b-4fc0-ad56-0f801fb88e03";
+  const draftId = "43fd5db4-4ce0-49e0-858c-c1d4bbe9d597";
+  const url = "https://publisher.example/film/story";
+  const job = { id: jobId, status: "ready", draftId, articleId: null, source: { url, title: "A festival film" } };
+  const article = { id: "article", label: "Article", body: "", sections: [], original: false };
+  const fetch = vi.fn(async (path: string, request?: RequestInit) => {
+    if (path === "/api/session") return Response.json(session);
+    if (path === base + "/capabilities") return Response.json({
+      search: true, url: true, regions: [{ value: "IN", label: "India" }], languages: [],
+      windows: [{ value: "week", label: "Last 7 days" }],
+    });
+    if (path === base + "/search") return Response.json({
+      results: [{ url, title: "A festival film", publisher: "Cinema Daily", relatedSources: [] }],
+    });
+    if (path === base + "/jobs" && request?.method === "POST") return Response.json({ data: job }, { status: 202 });
+    if (path === base + "/jobs") return Response.json({ data: [], nextCursor: null });
+    if (path === base + "/jobs/" + jobId) return Response.json({ data: job });
+    if (path === drafts) return Response.json({ data: [], templates: [article], sections: [], destinations: ["slack"] });
+    if (path === drafts + "/" + draftId) return Response.json({ data: {
+      id: draftId, templateId: "article", title: "A festival film", body: "The festival will screen a new film.",
+      summary: "The festival announces its slate.", ctaLabel: null, ctaUrl: null, sections: [], destinations: [],
+      revision: 1, articleId: null, captions: [], importSource: { name: "Cinema Daily", url, warnings: [],
+        evidence: [{ claim: "A new film is on the slate.", excerpt: "The festival will screen a new film." }] },
+    } });
+    throw new Error("Unexpected API path " + path);
+  });
+  vi.stubGlobal("fetch", fetch);
+  renderAdmin("/v2/editorial/imports");
+  if (mode === "search") {
+    fireEvent.change(await screen.findByLabelText("Keywords"), { target: { value: "festival film" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Search", exact: true })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Search", exact: true }));
+    expect(await screen.findByRole("heading", { name: "A festival film" })).toBeVisible();
+  } else {
+    const tab = await screen.findByRole("tab", { name: "Paste a URL" });
+    fireEvent.mouseDown(tab, { button: 0, ctrlKey: false });
+    fireEvent.change(await screen.findByLabelText("Publisher article URL"), { target: { value: url } });
+  }
+  await waitFor(() => expect(screen.getByRole("button", { name: "Convert to draft" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Convert to draft" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Review draft" }));
+
+  expect(await screen.findByRole("link", { name: "Read the source at Cinema Daily" })).toHaveAttribute("href", url);
+  expect(screen.getByRole("checkbox", { name: "slack" })).not.toBeChecked();
+  expect(fetch).toHaveBeenCalledWith(base + "/jobs", {
+    method: "POST", headers: { "content-type": "application/json", "x-csrf-token": session.csrf },
+    body: JSON.stringify({ sourceUrl: url, inputMode: mode }),
+  });
+});
