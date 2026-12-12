@@ -30,6 +30,11 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
       <Video aria-hidden="true" className="size-4" /> Videos
     </AdminLink>
   );
+  const studio = (
+    <AdminLink to="/v2/editorial/studio" activeOptions={{ exact: true }} className={navLink}>
+      <Video aria-hidden="true" className="size-4" /> Video Studio
+    </AdminLink>
+  );
   const homepage = (
     <AdminLink to="/v2/editorial/homepage" activeOptions={{ exact: true }} className={navLink}>
       <House aria-hidden="true" className="size-4" /> Homepage
@@ -119,6 +124,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
         {mobile ? <SheetClose asChild>{publishing}</SheetClose> : publishing}
         {mobile ? <SheetClose asChild>{imports}</SheetClose> : imports}
         {mobile ? <SheetClose asChild>{videos}</SheetClose> : videos}
+        {mobile ? <SheetClose asChild>{studio}</SheetClose> : studio}
         {mobile ? <SheetClose asChild>{homepage}</SheetClose> : homepage}
         {mobile ? <SheetClose asChild>{featured}</SheetClose> : featured}
       </div>

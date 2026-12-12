@@ -82,6 +82,12 @@ const videos = createRoute({
   component: lazyRouteComponent(() => import("./EditorialVideos"), "EditorialVideos"),
 });
 
+const studio = createRoute({
+  getParentRoute: () => v2,
+  path: "editorial/studio",
+  component: lazyRouteComponent(() => import("./EditorialStudio"), "EditorialStudio"),
+});
+
 const homepage = createRoute({
   getParentRoute: () => v2,
   path: "editorial/homepage",
@@ -211,7 +217,7 @@ const adminAudit = createRoute({
   component: lazyRouteComponent(() => import("./AdminAudit"), "AdminAudit"),
 });
 
-const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, connectivity, deliveryRoute, featured, publishing, articleImports, videos, homepage, audienceRoute, contentRoute, socialRoute, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit])]);
+const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, connectivity, deliveryRoute, featured, publishing, articleImports, videos, studio, homepage, audienceRoute, contentRoute, socialRoute, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit])]);
 
 export function createAdminRouter(history?: RouterHistory) {
   return createRouter({ routeTree, ...(history && { history }), scrollRestoration: true });
