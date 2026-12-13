@@ -126,6 +126,7 @@ export function EditorialVideos() {
   const [search, setSearch] = useState({ q: "", offset: 0 });
   const [article, setArticle] = useState<Article>();
   const [voice, setVoice] = useState<string>();
+  const [audioSpeed, setAudioSpeed] = useState<number>(0.94);
   const [customImage, setCustomImage] = useState<File>();
   const [retryImage, setRetryImage] = useState<{ jobId: string; file?: File }>();
   const [reviewedVersion, setReviewedVersion] = useState<string>();
@@ -197,11 +198,11 @@ export function EditorialVideos() {
   function start() {
     if (!article || (!article.imageUrl && !customImage) || write.isPending) return;
     const lastRequest = write.variables?.path === "/articles/" + article.articleId + "/generate"
-      && write.variables?.values.voice === selectedVoice && write.variables?.image === customImage && write.isError ? write.variables : null;
+      && write.variables?.values.voice === selectedVoice && write.variables?.values.audioSpeed === audioSpeed && write.variables?.image === customImage && write.isError ? write.variables : null;
     write.mutate(lastRequest || {
       path: "/articles/" + article.articleId + "/generate",
       image: customImage,
-      values: { requestId: crypto.randomUUID(), ...(selectedVoice ? { voice: selectedVoice } : {}) },
+      values: { requestId: crypto.randomUUID(), ...(selectedVoice ? { voice: selectedVoice } : {}), audioSpeed },
     });
   }
 
@@ -258,14 +259,29 @@ export function EditorialVideos() {
                 {!article.imageUrl && <p className="text-sm text-muted-foreground">This article needs a usable image.</p>}
               </div>
             </div>
-            {voices.length > 0 && <label className="grid max-w-xs gap-1 text-sm">
-              Narration voice
-              <select value={selectedVoice} disabled={write.isPending}
-                className="rounded-md border bg-background px-3 py-2"
-                onChange={(event) => setVoice(event.currentTarget.value)}>
-                {voices.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-              </select>
-            </label>}
+            <div className="flex flex-wrap gap-3">
+              {voices.length > 0 && <label className="grid max-w-xs gap-1 text-sm">
+                Narration voice
+                <select value={selectedVoice} disabled={write.isPending}
+                  className="rounded-md border bg-background px-3 py-2"
+                  onChange={(event) => setVoice(event.currentTarget.value)}>
+                  {voices.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                </select>
+              </label>}
+              <label className="grid max-w-xs gap-1 text-sm">
+                Audio speed
+                <select value={String(audioSpeed)} disabled={write.isPending}
+                  className="rounded-md border bg-background px-3 py-2"
+                  onChange={(event) => setAudioSpeed(Number(event.currentTarget.value))}>
+                  <option value="0.85">0.85x (Slower)</option>
+                  <option value="0.94">0.94x (Default)</option>
+                  <option value="1">1.00x (Normal)</option>
+                  <option value="1.1">1.10x (Brisk)</option>
+                  <option value="1.2">1.20x (Fast)</option>
+                  <option value="1.3">1.30x (Faster)</option>
+                </select>
+              </label>
+            </div>
             <p className="text-xs text-muted-foreground">
               Up to 180 seconds, depending on the article. JPEG, PNG, WebP or AVIF image up to 20 MB.
             </p>

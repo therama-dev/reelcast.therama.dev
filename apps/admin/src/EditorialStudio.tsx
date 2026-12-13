@@ -135,6 +135,7 @@ function CreateVideo({
   const [search, setSearch] = useState({ q: "", offset: 0 });
   const [article, setArticle] = useState<Article>();
   const [voice, setVoice] = useState("");
+  const [audioSpeed, setAudioSpeed] = useState(0.94);
   const [image, setImage] = useState<File>();
   const lastRequest = useRef<{ key: string; image?: File; id: string } | undefined>(undefined);
   const articles = useQuery({
@@ -164,7 +165,7 @@ function CreateVideo({
     mutationFn: async () => {
       if (!article) throw new Error("Select an article.");
       const selectedVoice = voice || history?.defaultVoice;
-      const key = article.articleId + ":" + selectedVoice;
+      const key = article.articleId + ":" + selectedVoice + ":" + audioSpeed;
       if (lastRequest.current?.key !== key || lastRequest.current.image !== image) {
         lastRequest.current = { key, image, id: crypto.randomUUID() };
       }
@@ -173,6 +174,7 @@ function CreateVideo({
         body: {
           requestId: lastRequest.current.id,
           voice: selectedVoice,
+          audioSpeed,
           ...(image ? { customImage: await imageBase64(image) } : {}),
         },
       });
@@ -298,21 +300,39 @@ function CreateVideo({
             ) : null}
           </div>
           <div className="space-y-3">
-            <label className="grid max-w-xs gap-1 text-sm">
-              Narration voice
-              <select
-                className={selectClass}
-                value={voice || history?.defaultVoice || ""}
-                disabled={generate.isPending}
-                onChange={(event) => setVoice(event.target.value)}
-              >
-                {history?.voices.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="flex flex-wrap gap-3">
+              <label className="grid max-w-xs gap-1 text-sm">
+                Narration voice
+                <select
+                  className={selectClass}
+                  value={voice || history?.defaultVoice || ""}
+                  disabled={generate.isPending}
+                  onChange={(event) => setVoice(event.target.value)}
+                >
+                  {history?.voices.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid max-w-xs gap-1 text-sm">
+                Audio speed
+                <select
+                  className={selectClass}
+                  value={String(audioSpeed)}
+                  disabled={generate.isPending}
+                  onChange={(event) => setAudioSpeed(Number(event.target.value))}
+                >
+                  <option value="0.85">0.85x (Slower)</option>
+                  <option value="0.94">0.94x (Default)</option>
+                  <option value="1">1.00x (Normal)</option>
+                  <option value="1.1">1.10x (Brisk)</option>
+                  <option value="1.2">1.20x (Fast)</option>
+                  <option value="1.3">1.30x (Faster)</option>
+                </select>
+              </label>
+            </div>
             <ImageInput key={article.articleId} onChange={setImage} />
             <Button
               disabled={
