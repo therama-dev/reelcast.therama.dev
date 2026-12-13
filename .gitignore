@@ -23,6 +23,8 @@ rad.json
 TestResults.xml
 ### Node / tooling ###
 node_modules/
+dist/
+apps/admin/dist/
 .claude/
 .env*
 !.env.example
