@@ -28,7 +28,13 @@ export const Route = createFileRoute("/api/digests/signup")({
             body: JSON.stringify(body),
             signal: AbortSignal.timeout(10_000),
           });
-          const data = await upstream.json().catch(() => ({}));
+          const data = (await upstream.json().catch(() => null)) as Record<string, unknown> | null;
+          if (!data || (upstream.status >= 400 && !data.error && !data.message)) {
+            return Response.json(
+              { error: `Digest service returned HTTP ${upstream.status}.` },
+              { status: upstream.status },
+            );
+          }
           return Response.json(data, { status: upstream.status });
         } catch {
           return Response.json(
