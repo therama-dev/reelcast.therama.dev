@@ -39,11 +39,17 @@ describe("buildShareLinks", () => {
 
 describe("ArticleShareMenu", () => {
   it("resolves the shortened URL, shows all share options in the dropdown, and copies the short link", async () => {
-    const spy = vi.spyOn(moviesFunctions, "getAnnouncementShortUrl").mockResolvedValue({
-      shortUrl,
-      longUrl: `https://reelcast.therama.dev/article/${articleId}`,
-      shortened: true,
+    let resolveShortUrl!: (value: {
+      shortUrl: string;
+      longUrl: string;
+      shortened: boolean;
+    }) => void;
+    const pending = new Promise<
+      Awaited<ReturnType<typeof moviesFunctions.getAnnouncementShortUrl>>
+    >((resolve) => {
+      resolveShortUrl = resolve;
     });
+    const spy = vi.spyOn(moviesFunctions, "getAnnouncementShortUrl").mockReturnValue(pending);
 
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
@@ -66,6 +72,19 @@ describe("ArticleShareMenu", () => {
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
     fireEvent.keyDown(trigger, { key: "Enter" });
 
+    expect(screen.getByText("Preparing short link…")).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /^Copy link$/i })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.queryByRole("menuitem", { name: /Share on/i })).not.toBeInTheDocument();
+    expect(writeText).not.toHaveBeenCalled();
+
+    resolveShortUrl({
+      shortUrl,
+      longUrl: `https://reelcast.therama.dev/article/${articleId}`,
+      shortened: true,
+    });
     await waitFor(() => {
       expect(screen.getByText("r.therama.dev/aB3x9K7")).toBeInTheDocument();
     });

@@ -108,8 +108,8 @@ interface ArticleShareMenuProps {
 export function ArticleShareMenu({ articleId, title, summary }: ArticleShareMenuProps) {
   const fallbackUrl = `https://reelcast.therama.dev/article/${articleId}`;
   const { data: shortResult, isPending } = useQuery(announcementShortUrlQuery(articleId));
-  const shareUrl = shortResult?.shortUrl || fallbackUrl;
-  const shareLinks = buildShareLinks(title, shareUrl);
+  const shareUrl = shortResult?.shortUrl || (isPending ? null : fallbackUrl);
+  const shareLinks = shareUrl ? buildShareLinks(title, shareUrl) : [];
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [canNativeShare, setCanNativeShare] = useState(false);
@@ -125,12 +125,14 @@ export function ArticleShareMenu({ articleId, title, summary }: ArticleShareMenu
   }, [feedback]);
 
   const handleCopy = async () => {
+    if (!shareUrl) return;
     const ok = await copyTextToClipboard(shareUrl);
     setFeedback(ok ? "Link copied" : "Copy failed");
   };
 
   const handleNativeShare = async () => {
-    if (typeof navigator === "undefined" || typeof navigator.share !== "function") return;
+    if (!shareUrl || typeof navigator === "undefined" || typeof navigator.share !== "function")
+      return;
     try {
       await navigator.share({
         title,
@@ -168,25 +170,25 @@ export function ArticleShareMenu({ articleId, title, summary }: ArticleShareMenu
           <DropdownMenuLabel className="flex flex-col gap-0.5 font-normal">
             <span className="text-xs font-semibold text-foreground">Share article</span>
             <span className="truncate font-mono text-[11px] text-muted-foreground">
-              {isPending && !shortResult ? "Preparing short link…" : formatDisplayUrl(shareUrl)}
+              {shareUrl ? formatDisplayUrl(shareUrl) : "Preparing short link…"}
             </span>
           </DropdownMenuLabel>
 
           <DropdownMenuSeparator />
 
-          <DropdownMenuItem onSelect={() => void handleCopy()}>
+          <DropdownMenuItem disabled={!shareUrl} onSelect={() => void handleCopy()}>
             {feedback === "Link copied" ? <Check className="text-primary" /> : <Copy />}
             <span>Copy link</span>
           </DropdownMenuItem>
 
           {canNativeShare && (
-            <DropdownMenuItem onSelect={() => void handleNativeShare()}>
+            <DropdownMenuItem disabled={!shareUrl} onSelect={() => void handleNativeShare()}>
               <Share2 />
               <span>More share options…</span>
             </DropdownMenuItem>
           )}
 
-          <DropdownMenuSeparator />
+          {shareLinks.length > 0 && <DropdownMenuSeparator />}
 
           {shareLinks.map((item) => (
             <DropdownMenuItem key={item.id} asChild>

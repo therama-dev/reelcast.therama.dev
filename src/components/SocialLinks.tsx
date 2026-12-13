@@ -1,71 +1,38 @@
-import BrandIcon from "@/components/BrandIcon";
-import { TELEGRAM_DIGEST_URL } from "@/components/DigestLink";
+import BrandIcon, { type BrandName } from "@/components/BrandIcon";
 
-export const INSTAGRAM_URL = "https://www.instagram.com/reelcast2026/";
-export const FACEBOOK_URL = "https://www.facebook.com/reelcast2026";
-export const THREADS_URL = "https://www.threads.net/@reelcast2026";
-export const BLUESKY_URL = "https://bsky.app/profile/reelcast.therama.dev";
+const profiles = [
+  { brand: "telegram", name: "Telegram", href: "https://t.me/ottandmovies" },
+  { brand: "instagram", name: "Instagram", href: "https://www.instagram.com/reelcast2026/" },
+  { brand: "facebook", name: "Facebook", href: "https://www.facebook.com/reelcast2026" },
+  { brand: "threads", name: "Threads", href: "https://www.threads.net/@reelcast2026" },
+  { brand: "bluesky", name: "Bluesky", href: "https://bsky.app/profile/reelcast.therama.dev" },
+  {
+    brand: "youtube",
+    name: "YouTube",
+    href: "https://www.youtube.com/channel/UCh9PApZOA2dbF0853whCN4g",
+  },
+  { brand: "mastodon", name: "Mastodon", href: "https://mastodon.social/@reelcast" },
+] satisfies { brand: BrandName; name: string; href: string }[];
 
 const ICON_BTN_CLS =
   "flex h-9 w-9 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function SocialLinks() {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <a
-        href={TELEGRAM_DIGEST_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Subscribe to digest on Telegram (opens in new tab)"
-        title="Reelcast on Telegram"
-        className={ICON_BTN_CLS}
-      >
-        <BrandIcon brand="telegram" size={16} />
-      </a>
-
-      <a
-        href={INSTAGRAM_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Reelcast on Instagram (opens in new tab)"
-        title="Reelcast on Instagram"
-        className={ICON_BTN_CLS}
-      >
-        <BrandIcon brand="instagram" size={16} />
-      </a>
-
-      <a
-        href={FACEBOOK_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Reelcast on Facebook (opens in new tab)"
-        title="Reelcast on Facebook"
-        className={ICON_BTN_CLS}
-      >
-        <BrandIcon brand="facebook" size={16} />
-      </a>
-
-      <a
-        href={THREADS_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Reelcast on Threads (opens in new tab)"
-        title="Reelcast on Threads"
-        className={ICON_BTN_CLS}
-      >
-        <BrandIcon brand="threads" size={16} />
-      </a>
-
-      <a
-        href={BLUESKY_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Reelcast on Bluesky (opens in new tab)"
-        title="Reelcast on Bluesky"
-        className={ICON_BTN_CLS}
-      >
-        <BrandIcon brand="bluesky" size={16} />
-      </a>
-    </div>
+    <nav aria-label="Follow Reelcast" className="flex flex-wrap items-center gap-2">
+      {profiles.map(({ brand, name, href }) => (
+        <a
+          key={brand}
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Reelcast on ${name} (opens in new tab)`}
+          title={`Reelcast on ${name}`}
+          className={ICON_BTN_CLS}
+        >
+          <BrandIcon brand={brand} size={16} />
+        </a>
+      ))}
+    </nav>
   );
 }

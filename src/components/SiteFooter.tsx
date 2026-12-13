@@ -7,7 +7,7 @@ export function SiteFooter() {
 
   return (
     <footer className="mt-16 border-t bg-card">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-8 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-8 lg:flex-row lg:items-center lg:justify-between">
         <p className="text-sm text-muted-foreground">
           © {year} <span className="font-semibold text-foreground">Reelcast</span> from{" "}
           <a
@@ -27,8 +27,9 @@ export function SiteFooter() {
           <Link to="/terms" className="text-sm text-muted-foreground hover:underline">
             Terms of Service
           </Link>
-          <SocialLinks />
         </div>
+
+        <SocialLinks />
       </div>
     </footer>
   );
