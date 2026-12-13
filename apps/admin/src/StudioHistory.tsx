@@ -33,6 +33,14 @@ export const stageText: Record<string, string> = {
   manual: "Manually recorded",
   unconfirmed: "Needs confirmation",
 };
+export function deliveryStage(platform: Platform, status: string) {
+  if (platform === "bluesky") {
+    if (status === "preparing") return "Uploading verified video to Bluesky";
+    if (status === "processing") return "Bluesky is processing the video";
+    if (status === "sending") return "Confirming the Bluesky post";
+  }
+  return stageText[status] ?? status;
+}
 export const dateText = (value: string) =>
   new Intl.DateTimeFormat("en-IN", {
     dateStyle: "medium",
@@ -118,7 +126,7 @@ export function DeliverySummary({ delivery }: { delivery: Delivery }) {
             <ProgressIcon />{" "}
           </>
         )}
-        {stageText[delivery.status] ?? delivery.status}
+        {deliveryStage(delivery.destination, delivery.status)}
       </p>
       {delivery.attemptCount !== null && (
         <p className="text-xs text-muted-foreground">

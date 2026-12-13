@@ -59,10 +59,17 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
     telegram: { enabled: true },
     telegramChannel: { channel: "@fixture", title: "Fixture channel" },
     metaReels: [{ destination: "facebook", enabled: true, accountId: "1234" }],
-    eligibility: { telegram: eligibility, facebook: eligibility },
+    eligibility: { telegram: eligibility, facebook: eligibility, bluesky: eligibility },
     reelcast: null,
     youtubeTest: null,
-    socialUploads: null,
+    socialUploads: [{
+      destination: "bluesky",
+      target: "reelcast.example.test",
+      accountLabel: "@reelcast.example.test",
+      enabled: true,
+      draft: { message: "Doomsday pre-sales #Avengers", detail: "Vertical video with captions" },
+      limits: { message: 300, detail: 1000 },
+    }],
     socialMetadata: {
       enabled: true,
       status: "ready",
@@ -91,7 +98,7 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
           },
         ],
       });
-    if (path === base + "/jobs/" + jobId) return Response.json({ data: job });
+    if (path === base + "/jobs/" + jobId + "?studio=1") return Response.json({ data: job });
     if (path === base + "/studio/" + jobId + "/status")
       return Response.json({
         data: {
@@ -121,6 +128,14 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
                   lastError: "Fixture rejected",
                   retryable: true,
                 },
+                {
+                  destination: "bluesky",
+                  status: "sent",
+                  postUrl: "https://bsky.app/profile/reelcast.example.test/post/3jzfcijpj2z2a",
+                  attemptCount: 1,
+                  updatedAt: null,
+                  lastError: null,
+                },
               ]
             : [],
         },
@@ -136,10 +151,15 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
             copy: { channel: "@fixture", caption: "Doomsday pre-sales", hashtags: ["#Doomsday"] },
           },
           { destination: "facebook", copy: { accountId: "1234", text: "Edited booking update" } },
+          {
+            destination: "bluesky",
+            copy: { target: "reelcast.example.test", message: "Doomsday pre-sales #Avengers",
+              detail: "Vertical video with captions" },
+          },
         ],
       });
       approved = true;
-      return Response.json({ data: { destinations: ["telegram", "facebook"] } }, { status: 202 });
+      return Response.json({ data: { destinations: ["telegram", "facebook", "bluesky"] } }, { status: 202 });
     }
     throw new Error("Unexpected API path " + path);
   });
@@ -168,6 +188,8 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
   ).toBeTruthy();
   fireEvent.click(within(review).getByRole("checkbox", { name: "Telegram" }));
   fireEvent.click(within(review).getByRole("checkbox", { name: "Facebook Reels" }));
+  fireEvent.click(within(review).getByRole("checkbox", { name: "Bluesky" }));
+  expect(within(review).getByText(/Doomsday pre-sales #Avengers.*https:\/\/r.example.test\/doomsday/s)).toBeVisible();
   const approval = within(review).getByRole("checkbox", { name: /I reviewed the video/ });
   expect(approval).toBeDisabled();
   fireEvent.playing(screen.getByLabelText("Saved video preview"));
@@ -179,10 +201,11 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
   expect(send).toBeDisabled();
   fireEvent.click(approval);
   fireEvent.click(send);
-  expect(await screen.findByRole("link", { name: "View post" })).toHaveAttribute(
-    "href",
+  const postLinks = await screen.findAllByRole("link", { name: "View post" });
+  expect(postLinks.map((link) => link.getAttribute("href"))).toEqual(expect.arrayContaining([
     "https://t.me/fixture/123",
-  );
+    "https://bsky.app/profile/reelcast.example.test/post/3jzfcijpj2z2a",
+  ]));
   expect(screen.getByRole("button", { name: "Retry saved copy" })).toBeVisible();
   const reads = fetch.mock.calls.length;
   vi.useFakeTimers();

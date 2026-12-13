@@ -70,6 +70,7 @@ const detailLabels = {
   discord: "Attachment title",
   slack: "File title",
   mastodon: "Video description for accessibility",
+  bluesky: "Video description for accessibility",
 };
 const byteLabel = (bytes: number) =>
   bytes === 50_000_000 ? "50 MB" : (bytes / 1024 / 1024).toFixed(0) + " MiB";
@@ -82,6 +83,7 @@ const uploadPages: Record<Platform, string> = {
   discord: "https://discord.com/channels/@me",
   slack: "https://app.slack.com/client",
   mastodon: "https://joinmastodon.org/",
+  bluesky: "https://bsky.app/",
 };
 
 async function imageBase64(file: File) {
@@ -1118,7 +1120,7 @@ export function EditorialStudio() {
     queryKey: [...studioKey, "job", jobId],
     enabled: Boolean(jobId),
     ...staticRead,
-    queryFn: ({ signal }) => api<{ data: StudioJob }>(videoBase + "/jobs/" + jobId, { signal }),
+    queryFn: ({ signal }) => api<{ data: StudioJob }>(videoBase + "/jobs/" + jobId + "?studio=1", { signal }),
   });
   const status = useQuery({
     queryKey: [...studioKey, "status", jobId],

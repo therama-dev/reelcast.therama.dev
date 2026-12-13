@@ -9,10 +9,11 @@ export const platforms = {
   discord: "Discord",
   slack: "Slack",
   mastodon: "Mastodon",
+  bluesky: "Bluesky",
 } as const;
 export type Platform = keyof typeof platforms;
 export const destinations = Object.keys(platforms) as Platform[];
-type Upload = "threads" | "discord" | "slack" | "mastodon";
+type Upload = "threads" | "discord" | "slack" | "mastodon" | "bluesky";
 type YoutubeDraft = { title: string; description: string; tags: string[]; categoryId: "1" | "24" };
 export type Eligibility = {
   eligible: boolean;
@@ -107,6 +108,7 @@ export function appendLink(text: string, url: string) {
   return text.split(/\s+/).includes(url) ? text : [text, url].filter(Boolean).join("\n\n");
 }
 const bytes = (value: string) => new TextEncoder().encode(value).length;
+const graphemes = new Intl.Segmenter();
 const split = (text: string) =>
   text
     .split(/\n/)
@@ -217,7 +219,8 @@ export function platformDraft(job: StudioJob, platform: Platform, edit: StudioEd
   const text = edit.text ?? upload?.draft.message ?? "";
   const detail = edit.detail ?? upload?.draft.detail ?? "";
   const preview = appendLink(text.trim(), url);
-  const size = platform === "threads" ? bytes(preview) : preview.length;
+  const size = platform === "threads" ? bytes(preview)
+    : platform === "bluesky" ? Array.from(graphemes.segment(preview)).length : preview.length;
   const max = upload?.limits.message ?? 0;
   const validDetail =
     platform === "threads"
@@ -232,6 +235,7 @@ export function platformDraft(job: StudioJob, platform: Platform, edit: StudioEd
     valid: Boolean(
       text.trim() &&
       size <= max &&
+      (platform !== "bluesky" || bytes(preview) <= 3000) &&
       validDetail &&
       detail.trim().length <= (upload?.limits.detail ?? 0),
     ),
