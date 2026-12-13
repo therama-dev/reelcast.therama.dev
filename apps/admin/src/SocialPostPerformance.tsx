@@ -39,19 +39,35 @@ const SORT_OPTIONS = [
   { value: "visitors", label: "ReelCast visitors" },
 ] as const;
 
+interface PlatformInsight {
+  provider: string;
+  posts: number;
+  postsWithViews: number;
+  views: number;
+  avgViewsPerPost: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  quotes: number;
+  saves: number;
+  clicks: number;
+  watchTimeMinutes: number;
+  visitors: number;
+  topPost: {
+    id: string;
+    title: string | null;
+    postUrl: string | null;
+    views: number | null;
+    likes: number | null;
+  } | null;
+}
+
 interface OverviewResponse {
   timeZone: string;
   current: { from: string; to: string };
   partial: boolean;
-  coverage: Array<{
-    provider: string;
-    published: number;
-    matched: number;
-    synced: number;
-    missingId: number;
-    permission: number;
-    delayed: number;
-  }>;
+  lastSyncedAt: string | null;
+  platformInsights: PlatformInsight[];
   summary: {
     postsPublished: number;
     views: number;
@@ -212,6 +228,17 @@ export function SocialPostPerformance() {
     },
   });
 
+  const syncMutation = useMutation({
+    mutationFn: () =>
+      api("v2/analytics/social/performance/sync", {
+        method: "POST",
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["social-performance-overview"] });
+      void queryClient.invalidateQueries({ queryKey: ["social-performance-posts"] });
+    },
+  });
+
   const setFilter = (patch: Record<string, string | undefined>) => {
     void navigate({
       search: (prev: Record<string, unknown>) => {
@@ -240,7 +267,10 @@ export function SocialPostPerformance() {
           </div>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Social post performance</h1>
           <p className="text-sm text-muted-foreground">
-            Cross-channel reach, engagement, watch time, and attributed ReelCast visits from stored provider snapshots.
+            Platform-wise reach, views, interactions, and attributed ReelCast visits (auto-refreshes every 1 hour).
+            {overview?.lastSyncedAt && (
+              <> · Last updated: <strong className="text-foreground">{timestamp.format(new Date(overview.lastSyncedAt))} IST</strong></>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -248,14 +278,13 @@ export function SocialPostPerformance() {
             <Link2 className="mr-1.5 size-3.5" /> Link manual post
           </Button>
           <Button
-            variant="outline"
+            variant="default"
             size="sm"
-            onClick={() => {
-              void overviewQuery.refetch();
-              void postsQuery.refetch();
-            }}
+            disabled={syncMutation.isPending}
+            onClick={() => syncMutation.mutate()}
           >
-            <RefreshCw className="mr-1.5 size-3.5" /> Refresh
+            <RefreshCw className={`mr-1.5 size-3.5 ${syncMutation.isPending ? "animate-spin" : ""}`} />
+            {syncMutation.isPending ? "Syncing..." : "Sync now"}
           </Button>
         </div>
       </div>
@@ -428,35 +457,86 @@ export function SocialPostPerformance() {
             </section>
           )}
 
-          <section className="space-y-2 rounded-xl border bg-card p-4">
-            <h2 className="font-display text-base font-semibold">Coverage by platform</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-xs text-muted-foreground">
-                    <th className="py-2 pr-4 text-left">Platform</th>
-                    <th className="px-2 text-right">Published</th>
-                    <th className="px-2 text-right">Matched</th>
-                    <th className="px-2 text-right">Synced</th>
-                    <th className="px-2 text-right">Missing ID</th>
-                    <th className="px-2 text-right">Permission</th>
-                    <th className="px-2 text-right">Delayed</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {overview.coverage.map((c) => (
-                    <tr key={c.provider} className="border-b last:border-0">
-                      <td className="py-2 pr-4 font-medium capitalize">{c.provider}</td>
-                      <td className="px-2 text-right tabular-nums">{number.format(c.published)}</td>
-                      <td className="px-2 text-right tabular-nums">{number.format(c.matched)}</td>
-                      <td className="px-2 text-right tabular-nums">{number.format(c.synced)}</td>
-                      <td className="px-2 text-right tabular-nums text-muted-foreground">{number.format(c.missingId)}</td>
-                      <td className="px-2 text-right tabular-nums text-amber-600">{number.format(c.permission)}</td>
-                      <td className="px-2 text-right tabular-nums text-muted-foreground">{number.format(c.delayed)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-base font-semibold">Platform-wise insights</h2>
+              {search.platform && (
+                <Button variant="ghost" size="sm" onClick={() => setFilter({ platform: undefined })}>
+                  Show all platforms
+                </Button>
+              )}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {overview.platformInsights.map((p) => {
+                const selected = search.platform === p.provider;
+                return (
+                  <article
+                    key={p.provider}
+                    className={`space-y-3 rounded-xl border bg-card p-4 transition-colors ${selected ? "border-primary ring-1 ring-primary" : ""}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setFilter({ platform: selected ? undefined : p.provider })}
+                        className="font-display text-base font-semibold capitalize hover:underline"
+                      >
+                        {p.provider}
+                      </button>
+                      <span className="text-xs text-muted-foreground tabular-nums">{number.format(p.posts)} posts</span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-xs">
+                      <div className="rounded-md bg-muted/40 p-2">
+                        <div className="text-muted-foreground">Views</div>
+                        <div className="font-display text-base font-semibold tabular-nums">
+                          {p.postsWithViews > 0 ? number.format(p.views) : "—"}
+                        </div>
+                      </div>
+                      <div className="rounded-md bg-muted/40 p-2">
+                        <div className="text-muted-foreground">Avg / post</div>
+                        <div className="font-display text-base font-semibold tabular-nums">
+                          {p.postsWithViews > 0 ? number.format(p.avgViewsPerPost) : "—"}
+                        </div>
+                      </div>
+                      <div className="rounded-md bg-muted/40 p-2">
+                        <div className="text-muted-foreground">Visits</div>
+                        <div className="font-display text-base font-semibold tabular-nums">
+                          {number.format(p.visitors)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
+                      <span>Likes/Reacts: <strong className="text-foreground">{number.format(p.likes)}</strong></span>
+                      <span>Comments: <strong className="text-foreground">{number.format(p.comments)}</strong></span>
+                      <span>Shares: <strong className="text-foreground">{number.format(p.shares)}</strong></span>
+                      {p.saves > 0 && <span>Saves: <strong className="text-foreground">{number.format(p.saves)}</strong></span>}
+                    </div>
+
+                    {p.topPost && (
+                      <div className="border-t pt-2 text-xs">
+                        <div className="text-muted-foreground">Top post / video</div>
+                        <div className="mt-0.5 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedId(p.topPost!.id)}
+                            className="truncate text-left font-medium hover:underline"
+                          >
+                            {p.topPost.title || `Post #${p.topPost.id}`}
+                          </button>
+                          <span className="shrink-0 tabular-nums text-muted-foreground">
+                            {p.topPost.views !== null
+                              ? `${number.format(p.topPost.views)} views`
+                              : p.topPost.likes !== null
+                                ? `${number.format(p.topPost.likes)} likes`
+                                : ""}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           </section>
         </>
@@ -513,14 +593,15 @@ export function SocialPostPerformance() {
                   <th className="px-2 text-right">Views</th>
                   <th className="px-2 text-right">Likes / Reacts</th>
                   <th className="px-2 text-right">Comments</th>
+                  <th className="px-2 text-right">Shares</th>
                   <th className="px-2 text-right">Visits</th>
-                  <th className="px-2 text-left">Sync</th>
                 </tr>
               </thead>
               <tbody>
                 {(postsQuery.data?.data ?? []).map((row) => {
                   const likes = (row.metrics.likes?.value ?? 0) + (row.metrics.reactions?.value ?? 0);
                   const comments = (row.metrics.comments?.value ?? 0) + (row.metrics.replies?.value ?? 0);
+                  const shares = (row.metrics.shares?.value ?? 0) + (row.metrics.reposts?.value ?? 0);
                   return (
                     <tr
                       key={row.id}
@@ -540,11 +621,9 @@ export function SocialPostPerformance() {
                       </td>
                       <td className="px-2 text-right tabular-nums">{likes ? number.format(likes) : "—"}</td>
                       <td className="px-2 text-right tabular-nums">{comments ? number.format(comments) : "—"}</td>
+                      <td className="px-2 text-right tabular-nums">{shares ? number.format(shares) : "—"}</td>
                       <td className="px-2 text-right tabular-nums">
                         {row.attributionGranularity === "unavailable" ? "N/A" : number.format(row.visitors)}
-                      </td>
-                      <td className="px-2 text-xs">
-                        <span className="rounded bg-muted px-1.5 py-0.5">{row.syncState}</span>
                       </td>
                     </tr>
                   );
