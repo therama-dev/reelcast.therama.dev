@@ -60,6 +60,11 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
       <MessagesSquare aria-hidden="true" className="size-4" /> Social
     </AdminLink>
   );
+  const socialPerformance = (
+    <AdminLink to="/v2/analytics/social/performance" activeOptions={{ exact: true, includeSearch: false }} className={navLink}>
+      <ChartNoAxesCombined aria-hidden="true" className="size-4" /> Post performance
+    </AdminLink>
+  );
   const operations = (
     <AdminLink to="/v2/operations" activeOptions={{ exact: true, includeSearch: false }} className={navLink}>
       <Activity aria-hidden="true" className="size-4" /> Run &amp; delivery history
@@ -133,6 +138,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
         {mobile ? <SheetClose asChild>{audience}</SheetClose> : audience}
         {mobile ? <SheetClose asChild>{content}</SheetClose> : content}
         {mobile ? <SheetClose asChild>{social}</SheetClose> : social}
+        {mobile ? <SheetClose asChild>{socialPerformance}</SheetClose> : socialPerformance}
       </div>
       <div className="mt-3">
         <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">Operations</p>

@@ -116,6 +116,13 @@ export const socialRoute = createRoute({
   component: lazyRouteComponent(() => import("./SocialAnalytics"), "SocialAnalytics"),
 });
 
+export const socialPerformanceRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "analytics/social/performance",
+  validateSearch: (search: Record<string, unknown>) => search as Record<string, string | undefined>,
+  component: lazyRouteComponent(() => import("./SocialPostPerformance"), "SocialPostPerformance"),
+});
+
 export const operationsRoute = createRoute({
   getParentRoute: () => v2,
   path: "operations",
@@ -218,7 +225,7 @@ const adminAudit = createRoute({
   component: lazyRouteComponent(() => import("./AdminAudit"), "AdminAudit"),
 });
 
-const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, connectivity, deliveryRoute, featured, publishing, articleImports, videos, studio, homepage, audienceRoute, contentRoute, socialRoute, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit])]);
+const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, connectivity, deliveryRoute, featured, publishing, articleImports, videos, studio, homepage, audienceRoute, contentRoute, socialRoute, socialPerformanceRoute, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit])]);
 
 export function createAdminRouter(history?: RouterHistory) {
   return createRouter({ routeTree, ...(history && { history }), scrollRestoration: true });

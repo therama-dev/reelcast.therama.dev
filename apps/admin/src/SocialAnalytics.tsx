@@ -253,7 +253,12 @@ export function SocialAnalytics() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-7 sm:px-6">
-      <h1 className="font-display text-3xl font-semibold sm:text-4xl">Social</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="font-display text-3xl font-semibold sm:text-4xl">Social</h1>
+        <AdminLink to="/v2/analytics/social/performance" className="inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted">
+          Post performance <ChevronRight className="size-4" />
+        </AdminLink>
+      </div>
       <ReportDateFilters search={search} onChange={(period) => {
         const next = { ...filters, ...period };
         if (!period.compare) delete next.compare;
