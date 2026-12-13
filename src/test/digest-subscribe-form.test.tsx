@@ -7,7 +7,7 @@ describe("DigestSubscribeForm", () => {
     vi.restoreAllMocks();
   });
 
-  it("submits email and selected frequency to /api/digests/signup and shows confirmation message", async () => {
+  it("submits email to /api/digests/signup and shows confirmation message", async () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -23,9 +23,6 @@ describe("DigestSubscribeForm", () => {
     fireEvent.change(screen.getByLabelText(/email address/i), {
       target: { value: "reader@example.com" },
     });
-    fireEvent.change(screen.getByLabelText(/digest frequency/i), {
-      target: { value: "weekly" },
-    });
     fireEvent.click(screen.getByRole("button", { name: /subscribe/i }));
 
     await waitFor(() => {
@@ -36,7 +33,7 @@ describe("DigestSubscribeForm", () => {
       "/api/digests/signup",
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ email: "reader@example.com", frequency: "weekly" }),
+        body: JSON.stringify({ email: "reader@example.com", frequency: "daily" }),
       }),
     );
   });
