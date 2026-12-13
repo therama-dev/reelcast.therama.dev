@@ -23,6 +23,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ActorTmdbIdRouteImport } from './routes/actor.$tmdbId'
 import { Route as ApiTrackRouteImport } from './routes/api/track'
 import { Route as ArticleIdRouteImport } from './routes/article.$id'
+import { Route as ApiDigestsSignupRouteImport } from './routes/api/digests/signup'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -94,6 +95,11 @@ const ArticleIdRoute = ArticleIdRouteImport.update({
   path: '/article/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiDigestsSignupRoute = ApiDigestsSignupRouteImport.update({
+  id: '/api/digests/signup',
+  path: '/api/digests/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
   '/api/track': typeof ApiTrackRoute
   '/article/$id': typeof ArticleIdRoute
+  '/api/digests/signup': typeof ApiDigestsSignupRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -126,6 +133,7 @@ export interface FileRoutesByTo {
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
   '/api/track': typeof ApiTrackRoute
   '/article/$id': typeof ArticleIdRoute
+  '/api/digests/signup': typeof ApiDigestsSignupRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -143,6 +151,7 @@ export interface FileRoutesById {
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
   '/api/track': typeof ApiTrackRoute
   '/article/$id': typeof ArticleIdRoute
+  '/api/digests/signup': typeof ApiDigestsSignupRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -161,6 +170,7 @@ export interface FileRouteTypes {
     | '/actor/$tmdbId'
     | '/api/track'
     | '/article/$id'
+    | '/api/digests/signup'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -177,6 +187,7 @@ export interface FileRouteTypes {
     | '/actor/$tmdbId'
     | '/api/track'
     | '/article/$id'
+    | '/api/digests/signup'
   id:
     | '__root__'
     | '/'
@@ -193,6 +204,7 @@ export interface FileRouteTypes {
     | '/actor/$tmdbId'
     | '/api/track'
     | '/article/$id'
+    | '/api/digests/signup'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -210,6 +222,7 @@ export interface RootRouteChildren {
   ActorTmdbIdRoute: typeof ActorTmdbIdRoute
   ApiTrackRoute: typeof ApiTrackRoute
   ArticleIdRoute: typeof ArticleIdRoute
+  ApiDigestsSignupRoute: typeof ApiDigestsSignupRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -312,6 +325,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArticleIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/digests/signup': {
+      id: '/api/digests/signup'
+      path: '/api/digests/signup'
+      fullPath: '/api/digests/signup'
+      preLoaderRoute: typeof ApiDigestsSignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -330,6 +350,7 @@ const rootRouteChildren: RootRouteChildren = {
   ActorTmdbIdRoute: ActorTmdbIdRoute,
   ApiTrackRoute: ApiTrackRoute,
   ArticleIdRoute: ArticleIdRoute,
+  ApiDigestsSignupRoute: ApiDigestsSignupRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
