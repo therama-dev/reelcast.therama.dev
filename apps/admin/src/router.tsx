@@ -85,6 +85,7 @@ const videos = createRoute({
 const studio = createRoute({
   getParentRoute: () => v2,
   path: "editorial/studio",
+  validateSearch: (search) => ({ job: optionalEditorialId(search.job) }),
   component: lazyRouteComponent(() => import("./EditorialStudio"), "EditorialStudio"),
 });
 

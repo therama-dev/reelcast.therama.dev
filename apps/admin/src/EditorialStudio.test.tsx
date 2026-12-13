@@ -1,0 +1,193 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { createAdminRouter } from "./router";
+
+const base = "/api/v2/editorial/videos";
+const articleId = "5f7791b7-820a-4b7f-b58b-61910e058f3f";
+const title =
+  "Avengers Doomsday advance booking: Marvel film crosses Rs 190 crore in India pre-sales";
+const jobId = "f83a0bb8-c88d-41c8-97e7-baf6128c00e5";
+const articleUrl = "https://reelcast.therama.dev/article/" + articleId;
+const shortArticleUrl = "https://r.example.test/doomsday";
+const archiveSha256 = "f".repeat(64);
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+it("opens the Doomsday video, submits the displayed captions once and stops idle status traffic", async () => {
+  const history = {
+    data: [
+      {
+        id: jobId,
+        title,
+        articleUrl,
+        imageUrl: null,
+        archiveStatus: "verified",
+        status: "completed",
+        voice: "michael",
+        duration: 59,
+        createdAt: "2026-12-13T10:00:00Z",
+        deliveries: [],
+      },
+    ],
+    nextCursor: null,
+    voices: [{ id: "michael", label: "Michael" }],
+    defaultVoice: "michael",
+    enabled: true,
+    archiveEnabled: true,
+  };
+  const eligibility = {
+    eligible: true,
+    reason: null,
+    maxBytes: 50000000,
+    minSeconds: 0,
+    maxSeconds: 180,
+  };
+  const job = {
+    id: jobId,
+    title,
+    articleId,
+    voice: "michael",
+    articleUrl,
+    shortArticleUrl,
+    artifact: { duration: 59, bytes: 1000 },
+    archiveAssets: { video: { sha256: archiveSha256 } },
+    telegram: { enabled: true },
+    telegramChannel: { channel: "@fixture", title: "Fixture channel" },
+    metaReels: [{ destination: "facebook", enabled: true, accountId: "1234" }],
+    eligibility: { telegram: eligibility, facebook: eligibility },
+    reelcast: null,
+    youtubeTest: null,
+    socialUploads: null,
+    socialMetadata: {
+      enabled: true,
+      status: "ready",
+      lastError: null,
+      drafts: {
+        telegram: { caption: "Doomsday pre-sales", hashtags: ["#Doomsday"] },
+        instagram: { text: "Film update" },
+        facebook: { text: "Marvel advance booking" },
+      },
+    },
+  };
+  let approved = false;
+  const fetch = vi.fn(async (path: string, request?: RequestInit) => {
+    if (path === "/api/session")
+      return Response.json({ authenticated: true, csrf: "studio-fixture" });
+    if (path.startsWith(base + "/studio/history?")) return Response.json(history);
+    if (path.startsWith(base + "/articles?"))
+      return Response.json({
+        data: [
+          {
+            articleId,
+            title,
+            publisher: "Fixture news",
+            articleUrl,
+            imageUrl: "https://example.test/art.jpg",
+          },
+        ],
+      });
+    if (path === base + "/jobs/" + jobId) return Response.json({ data: job });
+    if (path === base + "/studio/" + jobId + "/status")
+      return Response.json({
+        data: {
+          id: jobId,
+          active: false,
+          status: "completed",
+          stage: "validation",
+          archiveStatus: "verified",
+          attemptCount: 1,
+          metadataStatus: "ready",
+          siteStatus: null,
+          deliveries: approved
+            ? [
+                {
+                  destination: "telegram",
+                  status: "sent",
+                  postUrl: "https://t.me/fixture/123",
+                  attemptCount: 1,
+                  updatedAt: null,
+                  lastError: null,
+                },
+                {
+                  destination: "facebook",
+                  status: "failed",
+                  attemptCount: 1,
+                  updatedAt: null,
+                  lastError: "Fixture rejected",
+                  retryable: true,
+                },
+              ]
+            : [],
+        },
+      });
+    if (path === base + "/studio/" + jobId + "/approve" && request?.method === "POST") {
+      const data = JSON.parse(String(request.body));
+      expect(data).toEqual({
+        archiveSha256,
+        articleUrl: shortArticleUrl,
+        destinations: [
+          {
+            destination: "telegram",
+            copy: { channel: "@fixture", caption: "Doomsday pre-sales", hashtags: ["#Doomsday"] },
+          },
+          { destination: "facebook", copy: { accountId: "1234", text: "Edited booking update" } },
+        ],
+      });
+      approved = true;
+      return Response.json({ data: { destinations: ["telegram", "facebook"] } }, { status: 202 });
+    }
+    throw new Error("Unexpected API path " + path);
+  });
+  vi.stubGlobal("fetch", fetch);
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createAdminRouter(
+    createMemoryHistory({ initialEntries: ["/v2/editorial/studio"] }),
+  );
+  render(
+    <QueryClientProvider client={cache}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(await screen.findByRole("searchbox", { name: "Search articles" }), {
+    target: { value: articleUrl },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Search articles" }));
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp("Fixture news") }));
+  const version = await screen.findByRole("button", { name: /Review saved video/ });
+  fireEvent.click(version);
+  await screen.findByText("Verified in Nextcloud", { exact: false });
+  const review = screen.getByRole("region", { name: "Social platform previews" });
+  expect(
+    review.compareDocumentPosition(screen.getByRole("region", { name: "Publishing history" })) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  fireEvent.click(within(review).getByRole("checkbox", { name: "Telegram" }));
+  fireEvent.click(within(review).getByRole("checkbox", { name: "Facebook Reels" }));
+  const approval = within(review).getByRole("checkbox", { name: /I reviewed the video/ });
+  expect(approval).toBeDisabled();
+  fireEvent.playing(screen.getByLabelText("Saved video preview"));
+  fireEvent.click(approval);
+  fireEvent.change(within(review).getByLabelText("Facebook Reels caption or description"), {
+    target: { value: "Edited booking update" },
+  });
+  const send = within(review).getByRole("button", { name: "Approve and send selected" });
+  expect(send).toBeDisabled();
+  fireEvent.click(approval);
+  fireEvent.click(send);
+  expect(await screen.findByRole("link", { name: "View post" })).toHaveAttribute(
+    "href",
+    "https://t.me/fixture/123",
+  );
+  expect(screen.getByRole("button", { name: "Retry saved copy" })).toBeVisible();
+  const reads = fetch.mock.calls.length;
+  vi.useFakeTimers();
+  await act(() => vi.advanceTimersByTimeAsync(6000));
+  expect(fetch.mock.calls.length).toBe(reads);
+  expect(fetch.mock.calls.filter(([path]) => path.endsWith("/approve"))).toHaveLength(1);
+  expect(router.state.location.search).toMatchObject({ job: jobId });
+}, 15000);

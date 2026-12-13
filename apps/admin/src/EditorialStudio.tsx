@@ -1,217 +1,1260 @@
-import { useMemo, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Toaster, toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useAdminSession } from "./AdminSession";
 import { api } from "./queries";
+import { PublishOnReelCast } from "./PublishOnReelCast";
+import {
+  appendLink,
+  destinations,
+  platformAccount,
+  platformDraft,
+  platforms,
+  type Platform,
+  type StudioEdit,
+  type StudioJob,
+} from "./studio-platforms";
+import {
+  activeStages,
+  ArticlePostingHistory,
+  dateText,
+  DeliverySummary,
+  ProgressIcon,
+  selectClass,
+  stageText,
+  studioKey,
+  videoBase,
+  VideoHistory,
+  type Delivery,
+  type History,
+} from "./StudioHistory";
 
-type Platform = "telegram" | "instagram" | "facebook" | "youtube" | "threads" | "discord" | "slack" | "mastodon";
-const platforms: { id: Platform; label: string }[] = [
-  { id: "telegram", label: "Telegram" }, { id: "instagram", label: "Instagram" },
-  { id: "facebook", label: "Facebook" }, { id: "youtube", label: "YouTube" },
-  { id: "threads", label: "Threads" }, { id: "discord", label: "Discord" },
-  { id: "slack", label: "Slack" }, { id: "mastodon", label: "Mastodon" },
-];
-type Job = { id: string; title: string; status: string; archiveStatus: string; createdAt: string; artifact: { duration: number; bytes: number } | null };
-type Article = { articleId: string; title: string; publisher: string; articleUrl: string; imageUrl: string | null; summary: string | null };
-type Detail = Job & { articleUrl?: string | null; shortArticleUrl?: string | null; archiveAssets?: { video?: { sha256: string } } | null;
-  socialMetadata?: { drafts?: { telegram?: { caption: string; hashtags: string[] }; instagram?: { text: string }; facebook?: { text: string } } | null } | null;
-  telegram?: { publication?: Publication | null; enabled: boolean; articleUrl?: string | null };
-  telegramChannel?: { channel: string; title: string } | null;
-  metaReels?: { destination: "instagram" | "facebook"; publication?: Publication | null; enabled: boolean; eligible?: boolean; accountId?: string | null }[] | null;
-  youtubeTest?: { publication?: Publication | null; enabled: boolean; connected: boolean; channelId: string | null; manifestSha256: string | null; draft: { title: string; description: string; tags: string[]; categoryId: "1" | "24" } } | null;
-  socialUploads?: { destination: "threads" | "discord" | "slack" | "mastodon"; publication?: Publication | null; enabled: boolean; eligible: boolean; target: string | null; draft: { message: string; detail: string } }[] | null;
+type Article = {
+  articleId: string;
+  title: string;
+  publisher: string;
+  articleUrl: string;
+  imageUrl: string | null;
+  summary: string | null;
 };
-type Publication = { status?: string; postUrl?: string | null; url?: string | null; lastError?: string | null; attemptCount?: number };
-type Toast = { kind: "success" | "error"; text: string };
+type Status = {
+  id: string;
+  active: boolean;
+  status: string;
+  stage: string;
+  archiveStatus: string;
+  attemptCount: number;
+  archiveAttemptCount: number;
+  lastError: string | null;
+  archiveError: string | null;
+  metadataStatus: string | null;
+  siteStatus: string | null;
+  updatedAt: string;
+  deliveries: Delivery[];
+};
+type Write = { path: string; body?: object };
 
-const statusText = (publication?: Publication | null, unavailable = false) => {
-  if (!publication) return unavailable ? "Unavailable" : "Not approved";
-  if (publication.status === "sent" || publication.status === "ready") return "Published";
-  if (publication.status === "failed") return "Failed";
-  return (publication.status ?? "Pending").replaceAll("_", " ");
+const staticRead = { refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
+const labels: Record<string, string> = {
+  script: "Writing the English narration script",
+  narration: "Generating voice and timed captions",
+  render: "Rendering the video",
+  validation: "Validating video and audio",
+};
+const detailLabels = {
+  threads: "Topic tag",
+  discord: "Attachment title",
+  slack: "File title",
+  mastodon: "Video description for accessibility",
+};
+const byteLabel = (bytes: number) =>
+  bytes === 50_000_000 ? "50 MB" : (bytes / 1024 / 1024).toFixed(0) + " MiB";
+const uploadPages: Record<Platform, string> = {
+  telegram: "https://web.telegram.org/",
+  instagram: "https://www.instagram.com/",
+  facebook: "https://www.facebook.com/",
+  youtube: "https://studio.youtube.com/",
+  threads: "https://www.threads.com/",
+  discord: "https://discord.com/channels/@me",
+  slack: "https://app.slack.com/client",
+  mastodon: "https://joinmastodon.org/",
 };
 
-function platformPublication(detail: Detail, platform: Platform) {
-  if (platform === "telegram") return detail.telegram?.publication;
-  if (platform === "instagram" || platform === "facebook") return detail.metaReels?.find((item) => item.destination === platform)?.publication;
-  if (platform === "youtube") return detail.youtubeTest?.publication;
-  return detail.socialUploads?.find((item) => item.destination === platform)?.publication;
+async function imageBase64(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("The custom image could not be read."));
+    reader.onload = () => resolve(String(reader.result).split(",", 2)[1]);
+    reader.readAsDataURL(file);
+  });
 }
 
-function platformPreview(detail: Detail, platform: Platform) {
-  const url = detail.shortArticleUrl ?? detail.articleUrl ?? "";
-  if (platform === "telegram") {
-    const draft = detail.socialMetadata?.drafts?.telegram;
-    return [draft?.caption ?? detail.title, url, draft?.hashtags.join(" ")].filter(Boolean).join("\n\n");
+function ImageInput({ onChange }: { onChange: (file?: File) => void }) {
+  const [error, setError] = useState("");
+  return (
+    <label className="grid gap-1 text-sm">
+      Custom image
+      <input
+        type="file"
+        accept=".jpg,.jpeg,.png,.webp,.avif"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          const invalid =
+            file &&
+            (!/\.(avif|png|jpe?g|webp)$/i.test(file.name) ||
+              file.size === 0 ||
+              file.size > 20_000_000);
+          if (invalid) event.currentTarget.value = "";
+          setError(invalid ? "Choose a JPEG, PNG, WebP or AVIF up to 20 MB." : "");
+          onChange(invalid ? undefined : file);
+        }}
+      />
+      <span className="text-xs text-muted-foreground">Up to 20 MB and 20 megapixels</span>
+      {error && (
+        <span role="alert" className="text-destructive">
+          {error}
+        </span>
+      )}
+    </label>
+  );
+}
+
+function CreateVideo({
+  history,
+  open,
+  write,
+}: {
+  history?: History;
+  open: (id: string) => void;
+  write: <T>(request: Write) => Promise<T>;
+}) {
+  const [search, setSearch] = useState({ q: "", offset: 0 });
+  const [article, setArticle] = useState<Article>();
+  const [voice, setVoice] = useState("");
+  const [image, setImage] = useState<File>();
+  const lastRequest = useRef<{ key: string; image?: File; id: string } | undefined>(undefined);
+  const articles = useQuery({
+    queryKey: [...studioKey, "search", search],
+    enabled: Boolean(search.q),
+    ...staticRead,
+    queryFn: ({ signal }) =>
+      api<{ data: Article[]; nextOffset: number | null }>(
+        videoBase +
+          "/articles?" +
+          new URLSearchParams({ q: search.q, offset: String(search.offset) }),
+        { signal },
+      ),
+  });
+  const versions = useQuery({
+    queryKey: [...studioKey, "versions", article?.articleId],
+    enabled: Boolean(article),
+    ...staticRead,
+    queryFn: ({ signal }) =>
+      api<History>(
+        videoBase + "/studio/history?article=" + encodeURIComponent(article!.articleId),
+        { signal },
+      ),
+  });
+  const active = versions.data?.data.find((row) => ["queued", "running"].includes(row.status));
+  const generate = useMutation({
+    mutationFn: async () => {
+      if (!article) throw new Error("Select an article.");
+      const selectedVoice = voice || history?.defaultVoice;
+      const key = article.articleId + ":" + selectedVoice;
+      if (lastRequest.current?.key !== key || lastRequest.current.image !== image) {
+        lastRequest.current = { key, image, id: crypto.randomUUID() };
+      }
+      return write<{ data: { id: string } }>({
+        path: "/articles/" + article.articleId + "/generate",
+        body: {
+          requestId: lastRequest.current.id,
+          voice: selectedVoice,
+          ...(image ? { customImage: await imageBase64(image) } : {}),
+        },
+      });
+    },
+    onSuccess: ({ data }) => {
+      lastRequest.current = undefined;
+      toast.success("Video generation queued.");
+      open(data.id);
+    },
+  });
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const q = String(new FormData(event.currentTarget).get("article") ?? "").trim();
+    if (q === search.q && search.offset === 0) void articles.refetch();
+    else setSearch({ q, offset: 0 });
   }
-  if (platform === "instagram" || platform === "facebook") {
-    const draft = detail.socialMetadata?.drafts?.[platform];
-    return [draft?.text ?? detail.title, url].filter(Boolean).join("\n\n");
-  }
-  if (platform === "youtube") return [detail.youtubeTest?.draft.title ?? detail.title, detail.youtubeTest?.draft.description, url].filter(Boolean).join("\n\n");
-  const draft = detail.socialUploads?.find((item) => item.destination === platform)?.draft;
-  return [draft?.message ?? detail.title, url, draft?.detail].filter(Boolean).join("\n\n");
+  return (
+    <section aria-label="Create a video" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+      <h2 className="text-xl font-semibold">Create a video</h2>
+      <form className="flex flex-wrap gap-2" onSubmit={submit}>
+        <Input
+          aria-label="Search articles"
+          name="article"
+          type="search"
+          required
+          maxLength={2048}
+          className="min-w-44 flex-1"
+          placeholder="Article title, ID or URL"
+        />
+        <Button type="submit" variant="secondary">
+          Search articles
+        </Button>
+      </form>
+      {articles.isLoading && (
+        <p role="status">
+          <ProgressIcon /> Searching articles…
+        </p>
+      )}
+      {articles.isError && (
+        <p role="alert" className="text-destructive">
+          {articles.error.message}
+        </p>
+      )}
+      {articles.data?.data.length === 0 && <p>No matching articles.</p>}
+      {!!articles.data?.data.length && (
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {articles.data.data.map((item) => (
+            <li key={item.articleId}>
+              <button
+                type="button"
+                aria-pressed={article?.articleId === item.articleId}
+                disabled={generate.isPending}
+                className="w-full rounded-md border p-3 text-left text-sm aria-pressed:bg-muted"
+                onClick={() => {
+                  if (article?.articleId === item.articleId) return;
+                  setArticle(item);
+                  setImage(undefined);
+                  generate.reset();
+                }}
+              >
+                <span className="block font-medium">{item.title}</span>
+                <span className="text-muted-foreground">
+                  {item.publisher}
+                  {item.imageUrl ? "" : " · Custom image required"}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        {search.offset > 0 && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setSearch({ ...search, offset: Math.max(0, search.offset - 15) })}
+          >
+            Previous results
+          </Button>
+        )}
+        {articles.data?.nextOffset != null && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setSearch({ ...search, offset: articles.data!.nextOffset! })}
+          >
+            More results
+          </Button>
+        )}
+      </div>
+      {article && (
+        <div className="grid gap-4 border-t pt-4 lg:grid-cols-2">
+          <div className="space-y-2">
+            <a
+              href={article.articleUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold underline"
+            >
+              {article.title}
+            </a>
+            {article.summary && (
+              <p className="line-clamp-4 text-sm text-muted-foreground">{article.summary}</p>
+            )}
+            {versions.data?.data.length ? (
+              <div className="space-y-1 text-sm">
+                <h3 className="font-medium">Existing video versions</h3>
+                {versions.data.data.map((row) => (
+                  <Button
+                    key={row.id}
+                    size="sm"
+                    variant="outline"
+                    className="mr-2 h-auto whitespace-normal"
+                    onClick={() => open(row.id)}
+                  >
+                    {row.archiveStatus === "verified"
+                      ? "Review saved video"
+                      : "Open " + row.status + " job"}{" "}
+                    · {dateText(row.createdAt)} IST
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <div className="space-y-3">
+            <label className="grid max-w-xs gap-1 text-sm">
+              Narration voice
+              <select
+                className={selectClass}
+                value={voice || history?.defaultVoice || ""}
+                disabled={generate.isPending}
+                onChange={(event) => setVoice(event.target.value)}
+              >
+                {history?.voices.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <ImageInput key={article.articleId} onChange={setImage} />
+            <Button
+              disabled={
+                !history?.enabled ||
+                (!article.imageUrl && !image) ||
+                generate.isPending ||
+                Boolean(active)
+              }
+              onClick={() => generate.mutate()}
+            >
+              {generate.isPending ? (
+                <>
+                  <ProgressIcon /> Queueing video…
+                </>
+              ) : (
+                "Generate video in Studio"
+              )}
+            </Button>
+            {history && !history.enabled && <p className="text-sm">Video generation is paused.</p>}
+            {generate.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                {generate.error.message}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PlatformPreview({
+  job,
+  platform,
+  edit,
+  update,
+  selected,
+  toggle,
+  disabled,
+}: {
+  job: StudioJob;
+  platform: Platform;
+  edit: StudioEdit;
+  update: (edit: StudioEdit) => void;
+  selected: boolean;
+  toggle: () => void;
+  disabled: boolean;
+}) {
+  const draft = platformDraft(job, platform, edit);
+  const media = job.eligibility?.[platform];
+  const account = platformAccount(job, platform);
+  return (
+    <article className="min-w-0 space-y-3 rounded-lg border p-3">
+      <label className="flex items-center gap-2 font-semibold">
+        <input
+          type="checkbox"
+          checked={selected}
+          disabled={disabled || (!!draft.blocked && !selected)}
+          onChange={toggle}
+        />
+        {platforms[platform]}
+      </label>
+      <p className="break-all text-xs text-muted-foreground">{account.label}</p>
+      {media && (
+        <p className="text-xs text-muted-foreground">
+          MP4 · {byteLabel(media.maxBytes)} · {media.minSeconds || 0}–{media.maxSeconds}s
+        </p>
+      )}
+      {draft.blocked && <p className="text-sm text-muted-foreground">{draft.blocked}</p>}
+      {selected && (
+        <fieldset disabled={disabled} className="min-w-0 space-y-2 text-sm">
+          {"title" in draft && (
+            <>
+              <label className="grid gap-1">
+                YouTube title
+                <Input
+                  value={draft.title}
+                  onChange={(event) => update({ title: event.target.value })}
+                />
+              </label>
+              <label className="grid gap-1">
+                YouTube audience
+                <select
+                  className={selectClass}
+                  value={draft.audience}
+                  onChange={(event) => update({ audience: event.target.value })}
+                >
+                  <option value="">Choose an audience</option>
+                  <option value="general">General audience</option>
+                  <option value="children">Made for kids</option>
+                </select>
+              </label>
+              <label className="grid gap-1">
+                YouTube category
+                <select
+                  className={selectClass}
+                  value={draft.categoryId}
+                  onChange={(event) =>
+                    update({ categoryId: event.target.value === "1" ? "1" : "24" })
+                  }
+                >
+                  <option value="1">Film &amp; Animation</option>
+                  <option value="24">Entertainment</option>
+                </select>
+              </label>
+            </>
+          )}
+          <label className="grid gap-1">
+            {platforms[platform]} caption or description
+            <Textarea
+              rows={3}
+              value={draft.text}
+              onChange={(event) => update({ text: event.target.value })}
+            />
+          </label>
+          {"tags" in draft && (
+            <label className="grid gap-1">
+              {platform === "telegram" ? "Telegram hashtags" : "YouTube tags, one per line"}
+              <Textarea
+                rows={2}
+                value={draft.tags}
+                onChange={(event) => update({ tags: event.target.value })}
+              />
+            </label>
+          )}
+          {"detail" in draft && (
+            <label className="grid gap-1">
+              {detailLabels[platform as keyof typeof detailLabels]}
+              <Input
+                value={draft.detail}
+                onChange={(event) => update({ detail: event.target.value })}
+              />
+            </label>
+          )}
+          <div className="space-y-1 rounded-md bg-muted/40 p-3">
+            <p className="text-xs text-muted-foreground">
+              Post preview · {draft.size}/{draft.max}{" "}
+              {platform === "threads" || platform === "youtube" ? "bytes" : "characters"}
+            </p>
+            {"title" in draft && <p className="font-semibold">{draft.title?.trim()}</p>}
+            <p className="whitespace-pre-wrap break-words">{draft.preview}</p>
+            {"detail" in draft && draft.detail && <p className="text-xs">{draft.detail}</p>}
+            {platform === "instagram" && (
+              <p className="text-xs text-muted-foreground">
+                Instagram may display the link as plain text.
+              </p>
+            )}
+            {platform === "youtube" && (
+              <p className="text-xs text-muted-foreground">
+                Public after YouTube processes the video and verifies English captions.
+              </p>
+            )}
+          </div>
+          {!draft.valid && (
+            <p className="text-destructive">
+              Complete the required fields and check the platform limits.
+            </p>
+          )}
+        </fieldset>
+      )}
+    </article>
+  );
+}
+
+function DeliveryPanel({
+  job,
+  delivery,
+  platform,
+  played,
+  run,
+  busy,
+}: {
+  job: StudioJob;
+  delivery?: Delivery;
+  platform: Platform;
+  played: boolean;
+  busy: boolean;
+  run: (destination: Platform, action: "retry" | "manual" | "reconcile", value?: string) => void;
+}) {
+  const [manual, setManual] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
+  const [url, setUrl] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const missingLink = delivery?.status === "sent" && !delivery.postUrl;
+  const terminal =
+    !delivery || ["failed", "unconfirmed", "private"].includes(delivery.status) || missingLink;
+  const postCopy = platformDraft(job, platform).preview;
+  const accountUrl =
+    platform === "mastodon" && platformAccount(job, platform).label.startsWith("https://")
+      ? platformAccount(job, platform).label
+      : uploadPages[platform];
+  return (
+    <article
+      aria-label={platforms[platform] + " delivery"}
+      className="space-y-2 rounded-md border p-3 text-sm"
+    >
+      <h4 className="font-semibold">{platforms[platform]}</h4>
+      {delivery && <DeliverySummary delivery={delivery} />}
+      {delivery?.history?.length ? (
+        <details>
+          <summary className="cursor-pointer">Stage and attempt history</summary>
+          <ul className="space-y-1 pt-2 text-xs">
+            {delivery.history.map((item) => (
+              <li key={item.id}>
+                {dateText(item.at)} IST · {stageText[item.stage] ?? item.stage}
+                {item.attempt ? " · Attempt " + item.attempt : ""}
+                {item.error ? " · " + item.error : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+      {terminal && (
+        <>
+          {!played && (
+            <p className="text-xs text-muted-foreground">
+              Play the video to enable delivery actions.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {delivery?.retryable && (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!played || busy}
+                  onClick={() => run(platform, "retry")}
+                >
+                  Retry saved copy
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setText(
+                      (delivery.copy ?? postCopy)
+                        .split(/\s+/)
+                        .filter((word) => word !== job.shortArticleUrl && word !== job.articleUrl)
+                        .join(" "),
+                    );
+                    setEditing(!editing);
+                    setConfirmed(false);
+                  }}
+                >
+                  Edit copy and retry
+                </Button>
+              </>
+            )}
+            {delivery && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!played || busy}
+                onClick={() => run(platform, "reconcile")}
+              >
+                Check existing post
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setManual(!manual);
+                setConfirmed(false);
+              }}
+            >
+              {missingLink ? "Record post link" : "Manual upload / record link"}
+            </Button>
+          </div>
+          {editing && (
+            <div className="space-y-2 rounded-md bg-muted/30 p-2">
+              <label className="grid gap-1">
+                Revised copy
+                <Textarea
+                  value={text}
+                  onChange={(event) => {
+                    setText(event.target.value);
+                    setConfirmed(false);
+                  }}
+                />
+              </label>
+              <p className="whitespace-pre-wrap break-words">
+                {appendLink(text.trim(), job.shortArticleUrl ?? "")}
+              </p>
+              <label className="flex gap-2">
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  onChange={(event) => setConfirmed(event.target.checked)}
+                />
+                I approve sending this revised copy.
+              </label>
+              <Button
+                size="sm"
+                disabled={!played || busy || !confirmed || !text.trim()}
+                onClick={() => run(platform, "retry", text.trim())}
+              >
+                Approve edited retry
+              </Button>
+            </div>
+          )}
+          {manual && (
+            <div className="space-y-2 rounded-md bg-muted/30 p-2">
+              <p>
+                {missingLink
+                  ? "Find the existing post in the destination account and record its direct link."
+                  : "Check for an existing post before uploading the verified MP4. Record the direct post link here."}
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <a
+                  href={"/api/" + videoBase + "/studio/" + job.id + "/download"}
+                  className="underline"
+                >
+                  Download MP4
+                </a>
+                <a href={accountUrl} className="underline" target="_blank" rel="noreferrer">
+                  Open {platforms[platform]}
+                </a>
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() =>
+                    void navigator.clipboard
+                      .writeText(delivery?.copy ?? postCopy)
+                      .then(() => toast.success("Post copy copied."))
+                      .catch(() => toast.error("Could not copy the post text."))
+                  }
+                >
+                  Copy post text
+                </button>
+              </div>
+              <label className="grid gap-1">
+                Direct post URL
+                <Input
+                  type="url"
+                  placeholder="https://…"
+                  value={url}
+                  onChange={(event) => {
+                    setUrl(event.target.value);
+                    setConfirmed(false);
+                  }}
+                />
+              </label>
+              <label className="flex gap-2">
+                <input
+                  type="checkbox"
+                  checked={confirmed}
+                  onChange={(event) => setConfirmed(event.target.checked)}
+                />
+                I checked that the post is live on the intended account with this video and ReelCast
+                article link.
+              </label>
+              <Button
+                size="sm"
+                disabled={!played || busy || !confirmed || !url.trim() || !job.shortArticleUrl}
+                onClick={() => run(platform, "manual", url.trim())}
+              >
+                Record manual post
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+
+function ReviewVideo({
+  job,
+  status,
+  focus,
+  write,
+  refresh,
+}: {
+  job: StudioJob;
+  status: Status | undefined;
+  focus?: Platform;
+  write: <T>(request: Write) => Promise<T>;
+  refresh: () => Promise<unknown>;
+}) {
+  const [played, setPlayed] = useState(false);
+  const [playError, setPlayError] = useState(false);
+  const [selected, setSelected] = useState<Platform[]>([]);
+  const [edits, setEdits] = useState<Partial<Record<Platform, StudioEdit>>>({});
+  const [confirmed, setConfirmed] = useState("");
+  const [retryImage, setRetryImage] = useState<File>();
+  const [manualPlatform, setManualPlatform] = useState<Platform | "">("");
+  const archive = job.archiveAssets?.video;
+  const transcript = useQuery({
+    queryKey: [...studioKey, "transcript", job.id, job.archiveAssets?.manifest?.sha256],
+    enabled: Boolean(archive && job.archiveAssets?.manifest),
+    ...staticRead,
+    queryFn: ({ signal }) =>
+      api<{ data: string }>(videoBase + "/jobs/" + job.id + "/reelcast/preview/transcript", {
+        signal,
+      }),
+  });
+  const publication = status?.deliveries ?? [];
+  const known = new Set(publication.map((item) => item.destination));
+  const drafts = selected
+    .filter((id) => !known.has(id))
+    .map((destination) => ({
+      destination,
+      ...platformDraft(job, destination, edits[destination]),
+    }));
+  const outbound = drafts.map(({ destination, copy }) => ({ destination, copy }));
+  const signature = JSON.stringify({ hash: archive?.sha256, url: job.shortArticleUrl, outbound });
+  const canApprove = Boolean(
+    archive &&
+    job.shortArticleUrl &&
+    played &&
+    drafts.length &&
+    drafts.every((draft) => draft.valid && !draft.blocked),
+  );
+  const change = useMutation({
+    mutationFn: async ({ request }: { request: Write; success: string }) =>
+      write<{ data?: { state?: string } }>(request),
+    onSuccess: async (response, { success }) => {
+      if (response.data?.state === "needs-review")
+        toast.info(
+          "The provider could not verify the post. Check the destination and record its permalink.",
+        );
+      else toast.success(success);
+      await refresh();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const restart = useMutation({
+    mutationFn: async () => {
+      if (!status) return;
+      const failed = status.status === "failed";
+      return write({
+        path: "/jobs/" + job.id + (failed ? "/retry" : "/archive/retry"),
+        body: {
+          attempt: failed ? status.attemptCount : status.archiveAttemptCount,
+          ...(failed && retryImage ? { customImage: await imageBase64(retryImage) } : {}),
+        },
+      });
+    },
+    onSuccess: async () => {
+      toast.success("Retry queued.");
+      await refresh();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const run = (destination: Platform, action: "retry" | "manual" | "reconcile", value?: string) => {
+    if (!archive || !played) return;
+    const archiveSha256 = archive.sha256;
+    const common = { destination, archiveSha256 };
+    if (action === "retry")
+      change.mutate({
+        request: {
+          path: "/jobs/" + job.id + "/delivery/retry",
+          body: { ...common, ...(value ? { text: value, articleUrl: job.shortArticleUrl } : {}) },
+        },
+        success: platforms[destination] + " retry queued.",
+      });
+    else
+      change.mutate({
+        request: {
+          path: "/studio/" + job.id + "/" + action,
+          body:
+            action === "manual"
+              ? { ...common, postUrl: value, confirmed: true, articleUrl: job.shortArticleUrl }
+              : common,
+        },
+        success: action === "manual" ? "Manual post recorded." : "Provider confirmed the post.",
+      });
+  };
+  const targetPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focus && status?.id === job.id) targetPanel.current?.scrollIntoView?.({ block: "nearest" });
+  }, [focus, job.id, status?.id]);
+  return (
+    <>
+      <section aria-label="Video review" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+        <div>
+          <h2 className="text-xl font-semibold">{job.title}</h2>
+          {job.shortArticleUrl && (
+            <a
+              className="break-all text-sm underline"
+              href={job.shortArticleUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {job.shortArticleUrl}
+            </a>
+          )}
+        </div>
+        {status && (
+          <div role="status" className="rounded-md bg-muted/40 p-3 text-sm">
+            {status.active && (
+              <>
+                <ProgressIcon />{" "}
+              </>
+            )}
+            {status.status === "running"
+              ? (labels[status.stage] ?? status.stage)
+              : status.status === "queued"
+                ? "Waiting for the video worker"
+                : status.status === "failed"
+                  ? "Video generation failed"
+                  : status.archiveStatus === "verified"
+                    ? "Verified in Nextcloud"
+                    : status.archiveStatus === "failed"
+                      ? "Nextcloud archive failed"
+                      : "Saving and verifying in Nextcloud"}
+            {status.attemptCount > 0 && " · Render attempt " + status.attemptCount}
+            {status.updatedAt && (
+              <span className="block text-xs text-muted-foreground">
+                {dateText(status.updatedAt)} IST
+              </span>
+            )}
+          </div>
+        )}
+        {(status?.lastError || status?.archiveError) && (
+          <p role="alert" className="text-sm text-destructive">
+            {status.lastError ?? status.archiveError}
+          </p>
+        )}
+        {(status?.status === "failed" || status?.archiveStatus === "failed") && (
+          <div className="space-y-2">
+            {status.status === "failed" && <ImageInput onChange={setRetryImage} />}
+            <Button variant="outline" disabled={restart.isPending} onClick={() => restart.mutate()}>
+              {status.status === "failed" ? "Retry generation" : "Retry Nextcloud archive"}
+            </Button>
+          </div>
+        )}
+        {archive && (
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,18rem)_1fr]">
+            <video
+              controls
+              playsInline
+              preload="none"
+              aria-label="Saved video preview"
+              className="max-h-[65vh] w-full rounded-md bg-black"
+              src={"/api/" + videoBase + "/jobs/" + job.id + "/preview"}
+              onPlaying={() => {
+                setPlayed(true);
+                setPlayError(false);
+              }}
+              onError={() => {
+                setPlayed(false);
+                setPlayError(true);
+              }}
+            >
+              {job.archiveAssets?.manifest && (
+                <track
+                  kind="captions"
+                  srcLang="en"
+                  label="English"
+                  src={"/api/" + videoBase + "/jobs/" + job.id + "/reelcast/preview/captions.vtt"}
+                />
+              )}
+            </video>
+            <div className="space-y-3">
+              {job.artifact && (
+                <p className="text-sm text-muted-foreground">
+                  {job.artifact.duration.toFixed(1)} seconds ·{" "}
+                  {(job.artifact.bytes / 1024 / 1024).toFixed(2)} MiB
+                </p>
+              )}
+              <p className="text-sm">
+                {played
+                  ? "Playback reviewed for this video version."
+                  : "Play the saved video to enable approval."}
+              </p>
+              {playError && (
+                <p role="alert" className="text-destructive">
+                  Could not load the saved video. Reload the preview and try again.
+                </p>
+              )}
+              {transcript.data && (
+                <details>
+                  <summary className="cursor-pointer text-sm underline">English transcript</summary>
+                  <p className="mt-2 max-h-52 overflow-auto whitespace-pre-wrap text-sm">
+                    {transcript.data.data}
+                  </p>
+                </details>
+              )}
+              {transcript.isError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {transcript.error.message}
+                </p>
+              )}
+              <a
+                href={"/api/" + videoBase + "/studio/" + job.id + "/download"}
+                className="text-sm underline"
+              >
+                Download verified MP4
+              </a>
+            </div>
+          </div>
+        )}
+      </section>
+      {archive && (
+        <>
+          <section
+            aria-label="Social platform previews"
+            className="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+          >
+            <h3 className="text-xl font-semibold">Review and publish</h3>
+            {job.socialMetadata?.enabled &&
+              ["missing", "failed"].includes(job.socialMetadata.status) && (
+                <Button
+                  variant="outline"
+                  disabled={change.isPending}
+                  onClick={() =>
+                    change.mutate({
+                      request: { path: "/jobs/" + job.id + "/social-metadata" },
+                      success: "Social drafts queued.",
+                    })
+                  }
+                >
+                  {job.socialMetadata.status === "failed"
+                    ? "Retry social drafts"
+                    : "Generate social drafts"}
+                </Button>
+              )}
+            {["queued", "running"].includes(status?.metadataStatus ?? "") && (
+              <p role="status">
+                <ProgressIcon /> Preparing social drafts…
+              </p>
+            )}
+            {job.socialMetadata?.lastError && (
+              <p className="text-sm text-destructive">{job.socialMetadata.lastError}</p>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {destinations
+                .filter((id) => !known.has(id))
+                .map((platform) => (
+                  <PlatformPreview
+                    key={platform}
+                    job={job}
+                    platform={platform}
+                    edit={edits[platform] ?? {}}
+                    selected={selected.includes(platform)}
+                    disabled={change.isPending || !status}
+                    toggle={() => {
+                      setSelected((current) =>
+                        current.includes(platform)
+                          ? current.filter((id) => id !== platform)
+                          : [...current, platform],
+                      );
+                      setConfirmed("");
+                    }}
+                    update={(edit) => {
+                      setEdits((current) => ({
+                        ...current,
+                        [platform]: { ...current[platform], ...edit },
+                      }));
+                      setConfirmed("");
+                    }}
+                  />
+                ))}
+            </div>
+            {!!drafts.length && (
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  disabled={!canApprove || change.isPending}
+                  checked={canApprove && signature === confirmed}
+                  onChange={(event) => setConfirmed(event.target.checked ? signature : "")}
+                />
+                I reviewed the video and approve the displayed copy and account for each selected
+                platform.
+              </label>
+            )}
+            <Button
+              disabled={!canApprove || signature !== confirmed || change.isPending}
+              onClick={() =>
+                change.mutate({
+                  request: {
+                    path: "/studio/" + job.id + "/approve",
+                    body: {
+                      archiveSha256: archive.sha256,
+                      articleUrl: job.shortArticleUrl,
+                      destinations: outbound,
+                    },
+                  },
+                  success: "Approved platforms queued. Follow the worker progress below.",
+                })
+              }
+            >
+              {change.isPending ? (
+                <>
+                  <ProgressIcon /> Saving request…
+                </>
+              ) : (
+                "Approve and send selected"
+              )}
+            </Button>
+            {change.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                {change.error.message}
+              </p>
+            )}
+            {job.reelcast && (
+              <PublishOnReelCast
+                site={job.reelcast}
+                jobId={job.id}
+                manifestSha256={
+                  job.eligibility?.reelcast?.eligible === false
+                    ? undefined
+                    : job.archiveAssets?.manifest?.sha256
+                }
+                duration={job.artifact?.duration ?? 0}
+                onChange={refresh}
+              />
+            )}
+          </section>
+          <section
+            aria-label="Live delivery progress"
+            ref={targetPanel}
+            className="space-y-3 rounded-xl border bg-card p-4 sm:p-5"
+          >
+            <h3 className="text-xl font-semibold">Delivery progress and recovery</h3>
+            <div className="grid gap-2 sm:grid-cols-2" aria-live="polite">
+              {publication.map((delivery) => (
+                <DeliveryPanel
+                  key={delivery.destination + ":" + delivery.status}
+                  job={job}
+                  delivery={delivery}
+                  platform={delivery.destination}
+                  played={played}
+                  run={run}
+                  busy={change.isPending}
+                />
+              ))}
+            </div>
+            {destinations.some((id) => !known.has(id)) && (
+              <label className="grid max-w-xs gap-1 text-sm">
+                Share manually
+                <select
+                  className={selectClass}
+                  value={manualPlatform}
+                  onChange={(event) => setManualPlatform(event.target.value as Platform | "")}
+                >
+                  <option value="">Choose a platform</option>
+                  {destinations
+                    .filter((id) => !known.has(id))
+                    .map((id) => (
+                      <option key={id} value={id}>
+                        {platforms[id]}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+            {manualPlatform && !known.has(manualPlatform) && (
+              <DeliveryPanel
+                key={manualPlatform}
+                job={job}
+                platform={manualPlatform}
+                played={played}
+                run={run}
+                busy={change.isPending}
+              />
+            )}
+          </section>
+        </>
+      )}
+    </>
+  );
 }
 
 export function EditorialStudio() {
   const { csrf } = useAdminSession();
   const cache = useQueryClient();
-  const [selectedId, setSelectedId] = useState<string>();
-  const [selectedPlatforms, setSelectedPlatforms] = useState<Platform[]>([]);
-  const [toast, setToast] = useState<Toast>();
-  const [publishing, setPublishing] = useState(false);
-  const [progress, setProgress] = useState<Record<string, string>>({});
-  const [articleQuery, setArticleQuery] = useState("");
-  const [article, setArticle] = useState<Article>();
-  const [voice, setVoice] = useState<string>();
-  const [customImage, setCustomImage] = useState<File>();
-  const [generationMessage, setGenerationMessage] = useState<string>();
-  const [generationError, setGenerationError] = useState<string>();
-  const articles = useQuery({
-    queryKey: ["admin", "editorial-studio", "articles", articleQuery],
-    queryFn: () => api<{ data: Article[] }>("v2/editorial/videos/articles?" + new URLSearchParams({ q: articleQuery })),
-    enabled: articleQuery.trim().length > 0,
-  });
-  const [played, setPlayed] = useState(false);
-  const jobs = useQuery({
-    queryKey: ["admin", "editorial-studio", "jobs"],
-    queryFn: () => api<{ data: Job[]; voices?: { id: string; label: string }[]; defaultVoice?: string; enabled?: boolean }>("v2/editorial/videos/jobs"),
-    refetchInterval: 5000,
-  });
-  const jobDetails = useQuery({
-    queryKey: ["admin", "editorial-studio", "all-details", jobs.data?.data.map((job) => job.id).join(",")],
-    queryFn: async () => {
-      const entries = await Promise.all((jobs.data?.data ?? []).map(async (job) => [job.id, (await api<{ data: Detail }>("v2/editorial/videos/jobs/" + job.id)).data] as const));
-      return new Map(entries);
-    },
-    enabled: Boolean(jobs.data?.data.length), refetchInterval: 5000,
+  const navigate = useNavigate();
+  const { job: jobId } = useSearch({ strict: false }) as { job?: string };
+  const [focus, setFocus] = useState<Platform>();
+  const [params, setParams] = useState(new URLSearchParams());
+  const [tab, setTab] = useState<"videos" | "articles">("videos");
+  const panel = useRef<HTMLDivElement>(null);
+  const history = useQuery({
+    queryKey: [...studioKey, "history", params.toString()],
+    ...staticRead,
+    queryFn: ({ signal }) => api<History>(videoBase + "/studio/history?" + params, { signal }),
   });
   const detail = useQuery({
-    queryKey: ["admin", "editorial-studio", "detail", selectedId],
-    queryFn: () => api<{ data: Detail }>("v2/editorial/videos/jobs/" + selectedId),
-    enabled: Boolean(selectedId), refetchInterval: 3000,
+    queryKey: [...studioKey, "job", jobId],
+    enabled: Boolean(jobId),
+    ...staticRead,
+    queryFn: ({ signal }) => api<{ data: StudioJob }>(videoBase + "/jobs/" + jobId, { signal }),
   });
-  const selected = detail.data?.data;
-  const rows = jobs.data?.data ?? [];
-  const allDetails = jobDetails.data;
-  const publishedCount = useMemo(() => rows.filter((row) => row.status === "completed" && row.archiveStatus === "verified").length, [rows]);
-
-  async function imageBase64(file: File) {
-    return new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error("The custom image could not be read."));
-      reader.onload = () => resolve(String(reader.result).split(",", 2)[1]);
-      reader.readAsDataURL(file);
+  const status = useQuery({
+    queryKey: [...studioKey, "status", jobId],
+    enabled: Boolean(jobId),
+    ...staticRead,
+    refetchIntervalInBackground: false,
+    refetchInterval: (query) =>
+      query.state.data?.data.active && query.state.status !== "error" ? 3000 : false,
+    queryFn: ({ signal }) =>
+      api<{ data: Status }>(videoBase + "/studio/" + jobId + "/status", { signal }),
+  });
+  const live = status.data?.data;
+  const prior = useRef<Status | undefined>(undefined);
+  useEffect(() => {
+    if (!live) return;
+    const previous = prior.current;
+    prior.current = live;
+    if (previous?.id !== live.id) return;
+    for (const delivery of live.deliveries) {
+      const before = previous.deliveries.find((item) => item.destination === delivery.destination);
+      if (
+        before?.status === delivery.status ||
+        activeStages.includes(delivery.status) ||
+        delivery.status === "manual"
+      )
+        continue;
+      const title = platforms[delivery.destination];
+      if (delivery.status === "sent") toast.success(title + " published.");
+      if (delivery.status === "failed")
+        toast.error(title + " failed.", {
+          description: delivery.lastError ?? "Check delivery history.",
+        });
+      if (delivery.status === "unconfirmed") toast.warning(title + " needs confirmation.");
+    }
+    if (
+      (previous.archiveStatus !== live.archiveStatus && live.archiveStatus === "verified") ||
+      (previous.metadataStatus !== live.metadataStatus &&
+        ["ready", "failed"].includes(live.metadataStatus ?? "")) ||
+      (previous.siteStatus !== live.siteStatus &&
+        ["live", "withdrawn", "failed"].includes(live.siteStatus ?? ""))
+    ) {
+      void cache.invalidateQueries({ queryKey: [...studioKey, "job", live.id] });
+    }
+    if (previous.active && !live.active) {
+      void cache.invalidateQueries({ queryKey: [...studioKey, "history"] });
+      void cache.invalidateQueries({ queryKey: [...studioKey, "versions"] });
+    }
+  }, [cache, live]);
+  async function refresh() {
+    await Promise.all(
+      ["job", "status", "history", "versions"].map((key) =>
+        cache.invalidateQueries({ queryKey: [...studioKey, key] }),
+      ),
+    );
+  }
+  async function write<T>({ path, body }: Write) {
+    return api<T>(videoBase + path, {
+      method: "POST",
+      headers: { "x-csrf-token": csrf, ...(body ? { "content-type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
     });
   }
-
-  async function generateVideo() {
-    if (!article || (!article.imageUrl && !customImage)) return;
-    setGenerationMessage("Queueing video generation…"); setGenerationError(undefined);
-    try {
-      const customImageData = customImage ? await imageBase64(customImage) : undefined;
-      const response = await api<{ data: Job }>("v2/editorial/videos/articles/" + article.articleId + "/generate", {
-        method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf },
-        body: JSON.stringify({ requestId: crypto.randomUUID(), voice: voice ?? jobs.data?.defaultVoice, ...(customImageData ? { customImage: customImageData } : {}) }),
-      });
-      setSelectedId(response.data.id); setGenerationMessage("Video queued. Studio will update as it renders and archives to Nextcloud.");
-      await cache.invalidateQueries({ queryKey: ["admin", "editorial-studio"] });
-    } catch (error) { setGenerationMessage(undefined); setGenerationError(error instanceof Error ? error.message : "Video generation failed."); }
+  function open(id: string, platform?: Platform) {
+    setFocus(platform);
+    void navigate({ href: "/v2/editorial/studio?job=" + encodeURIComponent(id), replace: true });
+    panel.current?.scrollIntoView?.({ block: "start" });
   }
-
-  function togglePlatform(platform: Platform) {
-    setSelectedPlatforms((current) => current.includes(platform) ? current.filter((item) => item !== platform) : [...current, platform]);
-  }
-
-  async function publish() {
-    if (!selected || !played || !selected.archiveAssets?.video?.sha256 || !selected.shortArticleUrl || !selectedPlatforms.length) return;
-    setPublishing(true); setToast(undefined); setProgress(Object.fromEntries(selectedPlatforms.map((platform) => [platform, "Waiting"])));
-    const results: string[] = [];
-    for (const platform of selectedPlatforms) {
-      setProgress((current) => ({ ...current, [platform]: "Validating" }));
-      try {
-        const publication = platformPublication(selected, platform);
-        if (publication && publication.status !== "failed") { results.push(platform + " already queued"); continue; }
-        let path = ""; let body: Record<string, unknown> = {};
-        const sha256 = selected.archiveAssets.video.sha256;
-        if (platform === "telegram") {
-          const channel = selected.telegramChannel?.channel;
-          if (!channel) throw new Error("Telegram channel is unavailable");
-          path = "telegram/approve"; body = { channel, archiveSha256: sha256, articleUrl: selected.shortArticleUrl, caption: selected.title, hashtags: [] };
-        } else if (platform === "instagram" || platform === "facebook") {
-          const reel = selected.metaReels?.find((item) => item.destination === platform);
-          if (!reel?.accountId) throw new Error(platform + " account is unavailable");
-          path = "meta-reels/approve"; body = { destination: platform, accountId: reel.accountId, archiveSha256: sha256, articleUrl: selected.shortArticleUrl, text: selected.title };
-        } else if (platform === "youtube") {
-          const youtube = selected.youtubeTest;
-          if (!youtube?.channelId || !youtube.manifestSha256) throw new Error("YouTube is unavailable");
-          path = "youtube-test/approve"; body = { channelId: youtube.channelId, archiveSha256: sha256, manifestSha256: youtube.manifestSha256, articleUrl: selected.shortArticleUrl, copy: { ...youtube.draft, madeForKids: false } };
-        } else {
-          const upload = selected.socialUploads?.find((item) => item.destination === platform);
-          if (!upload?.target) throw new Error(platform + " account is unavailable");
-          path = "social-uploads/approve"; body = { destination: platform, target: upload.target, archiveSha256: sha256, articleUrl: selected.shortArticleUrl, message: upload.draft.message, detail: upload.draft.detail };
-        }
-        setProgress((current) => ({ ...current, [platform]: "Queueing" }));
-        await api("v2/editorial/videos/jobs/" + selected.id + "/" + path, { method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf }, body: JSON.stringify(body) });
-        setProgress((current) => ({ ...current, [platform]: "Queued" }));
-        results.push(platform + " queued");
-      } catch (error) { setProgress((current) => ({ ...current, [platform]: "Failed" })); results.push(platform + " failed: " + (error instanceof Error ? error.message : "request failed")); }
-    }
-    setPublishing(false); setToast({ kind: results.some((item) => item.includes("failed")) ? "error" : "success", text: results.join(" · ") });
-  }
-
-  async function retry(platform: Platform) {
-    if (!selected) return;
-    try {
-      await api("v2/editorial/videos/jobs/" + selected.id + "/delivery/retry", {
-        method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrf },
-        body: JSON.stringify({ destination: platform }),
-      });
-      setToast({ kind: "success", text: platform + " has been queued for retry." });
-      await cache.invalidateQueries({ queryKey: ["admin", "editorial-studio"] });
-    } catch (error) { setToast({ kind: "error", text: error instanceof Error ? error.message : "Retry failed" }); }
-  }
-
-  return <main className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6">
-    <header><h1 className="font-display text-3xl font-semibold sm:text-4xl">Video Studio</h1>
-      <p className="mt-1 text-sm text-muted-foreground">Review one saved video across every social destination, then approve the selected platforms together.</p></header>
-    {toast && <div role="status" className={"rounded-lg border p-3 text-sm " + (toast.kind === "error" ? "border-destructive text-destructive" : "border-green-600 text-green-700")}>{toast.text}</div>}
-    <section aria-labelledby="create-video" className="space-y-4 rounded-xl border bg-card p-4">
-      <div><h2 id="create-video" className="text-lg font-semibold">Create a video</h2><p className="text-sm text-muted-foreground">Search an article, choose the narration voice, add a custom image when needed, and generate without leaving Studio.</p></div>
-      <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); setArticleQuery(new FormData(event.currentTarget).get("article")?.toString().trim() ?? ""); }}>
-        <input aria-label="Search articles" name="article" className="min-w-64 flex-1 rounded-md border bg-background px-3 py-2 text-sm" placeholder="Search by article title, ID, or URL" />
-        <Button type="submit" variant="secondary">Search articles</Button>
-      </form>
-      {articles.isPending && <p role="status" className="text-sm text-muted-foreground">Searching articles…</p>}
-      {articles.data?.data.length ? <div className="grid gap-2 sm:grid-cols-2">{articles.data.data.map((item) => <button type="button" key={item.articleId} className={"rounded-md border p-3 text-left text-sm " + (article?.articleId === item.articleId ? "bg-muted" : "")} onClick={() => { setArticle(item); setCustomImage(undefined); }}><span className="block font-medium">{item.title}</span><span className="text-muted-foreground">{item.publisher}{item.imageUrl ? "" : " · Custom image required"}</span></button>)}</div> : null}
-      {article && <div className="grid gap-4 border-t pt-4 lg:grid-cols-[1fr_auto]">
-        <div><h3 className="font-medium">{article.title}</h3><p className="mt-1 text-sm text-muted-foreground">{article.summary ?? "No summary available"}</p><a className="mt-1 block break-all text-xs underline" href={article.articleUrl} target="_blank" rel="noreferrer">{article.articleUrl}</a></div>
-        <div className="grid gap-2 sm:grid-cols-2 lg:min-w-[26rem]">
-          <label className="grid gap-1 text-sm">Narration voice<select className="rounded-md border bg-background px-3 py-2" value={voice ?? jobs.data?.defaultVoice ?? ""} onChange={(event) => setVoice(event.target.value)}>{(jobs.data?.voices ?? []).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
-          <label className="grid gap-1 text-sm">Custom image<input type="file" accept=".jpg,.jpeg,.png,.webp,.avif" onChange={(event) => { const file = event.target.files?.[0]; if (file && file.size <= 20_000_000) setCustomImage(file); else if (file) setGenerationError("Upload a JPEG, PNG, WebP or AVIF image up to 20 MB."); }} /></label>
-          <Button className="sm:col-span-2" disabled={(!article.imageUrl && !customImage) || !jobs.data?.enabled} onClick={() => void generateVideo()}>Generate video in Studio</Button>
+  const job = detail.data?.data;
+  return (
+    <main className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6">
+      <Toaster richColors closeButton />
+      <h1 className="font-display text-3xl font-semibold sm:text-4xl">Video Studio</h1>
+      <CreateVideo
+        history={history.data}
+        open={(id) => {
+          open(id);
+          void refresh();
+        }}
+        write={write}
+      />
+      <div ref={panel} className="scroll-mt-16 space-y-4">
+        {jobId && (detail.isPending || status.isPending) && (
+          <p role="status">
+            <ProgressIcon /> Loading video job…
+          </p>
+        )}
+        {detail.isError && (
+          <p role="alert" className="text-destructive">
+            {detail.error.message}
+          </p>
+        )}
+        {status.isError && (
+          <p role="alert" className="text-destructive">
+            {status.error.message}{" "}
+            <button type="button" className="underline" onClick={() => void status.refetch()}>
+              Reconnect status
+            </button>
+          </p>
+        )}
+        {job && (
+          <ReviewVideo
+            key={job.id + ":" + job.archiveAssets?.video?.sha256}
+            job={job}
+            status={live}
+            focus={focus}
+            write={write}
+            refresh={refresh}
+          />
+        )}
+      </div>
+      <section
+        aria-label="Publishing history"
+        className="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold">Publishing history</h2>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              tab === "videos"
+                ? void history.refetch()
+                : void cache.invalidateQueries({ queryKey: [...studioKey, "article-posts"] })
+            }
+          >
+            Refresh history
+          </Button>
         </div>
-      </div>}
-      {generationMessage && <p role="status" className="text-sm text-muted-foreground">{generationMessage}</p>}
-      {generationError && <p role="alert" className="text-sm text-destructive">{generationError}</p>}
-    </section>
-    <section aria-labelledby="published-video-history" className="space-y-3 rounded-xl border bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="published-video-history" className="text-lg font-semibold">Published videos and delivery status</h2><span className="text-sm text-muted-foreground">{publishedCount} archived video{publishedCount === 1 ? "" : "s"}</span></div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-left text-sm"><thead><tr className="border-b text-muted-foreground"><th className="p-2">Article / video</th><th className="p-2">Archive</th>{platforms.map((platform) => <th key={platform.id} className="p-2">{platform.label}</th>)}</tr></thead>
-        <tbody>{rows.map((row) => { const isSelected = row.id === selectedId; const rowDetail = allDetails?.get(row.id); return <tr key={row.id} className={"border-b align-top " + (isSelected ? "bg-muted/50" : "")}><td className="p-2"><button type="button" className="text-left font-medium hover:underline" onClick={() => { setSelectedId(row.id); setPlayed(false); }}>{row.title}</button><span className="block text-xs text-muted-foreground">{new Date(row.createdAt).toLocaleString("en-IN")}{row.artifact ? " · " + row.artifact.duration.toFixed(1) + "s" : ""}</span></td><td className="p-2">{row.archiveStatus}</td>{platforms.map((platform) => { const publication = rowDetail ? platformPublication(rowDetail, platform) : undefined; return <td key={platform.id} className="p-2 capitalize"><span>{statusText(publication)}</span>{publication?.attemptCount ? <span className="block text-xs text-muted-foreground">Attempts: {publication.attemptCount}</span> : null}{publication?.lastError && <span className="block max-w-36 truncate text-xs text-destructive" title={publication.lastError}>{publication.lastError}</span>}{(publication?.postUrl ?? publication?.url) && <a className="block text-xs underline" href={publication.postUrl ?? publication.url ?? "#"} target="_blank" rel="noreferrer">Open post</a>}</td>; })}</tr>; })}</tbody></table></div>
-      {jobs.isPending && <p role="status" className="text-sm text-muted-foreground">Loading video history…</p>}
-      {jobs.isError && <p role="alert" className="text-sm text-destructive">{jobs.error.message}</p>}
-    </section>
-    {selected && <section className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,32rem)]">
-      <div className="space-y-4 rounded-xl border bg-card p-4"><div><h2 className="text-xl font-semibold">{selected.title}</h2><p className="text-sm text-muted-foreground">{selected.shortArticleUrl ?? selected.articleUrl ?? "Article link unavailable"}</p></div>
-        {selected.archiveStatus === "verified" ? <video className="max-h-[70vh] w-full rounded-lg bg-black" controls playsInline src={"/api/v2/editorial/videos/jobs/" + selected.id + "/preview"} onPlaying={() => setPlayed(true)} /> : <p className="rounded-lg border p-4 text-sm">The video must be verified in Nextcloud before it can be reviewed.</p>}
-        <p className="text-xs text-muted-foreground">{played ? "Preview reviewed. Platform approval is enabled." : "Play the saved video to enable approval."}</p></div>
-      <div className="space-y-4 rounded-xl border bg-card p-4"><h2 className="text-xl font-semibold">Review and publish</h2><div className="grid gap-2 sm:grid-cols-2">{platforms.map((platform) => { const publication = platformPublication(selected, platform); const failed = publication?.status === "failed"; return <label key={platform.id} className="flex items-center gap-2 rounded-md border p-2 text-sm"><input type="checkbox" checked={selectedPlatforms.includes(platform.id)} disabled={Boolean(publication && !failed)} onChange={() => togglePlatform(platform.id)} /><span className="min-w-0 flex-1"><span className="block font-medium">{platform.label}</span><span className="block capitalize text-muted-foreground">{statusText(publication)}</span>{publication?.lastError && <span className="block truncate text-xs text-destructive">{publication.lastError}</span>}</span></label>; })}</div>
-        <div className="rounded-lg border bg-muted/30 p-3 text-sm"><p className="font-medium">Platform previews</p>{selectedPlatforms.length ? selectedPlatforms.map((platform) => <div key={platform} className="mt-2 rounded-md border bg-background p-2"><p className="font-medium">{platforms.find((item) => item.id === platform)?.label}</p><p className="whitespace-pre-wrap break-words text-muted-foreground">{platformPreview(selected, platform)}</p></div>) : <p className="mt-1 text-muted-foreground">Select platforms to preview their posts.</p>}</div>
-        {platforms.some((platform) => platformPublication(selected, platform)?.status === "failed") && <div className="space-y-2 rounded-lg border border-destructive/40 p-3 text-sm"><p className="font-medium text-destructive">Failed destinations</p>{platforms.filter((platform) => platformPublication(selected, platform)?.status === "failed").map((platform) => <div key={platform.id} className="flex items-center justify-between gap-2"><span>{platform.label} · Attempts: {platformPublication(selected, platform)?.attemptCount ?? 0}</span><Button size="sm" variant="outline" onClick={() => void retry(platform.id)}>Retry</Button></div>)}</div>}
-        <Button disabled={!played || !selectedPlatforms.length || publishing} onClick={() => void publish()}>{publishing ? "Publishing selected platforms…" : "Approve and publish selected"}</Button>
-        {publishing && <p role="status" className="text-sm text-muted-foreground">Validating the archive, queueing each approved destination, and recording receipts…</p>}
-        {Object.keys(progress).length > 0 && <ul aria-label="Publishing progress" className="space-y-1 text-sm">{Object.entries(progress).map(([platform, state]) => <li key={platform} className="flex justify-between rounded border px-2 py-1"><span>{platforms.find((item) => item.id === platform)?.label}</span><span className={state === "Failed" ? "text-destructive" : "text-muted-foreground"}>{state}{state === "Validating" || state === "Queueing" ? " …" : ""}</span></li>)}</ul>}
-      </div></section>}
-  </main>;
+        <div className="flex gap-2" aria-label="Publishing history view">
+          <Button
+            variant={tab === "videos" ? "secondary" : "ghost"}
+            aria-pressed={tab === "videos"}
+            onClick={() => setTab("videos")}
+          >
+            Video deliveries
+          </Button>
+          <Button
+            variant={tab === "articles" ? "secondary" : "ghost"}
+            aria-pressed={tab === "articles"}
+            onClick={() => setTab("articles")}
+          >
+            Article posts
+          </Button>
+        </div>
+        {tab === "videos" ? (
+          <VideoHistory
+            history={history}
+            params={params}
+            onParams={setParams}
+            open={open}
+            jobId={jobId}
+          />
+        ) : (
+          <ArticlePostingHistory />
+        )}
+      </section>
+    </main>
+  );
 }
