@@ -1,8 +1,18 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createAdminRouter } from "./router";
+
+beforeEach(() => {
+  if (!globalThis.ResizeObserver) {
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+});
 
 const base = "/api/v2/editorial/videos";
 const articleId = "5f7791b7-820a-4b7f-b58b-61910e058f3f";
@@ -469,7 +479,7 @@ it("aborts a running video and regenerates the same article with revised options
   fireEvent.click(regen);
   const create = await screen.findByRole("region", { name: "Create a video" });
   fireEvent.change(within(create).getByLabelText("Audio speed"), { target: { value: "1.3" } });
-  expect(within(create).getByLabelText("Audio speed")).toHaveValue("1.3");
+  expect(within(create).getByLabelText("Audio speed")).toHaveValue(1.3);
   fireEvent.change(within(create).getByLabelText("Narration voice"), {
     target: { value: "bella" },
   });
@@ -484,3 +494,230 @@ it("aborts a running video and regenerates the same article with revised options
   expect(fetch.mock.calls.filter(([path]) => path.endsWith("/abort"))).toHaveLength(1);
   expect(fetch.mock.calls.some(([path]) => path.endsWith("/approve"))).toBe(false);
 });
+
+it("verifies Video Studio 2.0 E2E: history 9-dot matrix, create slider, single playback unlock for ReelCast, AI copy regen, logs popover, and IST presets", async () => {
+  const manifestSha256 = "e".repeat(64);
+  const history = {
+    data: [
+      {
+        id: jobId,
+        title,
+        articleUrl,
+        imageUrl: "https://example.test/art.jpg",
+        archiveStatus: "verified",
+        status: "completed",
+        voice: "michael",
+        duration: 59,
+        createdAt: "2026-12-13T10:00:00Z",
+        deliveries: [
+          {
+            destination: "telegram",
+            status: "sent",
+            postUrl: "https://t.me/fixture/123",
+            attemptCount: 1,
+            updatedAt: "2026-12-13T10:05:00Z",
+            lastError: null,
+            history: [
+              {
+                id: "evt-1",
+                stage: "sent",
+                attempt: 1,
+                error: null,
+                at: "2026-12-13T10:05:00Z",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    nextCursor: null,
+    voices: [{ id: "michael", label: "Michael" }],
+    defaultVoice: "michael",
+    enabled: true,
+    archiveEnabled: true,
+  };
+  const eligibility = {
+    eligible: true,
+    reason: null,
+    maxBytes: 50000000,
+    minSeconds: 0,
+    maxSeconds: 180,
+  };
+  const job = {
+    id: jobId,
+    title,
+    articleId,
+    voice: "michael",
+    articleUrl,
+    shortArticleUrl,
+    artifact: { duration: 59, bytes: 1000 },
+    archiveAssets: { video: { sha256: archiveSha256 }, manifest: { sha256: manifestSha256 } },
+    telegram: { enabled: true },
+    telegramChannel: { channel: "@fixture", title: "Fixture channel" },
+    metaReels: [
+      { destination: "facebook", enabled: true, accountId: "1234" },
+      { destination: "instagram", enabled: true, accountId: "2345" },
+    ],
+    eligibility: {
+      reelcast: eligibility,
+      telegram: eligibility,
+      facebook: eligibility,
+      instagram: eligibility,
+      threads: eligibility,
+      youtube: eligibility,
+    },
+    reelcast: {
+      title,
+      summary: "Marvel film pre-sales summary",
+      articleUrl,
+      activeJobId: null,
+      enabled: true,
+      publication: null,
+    },
+    youtubeTest: {
+      enabled: true,
+      channelId: "UC" + "a".repeat(22),
+      manifestSha256,
+      draft: {
+        title: "Doomsday pre-sales",
+        description: "Read the story",
+        tags: ["Marvel"],
+        categoryId: "24",
+      },
+    },
+    socialUploads: [
+      {
+        destination: "threads",
+        target: "123",
+        accountLabel: "123",
+        enabled: true,
+        draft: { message: "Doomsday on Threads", detail: "Marvel" },
+        limits: { message: 500, detail: 50 },
+      },
+    ],
+    socialMetadata: {
+      enabled: true,
+      status: "ready",
+      lastError: null,
+      drafts: {
+        telegram: { caption: "Doomsday pre-sales", hashtags: ["#Doomsday"] },
+        instagram: { text: "Film update" },
+        facebook: { text: "Marvel advance booking" },
+      },
+    },
+  };
+  let reelcastApproved = false;
+  let aiRegenerated = false;
+
+  const fetch = vi.fn(async (path: string, request?: RequestInit) => {
+    if (path === "/api/session")
+      return Response.json({ authenticated: true, csrf: "studio-fixture" });
+    if (path.startsWith(base + "/studio/history?")) return Response.json(history);
+    if (path.startsWith(base + "/articles?"))
+      return Response.json({
+        data: [
+          {
+            articleId,
+            title,
+            publisher: "Fixture news",
+            articleUrl,
+            imageUrl: "https://example.test/art.jpg",
+          },
+        ],
+      });
+    if (path === base + "/jobs/" + jobId + "?studio=1") return Response.json({ data: job });
+    if (path === base + "/jobs/" + jobId + "/reelcast/preview/transcript")
+      return Response.json({ data: "Hello world transcript." });
+    if (path === base + "/studio/" + jobId + "/status")
+      return Response.json({
+        data: {
+          id: jobId,
+          active: false,
+          status: "completed",
+          stage: "validation",
+          archiveStatus: "verified",
+          attemptCount: 1,
+          metadataStatus: "ready",
+          siteStatus: reelcastApproved ? "queued" : null,
+          deliveries: history.data[0].deliveries,
+        },
+      });
+    if (path === base + "/jobs/" + jobId + "/social-metadata" && request?.method === "POST") {
+      aiRegenerated = true;
+      return Response.json({ data: { status: "queued" } }, { status: 202 });
+    }
+    if (path === base + "/jobs/" + jobId + "/reelcast/approve" && request?.method === "POST") {
+      reelcastApproved = true;
+      return Response.json(
+        { data: { requestId: "req-1", status: "queued", lastError: null } },
+        { status: 202 },
+      );
+    }
+    throw new Error("Unexpected API path " + path);
+  });
+  vi.stubGlobal("fetch", fetch);
+
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createAdminRouter(
+    createMemoryHistory({ initialEntries: ["/v2/editorial/studio"] }),
+  );
+  render(
+    <QueryClientProvider client={cache}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+
+  // 1. Verify Create form live search, recent video badge, and audio speed slider/presets
+  fireEvent.change(await screen.findByRole("searchbox", { name: "Search articles" }), {
+    target: { value: articleUrl },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Search articles" }));
+  const articleBtn = await screen.findByRole("button", { name: /Fixture news/ });
+  expect(within(articleBtn).getByText("1 recent video")).toBeVisible();
+  fireEvent.click(articleBtn);
+  expect(screen.getByRole("slider")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "1.20x" }));
+  expect(screen.getByLabelText("Audio speed")).toHaveValue(1.2);
+
+  // 2. Switch to Queue & History tab, verify 9-dot matrix, and open job in Workspace
+  const historyTab = screen.getByRole("tab", { name: /Queue & History/ });
+  fireEvent.mouseDown(historyTab, { button: 0 });
+  fireEvent.click(historyTab);
+  expect(await screen.findByLabelText("Platform delivery statuses")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Open Studio" }));
+
+  // 3. Verify Workspace left column: Transcript & Captions tabs + Single Playback Gate
+  const review = await screen.findByRole("region", { name: "Video review" });
+  expect(await within(review).findByText("Hello world transcript.")).toBeVisible();
+  const captionsTab = within(review).getByRole("tab", { name: "Captions (.vtt)" });
+  fireEvent.mouseDown(captionsTab, { button: 0 });
+  fireEvent.click(captionsTab);
+  expect(await within(review).findByRole("link", { name: /Download captions\.vtt/ })).toBeVisible();
+
+  // Play video once -> unlocks BOTH ReelCast site publishing and Social publishing
+  fireEvent.playing(within(review).getByLabelText("Saved video preview"));
+  expect(await within(review).findByText(/Watched & unlocked for publishing/)).toBeVisible();
+
+  const reelcast = screen.getByRole("region", { name: "Publish on ReelCast" });
+  const rcCheck = within(reelcast).getByRole("checkbox");
+  expect(rcCheck).toBeEnabled();
+  fireEvent.click(rcCheck);
+  fireEvent.click(within(reelcast).getByRole("button", { name: /Approve & publish on ReelCast/ }));
+  await waitFor(() => expect(reelcastApproved).toBe(true));
+
+  // 4. Verify Unified Matrix: Logs popover, Quick-Select, Schedule Presets, AI Draft Ready & Regen
+  const social = screen.getByRole("region", { name: "Social platform previews" });
+  fireEvent.click(within(social).getByRole("button", { name: "View Logs (1)" }));
+  expect(await screen.findByText("Stage & attempt logs")).toBeVisible();
+
+  fireEvent.click(within(social).getByRole("button", { name: "Short-form" }));
+  fireEvent.click(within(social).getByRole("button", { name: "Schedule" }));
+  fireEvent.click(within(social).getByRole("button", { name: "+1 hr" }));
+
+  const fbCard = within(social).getByRole("article", { name: "Facebook Reels preview" });
+  fireEvent.click(within(fbCard).getByRole("button", { name: /Edit/ }));
+  expect(within(fbCard).getByText("AI Draft Ready")).toBeVisible();
+  expect(within(fbCard).getByLabelText("Facebook Reels length meter")).toBeVisible();
+  fireEvent.click(within(fbCard).getByRole("button", { name: "Regenerate AI Copy" }));
+  await waitFor(() => expect(aiRegenerated).toBe(true));
+}, 15000);

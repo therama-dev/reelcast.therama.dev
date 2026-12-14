@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ArticleVideoPlayer } from "@/components/ArticleVideoPlayer";
 import { useAdminSession } from "./AdminSession";
 import { api } from "./queries";
@@ -186,15 +187,16 @@ export function PublishOnReelCast({
             </div>
           )}
           <label className="flex items-start gap-2 text-xs">
-            <input
-              type="checkbox"
-              className="mt-0.5 size-4 accent-primary"
+            <Checkbox
+              className="mt-0.5"
               disabled={!effectivePlayed}
               checked={confirmed}
-              onChange={(event) => setConfirmed(event.target.checked)}
+              onCheckedChange={(checked) => setConfirmed(checked === true)}
             />
-            I reviewed playback, captions, and transcript and approve publishing this video on the
-            article.
+            <span>
+              I reviewed playback, captions, and transcript and approve publishing this video on the
+              article.
+            </span>
           </label>
           <Button
             size="sm"

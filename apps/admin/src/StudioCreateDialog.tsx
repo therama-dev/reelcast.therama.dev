@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import { api } from "./queries";
 import { canAbortGeneration } from "./studio-platforms";
 import { dateText, ProgressIcon, selectClass, studioKey, videoBase, type History } from "./StudioHistory";
@@ -288,6 +289,8 @@ export function CreateVideoForm({
         <div className="grid max-h-56 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
           {articles.data.data.map((item) => {
             const isSelected = article?.articleId === item.articleId;
+            const recentCount =
+              history?.data.filter((row) => row.articleUrl === item.articleUrl).length ?? 0;
             return (
               <button
                 key={item.articleId}
@@ -320,6 +323,11 @@ export function CreateVideoForm({
                     <Badge variant="outline" className="text-[11px]">
                       {item.publisher}
                     </Badge>
+                    {recentCount > 0 && (
+                      <Badge variant="secondary" className="text-[11px]">
+                        {recentCount} {recentCount === 1 ? "recent video" : "recent videos"}
+                      </Badge>
+                    )}
                     {!item.imageUrl && (
                       <Badge variant="secondary" className="text-[11px]">
                         Custom image required
@@ -390,7 +398,7 @@ export function CreateVideoForm({
           </div>
 
           <div className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-3">
               <label className="grid gap-1 text-sm font-medium">
                 Narration voice
                 <select
@@ -407,25 +415,62 @@ export function CreateVideoForm({
                 </select>
               </label>
 
-              <label className="grid gap-1 text-sm font-medium">
-                Audio speed
-                <select
-                  className={selectClass}
-                  value={String(audioSpeed)}
+              <div className="space-y-2 rounded-lg border bg-background p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="studio-audio-speed" className="text-sm font-medium">
+                    Audio speed
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      id="studio-audio-speed"
+                      aria-label="Audio speed"
+                      type="number"
+                      min={0.85}
+                      max={1.3}
+                      step={0.01}
+                      className="h-7 w-20 px-2 text-right text-xs font-medium"
+                      disabled={generate.isPending}
+                      value={audioSpeed}
+                      onChange={(event) => {
+                        const val = Number(event.target.value);
+                        if (Number.isFinite(val)) setAudioSpeed(Math.min(1.3, Math.max(0.85, val)));
+                      }}
+                    />
+                    <span className="text-xs text-muted-foreground">×</span>
+                  </div>
+                </div>
+                <Slider
+                  aria-label="Audio speed slider"
+                  min={0.85}
+                  max={1.3}
+                  step={0.01}
                   disabled={generate.isPending}
-                  onChange={(event) => setAudioSpeed(Number(event.target.value))}
-                >
-                  <option value="0.85">0.85x (Slower)</option>
-                  <option value="0.94">0.94x (Default)</option>
-                  <option value="1">1.00x (Normal)</option>
-                  <option value="1.1">1.10x (Brisk)</option>
-                  <option value="1.2">1.20x (Fast)</option>
-                  <option value="1.3">1.30x (Faster)</option>
-                  {![0.85, 0.94, 1, 1.1, 1.2, 1.3].includes(audioSpeed) && (
-                    <option value={audioSpeed}>{audioSpeed.toFixed(2)}x</option>
-                  )}
-                </select>
-              </label>
+                  value={[audioSpeed]}
+                  onValueChange={([val]) => {
+                    if (val != null) setAudioSpeed(Number(val.toFixed(2)));
+                  }}
+                />
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <div className="flex flex-wrap gap-1">
+                    {[0.85, 0.94, 1, 1.1, 1.2, 1.3].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        disabled={generate.isPending}
+                        onClick={() => setAudioSpeed(preset)}
+                        className={`rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors ${
+                          Math.abs(audioSpeed - preset) < 0.005
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {preset.toFixed(2)}x
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[11px] text-muted-foreground">180s narration cap</span>
+                </div>
+              </div>
             </div>
 
             <ImageDropzone key={article.articleId} onChange={setImage} compact />

@@ -28,7 +28,9 @@ import {
 import { Toaster, toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAdminSession } from "./AdminSession";
@@ -219,14 +221,15 @@ function InstagramScheduleHandoff({
         Schedule Instagram Reels in Meta Business Suite, then record the published post URL below.
       </p>
       <label className="flex items-start gap-2">
-        <input
-          type="checkbox"
-          className="mt-0.5 size-4 accent-primary"
+        <Checkbox
+          className="mt-0.5"
           disabled={!played}
           checked={ready}
-          onChange={(event) => setApproved(event.target.checked)}
+          onCheckedChange={(checked) => setApproved(checked === true)}
         />
-        I reviewed the video and approve this copy and ReelCast link for Instagram scheduling.
+        <span>
+          I reviewed the video and approve this copy and ReelCast link for Instagram scheduling.
+        </span>
       </label>
       <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded border bg-muted/30 p-2 font-sans">
         {copy}
@@ -313,6 +316,8 @@ function UnifiedDestinationCard({
   onUpdateEdit,
   onOpenInstagramSchedule,
   onRunDeliveryAction,
+  onRegenerateAiCopy,
+  regeneratingAi,
 }: {
   job: StudioJob;
   platform: Platform;
@@ -329,6 +334,8 @@ function UnifiedDestinationCard({
   onUpdateEdit: (edit: StudioEdit) => void;
   onOpenInstagramSchedule?: () => void;
   onRunDeliveryAction: (destination: Platform, action: DeliveryAction, value?: string) => void;
+  onRegenerateAiCopy?: () => void;
+  regeneratingAi?: boolean;
 }) {
   const [manual, setManual] = useState(initiallyManual);
   const [editingRetry, setEditingRetry] = useState(false);
@@ -392,13 +399,12 @@ function UnifiedDestinationCard({
       <div className="flex flex-wrap items-start justify-between gap-2 p-3.5">
         <div className="flex min-w-0 items-start gap-2.5">
           {!isStarted && (
-            <input
-              type="checkbox"
+            <Checkbox
               aria-label={checkboxLabel}
-              className="mt-1 size-4 shrink-0 accent-primary"
+              className="mt-1 shrink-0"
               disabled={disabled || Boolean(draft.blocked)}
               checked={selected}
-              onChange={onToggleSelect}
+              onCheckedChange={() => onToggleSelect()}
             />
           )}
           <div className="min-w-0 space-y-0.5">
@@ -563,11 +569,53 @@ function UnifiedDestinationCard({
                 />
               )}
 
-              <div className="rounded-md border bg-background p-2.5 text-xs">
-                <p className="mb-1 font-medium text-muted-foreground">
-                  Post preview · {draft.size}/{draft.max} {unit}
-                </p>
-                <p className="whitespace-pre-wrap break-words">{draft.preview}</p>
+              <div className="space-y-1.5 rounded-md border bg-background p-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-muted-foreground">
+                      Post preview · {draft.size}/{draft.max} {unit}
+                    </span>
+                    {job.socialMetadata?.status === "ready" && (
+                      <Badge
+                        variant="secondary"
+                        className="bg-indigo-500/10 text-[10px] text-indigo-700 dark:text-indigo-300"
+                      >
+                        AI Draft Ready
+                      </Badge>
+                    )}
+                  </div>
+                  {job.socialMetadata?.enabled && onRegenerateAiCopy && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2 text-[11px]"
+                      disabled={regeneratingAi}
+                      onClick={onRegenerateAiCopy}
+                    >
+                      <Sparkles className="mr-1 size-3" aria-hidden="true" />
+                      Regenerate AI Copy
+                    </Button>
+                  )}
+                </div>
+                {draft.max > 0 && (
+                  <div
+                    className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                    aria-label={`${platforms[platform]} length meter`}
+                  >
+                    <div
+                      className={`h-full transition-all ${
+                        draft.size > draft.max
+                          ? "bg-destructive"
+                          : draft.size / draft.max > 0.85
+                            ? "bg-amber-500"
+                            : "bg-emerald-500"
+                      }`}
+                      style={{ width: `${Math.min(100, Math.round((draft.size / draft.max) * 100))}%` }}
+                    />
+                  </div>
+                )}
+                <p className="whitespace-pre-wrap break-words pt-0.5">{draft.preview}</p>
               </div>
               {!draft.valid && (
                 <p className="text-xs text-destructive">Check required fields and limits.</p>
@@ -583,20 +631,25 @@ function UnifiedDestinationCard({
           {delivery && <DeliverySummary delivery={delivery} />}
 
           {delivery?.history?.length ? (
-            <details className="text-xs">
-              <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">
-                Stage and attempt history ({delivery.history.length})
-              </summary>
-              <ul className="mt-1.5 space-y-1 border-l pl-2.5 text-muted-foreground">
-                {delivery.history.map((item) => (
-                  <li key={item.id}>
-                    {dateText(item.at)} IST · {stageText[item.stage] ?? item.stage}
-                    {item.attempt ? ` · Attempt ${item.attempt}` : ""}
-                    {item.error ? ` · ${item.error}` : ""}
-                  </li>
-                ))}
-              </ul>
-            </details>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs">
+                  View Logs ({delivery.history.length})
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-80 space-y-2 p-3 text-xs">
+                <p className="font-semibold">Stage &amp; attempt logs</p>
+                <ul className="max-h-56 space-y-1.5 overflow-auto border-l pl-2.5 text-muted-foreground">
+                  {delivery.history.map((item) => (
+                    <li key={item.id}>
+                      {dateText(item.at)} IST · {stageText[item.stage] ?? item.stage}
+                      {item.attempt ? ` · Attempt ${item.attempt}` : ""}
+                      {item.error ? ` · ${item.error}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              </PopoverContent>
+            </Popover>
           ) : null}
 
           {delivery?.status === "scheduled" && (
@@ -745,13 +798,12 @@ function UnifiedDestinationCard({
                     {appendLink(retryText.trim(), job.shortArticleUrl ?? "")}
                   </p>
                   <label className="flex items-start gap-2 text-xs">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 size-4 accent-primary"
+                    <Checkbox
+                      className="mt-0.5"
                       checked={confirmed}
-                      onChange={(event) => setConfirmed(event.target.checked)}
+                      onCheckedChange={(checked) => setConfirmed(checked === true)}
                     />
-                    I approve sending this revised copy.
+                    <span>I approve sending this revised copy.</span>
                   </label>
                   <Button
                     size="sm"
@@ -821,14 +873,15 @@ function UnifiedDestinationCard({
                     />
                   </label>
                   <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 size-4 accent-primary"
+                    <Checkbox
+                      className="mt-0.5"
                       checked={confirmed}
-                      onChange={(event) => setConfirmed(event.target.checked)}
+                      onCheckedChange={(checked) => setConfirmed(checked === true)}
                     />
-                    I checked that the post is live on the intended account with this video and
-                    ReelCast article link.
+                    <span>
+                      I checked that the post is live on the intended account with this video and
+                      ReelCast article link.
+                    </span>
                   </label>
                   <Button
                     size="sm"
@@ -1236,15 +1289,58 @@ function ReviewVideo({
             </div>
 
             {transcript.data && (
-              <details className="rounded-lg border bg-muted/20 p-3 text-xs">
-                <summary className="flex cursor-pointer items-center gap-1.5 font-medium">
-                  <FileText className="size-3.5" aria-hidden="true" />
-                  English transcript
-                </summary>
-                <p className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap leading-relaxed text-muted-foreground">
-                  {transcript.data.data}
-                </p>
-              </details>
+              <Tabs defaultValue="transcript" className="rounded-lg border bg-muted/20 p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <TabsList className="h-7">
+                    <TabsTrigger value="transcript" className="h-5 gap-1 px-2 text-[11px]">
+                      <FileText className="size-3" aria-hidden="true" />
+                      Transcript
+                    </TabsTrigger>
+                    {job.archiveAssets?.manifest && (
+                      <TabsTrigger value="captions" className="h-5 px-2 text-[11px]">
+                        Captions (.vtt)
+                      </TabsTrigger>
+                    )}
+                  </TabsList>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 text-[11px] text-muted-foreground underline hover:text-foreground"
+                    onClick={() =>
+                      void navigator.clipboard
+                        .writeText(transcript.data.data)
+                        .then(() => toast.success("Transcript copied."))
+                        .catch(() => toast.error("Could not copy transcript."))
+                    }
+                  >
+                    <Copy className="size-3" aria-hidden="true" /> Copy
+                  </button>
+                </div>
+                <TabsContent value="transcript" className="mt-2">
+                  <p className="max-h-44 overflow-auto whitespace-pre-wrap leading-relaxed text-muted-foreground">
+                    {transcript.data.data}
+                  </p>
+                </TabsContent>
+                {job.archiveAssets?.manifest && (
+                  <TabsContent value="captions" className="mt-2 space-y-2">
+                    <p className="text-muted-foreground">
+                      Timed WebVTT captions are verified and attached to this video.
+                    </p>
+                    <a
+                      href={
+                        "/api/" +
+                        videoBase +
+                        "/jobs/" +
+                        encodeURIComponent(job.id) +
+                        "/reelcast/preview/captions.vtt"
+                      }
+                      download="captions.vtt"
+                      className="inline-flex items-center gap-1 underline"
+                    >
+                      <Download className="size-3" aria-hidden="true" /> Download captions.vtt
+                    </a>
+                  </TabsContent>
+                )}
+              </Tabs>
             )}
             {transcript.isError && (
               <p role="alert" className="text-xs text-destructive">
@@ -1510,6 +1606,13 @@ function ReviewVideo({
                         : undefined
                     }
                     onRunDeliveryAction={runDeliveryAction}
+                    onRegenerateAiCopy={() =>
+                      change.mutate({
+                        request: { path: "/jobs/" + job.id + "/social-metadata" },
+                        success: "AI social drafts queued.",
+                      })
+                    }
+                    regeneratingAi={change.isPending}
                   />
                 );
               })}
@@ -1525,15 +1628,16 @@ function ReviewVideo({
                   </p>
                 )}
                 <label className="flex items-start gap-2 text-xs">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 size-4 accent-primary"
+                  <Checkbox
+                    className="mt-0.5"
                     disabled={!canApprove || change.isPending}
                     checked={canApprove && signature === confirmed}
-                    onChange={(event) => setConfirmed(event.target.checked ? signature : "")}
+                    onCheckedChange={(checked) => setConfirmed(checked === true ? signature : "")}
                   />
-                  I reviewed the video and approve the displayed copy, account, and timing for each
-                  selected platform.
+                  <span>
+                    I reviewed the video and approve the displayed copy, account, and timing for
+                    each selected platform.
+                  </span>
                 </label>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-medium text-muted-foreground">
