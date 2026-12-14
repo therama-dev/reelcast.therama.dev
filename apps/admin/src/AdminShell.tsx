@@ -1,5 +1,5 @@
 import { Outlet } from "@tanstack/react-router";
-import { Activity, Search, Gauge, ScrollText, ListChecks, ArrowRight, ChartNoAxesCombined, CircuitBoard, Clapperboard, History, House, LayoutDashboard, LogOut, Menu, GitCompare, MessagesSquare, Network, Newspaper, PenLine, Rss, Star, Users, Video } from "lucide-react";
+import { Activity, Search, Gauge, ScrollText, ListChecks, ArrowRight, BarChart3, ChartNoAxesCombined, CircuitBoard, Clapperboard, History, House, LayoutDashboard, LogOut, Menu, GitCompare, MessagesSquare, Network, Newspaper, PenLine, Rss, Star, Users, Video } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -115,6 +115,11 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
       <ScrollText aria-hidden="true" className="size-4 shrink-0" /> Admin Audit Log
     </AdminLink>
   );
+  const apiInsights = (
+    <AdminLink to="/v2/system/api-insights" activeOptions={{ exact: true }} className={navLink}>
+      <BarChart3 aria-hidden="true" className="size-4 shrink-0" /> API Insights
+    </AdminLink>
+  );
   const legacy = (
     <AdminLink to="/legacy" className={navLink}>
       <History aria-hidden="true" className="size-4" /> Legacy admin
@@ -157,6 +162,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
         <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">System</p>
         {mobile ? <SheetClose asChild>{connectivity}</SheetClose> : connectivity}
         {mobile ? <SheetClose asChild>{diagnostics}</SheetClose> : diagnostics}
+        {mobile ? <SheetClose asChild>{apiInsights}</SheetClose> : apiInsights}
         {mobile ? <SheetClose asChild>{adminAudit}</SheetClose> : adminAudit}
       </div>
       <div className="mt-auto border-t pt-3">
