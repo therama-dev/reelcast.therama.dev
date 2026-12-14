@@ -203,12 +203,24 @@ export type IndiaLeaderboardEntry = {
   totalNet: number;
   shows: number;
   theatres: number;
+  hasDetails?: boolean;
+};
+
+export type IndiaBoxOfficeQuota = {
+  unitsRemainingMonth: number | null;
+  unitsLimitMonth: number | null;
+  unitsResetAt: string | null;
+  daysRemaining: number | null;
+  chartsReserveUnits: number | null;
+  chartsAllowed: boolean;
+  detailsFetchAllowed: boolean;
 };
 
 export type IndiaLeaderboardResponse = {
   asOf: string | null;
   currency: "INR";
   totalCount: number;
+  quota?: IndiaBoxOfficeQuota;
   entries: IndiaLeaderboardEntry[];
 };
 

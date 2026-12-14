@@ -45,6 +45,11 @@ export function IndiaBoxOfficeWidgets() {
             </div>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Daily India collections in INR · Click any title for full run breakdown
+              {leaderboard?.quota?.detailsFetchAllowed === false && (
+                <span className="ml-2 text-amber-400">
+                  (Uncached titles paused to preserve monthly API quota)
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -77,11 +82,18 @@ export function IndiaBoxOfficeWidgets() {
                 {visibleEntries.map((entry) => {
                   const barPct = Math.max(8, Math.round((entry.todayGross / maxTodayGross) * 100));
                   const dotClass = (entry.language && LANGUAGE_DOT[entry.language]) || "bg-muted-foreground";
+                  const canOpen = entry.hasDetails !== false || (leaderboard?.quota?.detailsFetchAllowed ?? true);
                   return (
                     <tr
                       key={entry.cpid}
-                      onClick={() => setSelectedCpid(entry.cpid)}
-                      className="group cursor-pointer transition-colors hover:bg-muted/40"
+                      onClick={() => {
+                        if (canOpen) setSelectedCpid(entry.cpid);
+                      }}
+                      title={canOpen ? undefined : "Details paused to preserve monthly API quota"}
+                      className={cn(
+                        "group transition-colors",
+                        canOpen ? "cursor-pointer hover:bg-muted/40" : "cursor-not-allowed opacity-70",
+                      )}
                     >
                       <td className="px-3 py-2.5 font-semibold tabular-nums sm:px-4">
                         <div className="leading-tight">{entry.rank}</div>
@@ -170,7 +182,9 @@ export function IndiaBoxOfficeWidgets() {
                       <td className="px-3 py-2.5 text-right font-semibold tabular-nums sm:px-4">
                         <span className="inline-flex items-center gap-1">
                           {formatInrCr(entry.totalGross)}
-                          <ChevronRight className="size-3.5 text-muted-foreground opacity-60 group-hover:opacity-100" />
+                          {canOpen && (
+                            <ChevronRight className="size-3.5 text-muted-foreground opacity-60 group-hover:opacity-100" />
+                          )}
                         </span>
                       </td>
                     </tr>
