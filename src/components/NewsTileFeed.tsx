@@ -16,6 +16,7 @@ import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { ArticleImage } from "@/components/ArticleImage";
+import { PostReactions } from "@/components/PostReactions";
 import { domainOf, SourceFavicon } from "@/components/NewsCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -193,56 +194,59 @@ export function FeaturedCarousel({ stories, preview = false }: { stories: Announ
     <section
       aria-label={stories.every(isFeaturedArticle) ? "Featured stories" : "News spotlight"}
       aria-roledescription="carousel"
-      className="group relative min-h-[300px] overflow-hidden rounded-xl border bg-card sm:col-span-2 sm:min-h-[340px]"
+      className="group overflow-hidden rounded-xl border bg-card sm:col-span-2"
     >
-      {preview ? <div className={frameClass}>{hero}</div>
-        : <StoryLink item={story} className={frameClass} aria-label={story.title}>{hero}</StoryLink>}
+      <div className="relative min-h-[300px] overflow-hidden sm:min-h-[340px]">
+        {preview ? <div className={frameClass}>{hero}</div>
+          : <StoryLink item={story} className={frameClass} aria-label={story.title}>{hero}</StoryLink>}
 
-      {stories.length > 1 && (
-        <>
-          <button
-            type="button"
-            title="Previous story"
-            aria-label="Previous story"
-            onClick={() => setIndex((i) => (i - 1 + stories.length) % stories.length)}
-            className="absolute left-2 top-1/2 z-10 flex h-10 w-8 -translate-y-1/2 items-center justify-center rounded-md bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ChevronLeft className="size-5" />
-          </button>
-          <button
-            type="button"
-            title="Next story"
-            aria-label="Next story"
-            onClick={() => setIndex((i) => (i + 1) % stories.length)}
-            className="absolute right-2 top-1/2 z-10 flex h-10 w-8 -translate-y-1/2 items-center justify-center rounded-md bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ChevronRight className="size-5" />
-          </button>
+        {stories.length > 1 && (
+          <>
+            <button
+              type="button"
+              title="Previous story"
+              aria-label="Previous story"
+              onClick={() => setIndex((i) => (i - 1 + stories.length) % stories.length)}
+              className="absolute left-2 top-1/2 z-10 flex h-10 w-8 -translate-y-1/2 items-center justify-center rounded-md bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronLeft className="size-5" />
+            </button>
+            <button
+              type="button"
+              title="Next story"
+              aria-label="Next story"
+              onClick={() => setIndex((i) => (i + 1) % stories.length)}
+              className="absolute right-2 top-1/2 z-10 flex h-10 w-8 -translate-y-1/2 items-center justify-center rounded-md bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ChevronRight className="size-5" />
+            </button>
 
-          <div className="absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-1.5">
-            {stories.map((s, i) => (
-              <button
-                key={s.id}
-                type="button"
-                aria-label={`Show featured story ${i + 1}`}
-                aria-pressed={i === currentIndex}
-                onClick={() => setIndex(i)}
-                className="flex h-4 items-center justify-center rounded-full px-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                <span
-                  className={cn(
-                    "h-1.5 rounded-full bg-white transition-all",
-                    i === currentIndex ? "w-5" : "w-1.5 opacity-55 hover:opacity-80",
-                  )}
-                />
-              </button>
-            ))}
-          </div>
-          <span className="pointer-events-none absolute bottom-3 right-4 z-10 text-[11px] font-medium tabular-nums text-white/80">
-            {currentIndex + 1} / {stories.length}
-          </span>
-        </>
-      )}
+            <div className="absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-1.5">
+              {stories.map((s, i) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-label={`Show featured story ${i + 1}`}
+                  aria-pressed={i === currentIndex}
+                  onClick={() => setIndex(i)}
+                  className="flex h-4 items-center justify-center rounded-full px-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                >
+                  <span
+                    className={cn(
+                      "h-1.5 rounded-full bg-white transition-all",
+                      i === currentIndex ? "w-5" : "w-1.5 opacity-55 hover:opacity-80",
+                    )}
+                  />
+                </button>
+              ))}
+            </div>
+            <span className="pointer-events-none absolute bottom-3 right-4 z-10 text-[11px] font-medium tabular-nums text-white/80">
+              {currentIndex + 1} / {stories.length}
+            </span>
+          </>
+        )}
+      </div>
+      {!preview && <PostReactions key={story.id} articleId={story.id} className="m-2" />}
     </section>
   );
 }
@@ -295,6 +299,7 @@ export function TileCard({ item }: { item: Announcement }) {
           </div>
           <ArrowUpRight className="size-3.5 shrink-0 opacity-70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
         </div>
+        <PostReactions articleId={item.id} className="mt-2" />
       </div>
     </article>
   );
@@ -365,22 +370,24 @@ export function StoryWidget({
           <p className="py-6 text-sm text-muted-foreground">No stories available.</p>
         ) : (
           visible.map((story) => (
-            <StoryLink
-              key={story.id}
-              item={story}
-              className="block py-3 transition-colors hover:text-primary"
-            >
-              <PublisherLine item={story} />
-              {isFeaturedArticle(story) && <FeaturedBadge />}
-              <h3 className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug">
-                {story.title}
-              </h3>
-              {isEngaging && story.duplicate_count > 0 && (
-                <p className="mt-1 text-[11px] font-medium text-emerald-500">
-                  +{story.duplicate_count} more source{story.duplicate_count > 1 ? "s" : ""}
-                </p>
-              )}
-            </StoryLink>
+            <div key={story.id} className="py-3">
+              <StoryLink
+                item={story}
+                className="block transition-colors hover:text-primary"
+              >
+                <PublisherLine item={story} />
+                {isFeaturedArticle(story) && <FeaturedBadge />}
+                <h3 className="mt-1.5 line-clamp-2 text-[13px] font-semibold leading-snug">
+                  {story.title}
+                </h3>
+                {isEngaging && story.duplicate_count > 0 && (
+                  <p className="mt-1 text-[11px] font-medium text-emerald-500">
+                    +{story.duplicate_count} more source{story.duplicate_count > 1 ? "s" : ""}
+                  </p>
+                )}
+              </StoryLink>
+              <PostReactions articleId={story.id} className="mt-1" />
+            </div>
           ))
         )}
       </div>

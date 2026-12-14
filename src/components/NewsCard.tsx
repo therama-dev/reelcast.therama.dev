@@ -7,6 +7,7 @@ import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { Badge } from "@/components/ui/badge";
 import { ActorChip } from "@/components/ActorChip";
 import { ArticleImage } from "@/components/ArticleImage";
+import { PostReactions } from "@/components/PostReactions";
 import { isFeaturedArticle, type Announcement } from "@/lib/movies.types";
 import { cn } from "@/lib/utils";
 
@@ -166,6 +167,7 @@ export function NewsCard({ item }: { item: Announcement }) {
             )}
           </ul>
         )}
+        <PostReactions articleId={item.id} className="mt-2" />
       </div>
       <ArticleImage
         src={item.image_url}

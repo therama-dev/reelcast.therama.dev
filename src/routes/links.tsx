@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Calendar, Clapperboard, Film, Newspaper, Tv } from "lucide-react";
 import { ArticleImage } from "@/components/ArticleImage";
+import { PostReactions } from "@/components/PostReactions";
 import { Button } from "@/components/ui/button";
 import { announcementsInfiniteQuery, NEWS_DEFAULT_PER_PAGE } from "@/lib/queries";
 
@@ -71,34 +72,36 @@ function LinksPage() {
 
       <section aria-label="Recent stories" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {stories.map((item) => (
-          <Link
-            key={item.id}
-            to="/article/$id"
-            params={{ id: item.id }}
-            search={{ utm_source: "instagram", utm_medium: "bio" } as Record<string, string>}
-            className="group relative flex flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:bg-muted/40"
-          >
-            <div className="relative aspect-square overflow-hidden">
-              <ArticleImage
-                src={item.image_url}
-                fallbackSrc={item.fallback_image_url}
-                imageSource={item.image_source}
-                sourceUrl={item.source_url}
-                title={item.title}
-                className="h-full w-full rounded-none transition-transform duration-500 motion-safe:group-hover:scale-105"
-              />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-              <ArrowUpRight className="absolute right-2 top-2 size-4 text-white/80 opacity-0 transition-opacity group-hover:opacity-100" />
-              <div className="absolute inset-x-2.5 bottom-2.5">
-                <p className="text-[10px] font-medium text-white/75">
-                  {item.publisher || item.source_name}
-                </p>
-                <h2 className="mt-0.5 line-clamp-3 text-xs font-semibold leading-snug text-white">
-                  {item.title}
-                </h2>
+          <article key={item.id} className="overflow-hidden rounded-xl border bg-card">
+            <Link
+              to="/article/$id"
+              params={{ id: item.id }}
+              search={{ utm_source: "instagram", utm_medium: "bio" } as Record<string, string>}
+              className="group block transition-colors hover:bg-muted/40"
+            >
+              <div className="relative aspect-square overflow-hidden">
+                <ArticleImage
+                  src={item.image_url}
+                  fallbackSrc={item.fallback_image_url}
+                  imageSource={item.image_source}
+                  sourceUrl={item.source_url}
+                  title={item.title}
+                  className="h-full w-full rounded-none transition-transform duration-500 motion-safe:group-hover:scale-105"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+                <ArrowUpRight className="absolute right-2 top-2 size-4 text-white/80 opacity-0 transition-opacity group-hover:opacity-100" />
+                <div className="absolute inset-x-2.5 bottom-2.5">
+                  <p className="text-[10px] font-medium text-white/75">
+                    {item.publisher || item.source_name}
+                  </p>
+                  <h2 className="mt-0.5 line-clamp-3 text-xs font-semibold leading-snug text-white">
+                    {item.title}
+                  </h2>
+                </div>
               </div>
-            </div>
-          </Link>
+            </Link>
+            <PostReactions articleId={item.id} className="m-2" />
+          </article>
         ))}
       </section>
 

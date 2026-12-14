@@ -18,8 +18,8 @@ export default defineConfig(({ command, mode }) => {
   // Local dev only: make git-ignored admin secrets available to server functions. Production
   // credentials should be configured as server-side Worker secrets, never baked into the build.
   if (command === "serve") {
-    const adminEnv = loadEnv(mode, process.cwd(), "ADMIN_");
-    for (const [key, value] of Object.entries(adminEnv)) {
+    const localEnv = loadEnv(mode, process.cwd(), ["ADMIN_", "REELCAST_REACTIONS_SECRET"]);
+    for (const [key, value] of Object.entries(localEnv)) {
       if (!process.env[key]) process.env[key] = value;
     }
   }

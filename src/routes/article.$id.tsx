@@ -8,6 +8,7 @@ import { ArticleVideoPlayer } from "@/components/ArticleVideoPlayer";
 import { ArticleImage } from "@/components/ArticleImage";
 import { ImportedArticleSource } from "@/components/ImportedArticleSource";
 import { ArticleShareMenu } from "@/components/ArticleShareMenu";
+import { PostReactions } from "@/components/PostReactions";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { NewsCard } from "@/components/NewsCard";
 import { VideoEmbedFrame } from "@/components/VideoEmbedFrame";
@@ -101,15 +102,18 @@ function ArticlePage() {
                   </span>
                 )}
               </div>
+            </div>
+            <h1 className="font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
+              {article.title}
+            </h1>
+            <div className="mt-4 flex flex-wrap items-start justify-between gap-2">
+              <PostReactions key={article.id} articleId={article.id} surface="article" />
               <ArticleShareMenu
                 articleId={article.id}
                 title={article.title}
                 summary={article.ai.summary}
               />
             </div>
-            <h1 className="font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
-              {article.title}
-            </h1>
           </header>
 
           {articleVideo?.placement === "after-title" && player}

@@ -4,6 +4,7 @@ import { ExternalLink, Link2, RefreshCw, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { AdminLink } from "./AdminLink";
+import { useAdminSession } from "./AdminSession";
 import { ReportDateFilters, ReportPeriodLabel } from "./ReportDateFilters";
 import { api } from "./queries";
 import { completeDays } from "./report-period";
@@ -168,6 +169,7 @@ function buildParams(search: Record<string, string | undefined>, extra?: Record<
 }
 
 export function SocialPostPerformance() {
+  const { csrf } = useAdminSession();
   const search = socialPerformanceRoute.useSearch() as Record<string, string | undefined>;
   const navigate = useNavigate({ from: route });
   const queryClient = useQueryClient();
@@ -217,7 +219,7 @@ export function SocialPostPerformance() {
     mutationFn: () =>
       api("v2/analytics/social/performance/link", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-csrf-token": csrf },
         body: JSON.stringify(linkDraft),
       }),
     onSuccess: () => {
@@ -232,6 +234,7 @@ export function SocialPostPerformance() {
     mutationFn: () =>
       api("v2/analytics/social/performance/sync", {
         method: "POST",
+        headers: { "x-csrf-token": csrf },
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["social-performance-overview"] });

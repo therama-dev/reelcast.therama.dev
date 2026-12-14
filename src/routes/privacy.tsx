@@ -16,7 +16,7 @@ function PrivacyPage() {
       <h1 className="font-display text-3xl font-bold tracking-tight text-foreground">
         Privacy Policy
       </h1>
-      <p className="mt-2 text-sm text-muted-foreground">Last updated: December 9, 2026</p>
+      <p className="mt-2 text-sm text-muted-foreground">Last updated: December 14, 2026</p>
 
       <div className="mt-8 space-y-6 text-sm leading-relaxed text-muted-foreground">
         <section>
@@ -50,7 +50,23 @@ function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-base font-semibold text-foreground">3. Third-Party Services</h2>
+          <h2 className="text-base font-semibold text-foreground">3. Post reactions</h2>
+          <p className="mt-2">
+            When you react, Reelcast sets a first-party cookie to remember your choice in this
+            browser for up to one year. We use a pseudonymous identifier for reactions that is
+            separate from our visitor analytics. Other readers see public totals for Like,
+            Excited, Useful, and Wow. Only you can see your individual Dislike in that browser.
+            Reelcast may review Dislike feedback in aggregate.
+          </p>
+          <p className="mt-2">
+            You can change or remove your reaction on the post. We keep reaction-change history
+            for 90 days and the current reaction while the post exists or until you remove
+            it. Clearing the cookie removes this browser’s access to its past selections.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-base font-semibold text-foreground">4. Third-Party Services</h2>
           <p className="mt-2">
             Reelcast uses external sources for movie metadata, artwork, ratings, and news. If you
             open an external link or play an embedded trailer, the publisher or video provider may
@@ -60,7 +76,7 @@ function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-base font-semibold text-foreground">4. Advertising</h2>
+          <h2 className="text-base font-semibold text-foreground">5. Advertising</h2>
           <p className="mt-2">
             If Reelcast enables Google AdSense, Google and other advertising partners may place or
             read cookies, use web beacons, and process IP addresses or other identifiers to serve
@@ -85,7 +101,7 @@ function PrivacyPage() {
 
         <section>
           <h2 className="text-base font-semibold text-foreground">
-            5. Contact &amp; Data Requests
+            6. Contact &amp; Data Requests
           </h2>
           <p className="mt-2">
             If you have any questions about this Privacy Policy or wish to request deletion of any
