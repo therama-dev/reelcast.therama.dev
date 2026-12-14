@@ -218,6 +218,7 @@ export function VideoHistory({
             <option value="scheduled">Scheduled</option>
             <option value="sent">Published</option>
             <option value="failed">Failed</option>
+            <option value="cancelled">Aborted</option>
             <option value="unconfirmed">Needs confirmation</option>
           </select>
         </label>
@@ -290,9 +291,11 @@ export function VideoHistory({
                     <p className="text-xs font-normal">
                       {row.archiveStatus === "verified"
                         ? "Nextcloud verified"
-                        : row.status === "failed"
-                          ? "Generation failed"
-                          : "Archive " + row.archiveStatus}
+                        : row.status === "cancelled"
+                          ? "Generation aborted"
+                          : row.status === "failed"
+                            ? "Generation failed"
+                            : "Archive " + row.archiveStatus}
                     </p>
                     <a
                       href={row.articleUrl}

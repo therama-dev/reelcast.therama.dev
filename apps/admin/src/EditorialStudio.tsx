@@ -10,6 +10,7 @@ import { api } from "./queries";
 import { PublishOnReelCast } from "./PublishOnReelCast";
 import {
   appendLink,
+  canAbortGeneration,
   destinations,
   scheduleUtc,
   schedulablePlatforms,
@@ -60,6 +61,7 @@ type Status = {
 };
 type Write = { path: string; body?: object };
 type DeliveryAction = "retry" | "manual" | "reconcile" | "schedule" | "retry-later";
+type GenerationOptions = { article: Article; voice: string; audioSpeed: number };
 
 const staticRead = { refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
 const labels: Record<string, string> = {
@@ -132,15 +134,24 @@ function CreateVideo({
   history,
   open,
   write,
+  initial,
+  article,
+  setArticle,
+  abort,
+  aborting,
 }: {
   history?: History;
   open: (id: string) => void;
   write: <T>(request: Write) => Promise<T>;
+  initial?: GenerationOptions;
+  article?: Article;
+  setArticle: (article: Article) => void;
+  abort: (id: string) => void;
+  aborting: boolean;
 }) {
   const [search, setSearch] = useState({ q: "", offset: 0 });
-  const [article, setArticle] = useState<Article>();
-  const [voice, setVoice] = useState("");
-  const [audioSpeed, setAudioSpeed] = useState(0.94);
+  const [voice, setVoice] = useState(initial?.voice ?? "");
+  const [audioSpeed, setAudioSpeed] = useState(initial?.audioSpeed ?? 0.94);
   const [image, setImage] = useState<File>();
   const lastRequest = useRef<{ key: string; image?: File; id: string } | undefined>(undefined);
   const articles = useQuery({
@@ -166,6 +177,7 @@ function CreateVideo({
       ),
   });
   const active = versions.data?.data.find((row) => ["queued", "running"].includes(row.status));
+  const abortTarget = active ?? versions.data?.data.find(canAbortGeneration);
   const generate = useMutation({
     mutationFn: async () => {
       if (!article) throw new Error("Select an article.");
@@ -208,6 +220,7 @@ function CreateVideo({
           maxLength={2048}
           className="min-w-44 flex-1"
           placeholder="Article title, ID or URL"
+          defaultValue={initial?.article.articleUrl}
         />
         <Button type="submit" variant="secondary">
           Search articles
@@ -297,7 +310,9 @@ function CreateVideo({
                   >
                     {row.archiveStatus === "verified"
                       ? "Review saved video"
-                      : "Open " + row.status + " job"}{" "}
+                      : row.status === "cancelled"
+                        ? "View aborted job"
+                        : "Open " + row.status + " job"}{" "}
                     · {dateText(row.createdAt)} IST
                   </Button>
                 ))}
@@ -335,27 +350,42 @@ function CreateVideo({
                   <option value="1.1">1.10x (Brisk)</option>
                   <option value="1.2">1.20x (Fast)</option>
                   <option value="1.3">1.30x (Faster)</option>
+                  {![0.85, 0.94, 1, 1.1, 1.2, 1.3].includes(audioSpeed) && (
+                    <option value={audioSpeed}>{audioSpeed.toFixed(2)}x</option>
+                  )}
                 </select>
               </label>
             </div>
             <ImageInput key={article.articleId} onChange={setImage} />
-            <Button
-              disabled={
-                !history?.enabled ||
-                (!article.imageUrl && !image) ||
-                generate.isPending ||
-                Boolean(active)
-              }
-              onClick={() => generate.mutate()}
-            >
-              {generate.isPending ? (
-                <>
-                  <ProgressIcon /> Queueing video…
-                </>
-              ) : (
-                "Generate video in Studio"
+            <div className="flex flex-wrap gap-2">
+              <Button
+                disabled={
+                  !history?.enabled ||
+                  (!article.imageUrl && !image) ||
+                  generate.isPending ||
+                  aborting ||
+                  Boolean(active)
+                }
+                onClick={() => generate.mutate()}
+              >
+                {generate.isPending ? (
+                  <>
+                    <ProgressIcon /> Queueing video…
+                  </>
+                ) : (
+                  "Generate video in Studio"
+                )}
+              </Button>
+              {abortTarget && (
+                <Button
+                  variant="outline"
+                  disabled={aborting || generate.isPending}
+                  onClick={() => abort(abortTarget.id)}
+                >
+                  {aborting ? "Aborting…" : "Abort generation"}
+                </Button>
               )}
-            </Button>
+            </div>
             {history && !history.enabled && <p className="text-sm">Video generation is paused.</p>}
             {generate.isError && (
               <p role="alert" className="text-sm text-destructive">
@@ -836,12 +866,20 @@ function ReviewVideo({
   focus,
   write,
   refresh,
+  abort,
+  aborting,
+  editOptions,
+  loadingOptions,
 }: {
   job: StudioJob;
   status: Status | undefined;
   focus?: Platform;
   write: <T>(request: Write) => Promise<T>;
   refresh: () => Promise<unknown>;
+  abort: (id: string) => void;
+  aborting: boolean;
+  editOptions: () => void;
+  loadingOptions: boolean;
 }) {
   const [played, setPlayed] = useState(false);
   const [playError, setPlayError] = useState(false);
@@ -1000,13 +1038,15 @@ function ReviewVideo({
               ? (labels[status.stage] ?? status.stage)
               : status.status === "queued"
                 ? "Waiting for the video worker"
-                : status.status === "failed"
-                  ? "Video generation failed"
-                  : status.archiveStatus === "verified"
-                    ? "Verified in Nextcloud"
-                    : status.archiveStatus === "failed"
-                      ? "Nextcloud archive failed"
-                      : "Saving and verifying in Nextcloud"}
+                : status.status === "cancelled"
+                  ? "Generation aborted"
+                  : status.status === "failed"
+                    ? "Video generation failed"
+                    : status.archiveStatus === "verified"
+                      ? "Verified in Nextcloud"
+                      : status.archiveStatus === "failed"
+                        ? "Nextcloud archive failed"
+                        : "Saving and verifying in Nextcloud"}
             {status.attemptCount > 0 && " · Render attempt " + status.attemptCount}
             {status.updatedAt && (
               <span className="block text-xs text-muted-foreground">
@@ -1014,6 +1054,16 @@ function ReviewVideo({
               </span>
             )}
           </div>
+        )}
+        {status && canAbortGeneration(status) && (
+          <Button variant="outline" disabled={aborting} onClick={() => abort(job.id)}>
+            {aborting ? "Aborting…" : "Abort generation"}
+          </Button>
+        )}
+        {status?.status === "cancelled" && (
+          <Button variant="outline" disabled={loadingOptions} onClick={editOptions}>
+            Change options and regenerate
+          </Button>
         )}
         {(status?.lastError || status?.archiveError) && (
           <p role="alert" className="text-sm text-destructive">
@@ -1324,6 +1374,11 @@ export function EditorialStudio() {
   const [focus, setFocus] = useState<Platform>();
   const [params, setParams] = useState(new URLSearchParams());
   const [tab, setTab] = useState<"videos" | "articles">("videos");
+  const [generationArticle, setGenerationArticle] = useState<Article>();
+  const [generationOptions, setGenerationOptions] = useState<
+    GenerationOptions & { revision: number }
+  >();
+  const createPanel = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const history = useQuery({
     queryKey: [...studioKey, "history", params.toString()],
@@ -1409,6 +1464,33 @@ export function EditorialStudio() {
       body: body ? JSON.stringify(body) : undefined,
     });
   }
+  const stopGeneration = useMutation({
+    mutationFn: (id: string) => write({ path: "/studio/" + id + "/abort" }),
+    onSuccess: async () => {
+      toast.success("Generation aborted. You can change the options and generate a new version.");
+      await refresh();
+    },
+    onError: (error) => {
+      toast.error(error.message);
+      void refresh();
+    },
+  });
+  const loadGenerationOptions = useMutation({
+    mutationFn: async (job: StudioJob): Promise<GenerationOptions> => {
+      const result = await api<{ data: Article[] }>(
+        videoBase + "/articles?" + new URLSearchParams({ q: job.articleId }),
+      );
+      const article = result.data.find((item) => item.articleId === job.articleId);
+      if (!article) throw new Error("This article is no longer available for video generation.");
+      return { article, voice: job.voice, audioSpeed: job.audioSpeed ?? 0.94 };
+    },
+    onSuccess: (options) => {
+      setGenerationArticle(options.article);
+      setGenerationOptions((current) => ({ ...options, revision: (current?.revision ?? 0) + 1 }));
+      createPanel.current?.scrollIntoView?.({ block: "start" });
+    },
+    onError: (error) => toast.error(error.message),
+  });
   function open(id: string, platform?: Platform) {
     setFocus(platform);
     void navigate({ href: "/v2/editorial/studio?job=" + encodeURIComponent(id), replace: true });
@@ -1419,14 +1501,22 @@ export function EditorialStudio() {
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6">
       <Toaster richColors closeButton />
       <h1 className="font-display text-3xl font-semibold sm:text-4xl">Video Studio</h1>
-      <CreateVideo
-        history={history.data}
-        open={(id) => {
-          open(id);
-          void refresh();
-        }}
-        write={write}
-      />
+      <div ref={createPanel} className="scroll-mt-16">
+        <CreateVideo
+          key={generationOptions?.revision ?? 0}
+          initial={generationOptions}
+          article={generationArticle}
+          setArticle={setGenerationArticle}
+          history={history.data}
+          open={(id) => {
+            open(id);
+            void refresh();
+          }}
+          write={write}
+          abort={(id) => stopGeneration.mutate(id)}
+          aborting={stopGeneration.isPending}
+        />
+      </div>
       <div ref={panel} className="scroll-mt-16 space-y-4">
         {jobId && (detail.isPending || status.isPending) && (
           <p role="status">
@@ -1454,6 +1544,16 @@ export function EditorialStudio() {
             focus={focus}
             write={write}
             refresh={refresh}
+            abort={(id) => stopGeneration.mutate(id)}
+            aborting={stopGeneration.isPending}
+            editOptions={() => {
+              if (generationArticle?.articleId === job.articleId) {
+                createPanel.current?.scrollIntoView?.({ block: "start" });
+              } else {
+                loadGenerationOptions.mutate(job);
+              }
+            }}
+            loadingOptions={loadGenerationOptions.isPending}
           />
         )}
       </div>

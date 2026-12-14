@@ -343,3 +343,130 @@ it("applies a shared schedule, approves an individual override and stops idle st
   expect(fetch.mock.calls.filter(([path]) => path.endsWith("/approve"))).toHaveLength(1);
   expect(router.state.location.search).toMatchObject({ job: jobId });
 }, 15000);
+
+it("aborts a running video and regenerates the same article with revised options", async () => {
+  const replacementId = "da5f1495-3c2f-4eae-8ecd-7d6f1e803b8e";
+  const article = {
+    articleId,
+    title,
+    articleUrl,
+    publisher: "Fixture news",
+    imageUrl: "https://example.test/art.jpg",
+  };
+  let aborted = false;
+  let generated = false;
+  const fetch = vi.fn(async (path: string, request?: RequestInit) => {
+    const status = aborted ? "cancelled" : "running";
+    if (path === "/api/session")
+      return Response.json({ authenticated: true, csrf: "studio-fixture" });
+    if (path.startsWith(base + "/articles?")) return Response.json({ data: [article] });
+    if (path.startsWith(base + "/studio/history?"))
+      return Response.json({
+        data: [
+          {
+            id: jobId,
+            title,
+            articleUrl,
+            status,
+            archiveStatus: "pending",
+            duration: null,
+            voice: "michael",
+            createdAt: "2026-12-13T10:00:00Z",
+            deliveries: [],
+          },
+        ],
+        nextCursor: null,
+        voices: [
+          { id: "michael", label: "Michael" },
+          { id: "bella", label: "Bella" },
+        ],
+        defaultVoice: "michael",
+        enabled: true,
+        archiveEnabled: true,
+      });
+    if ([jobId, replacementId].some((id) => path === base + "/jobs/" + id + "?studio=1")) {
+      return Response.json({
+        data: {
+          ...article,
+          id: path.includes(replacementId) ? replacementId : jobId,
+          shortArticleUrl,
+          voice: "michael",
+          audioSpeed: 0.94,
+          archiveAssets: null,
+          telegram: { enabled: true },
+        },
+      });
+    }
+    if (path.endsWith("/status")) {
+      const replacement = path.includes(replacementId);
+      return Response.json({
+        data: {
+          id: replacement ? replacementId : jobId,
+          active: replacement || !aborted,
+          status: replacement ? "queued" : status,
+          stage: "narration",
+          attemptCount: replacement ? 0 : 1,
+          archiveStatus: "pending",
+          metadataStatus: null,
+          deliveries: [],
+        },
+      });
+    }
+    if (path === base + "/studio/" + jobId + "/abort" && request?.method === "POST") {
+      expect(new Headers(request.headers).get("x-csrf-token")).toBe("studio-fixture");
+      aborted = true;
+      return Response.json({ data: { id: jobId, status: "cancelled" } });
+    }
+    if (path === base + "/articles/" + articleId + "/generate" && request?.method === "POST") {
+      expect(aborted).toBe(true);
+      expect(JSON.parse(String(request.body))).toEqual({
+        requestId: expect.any(String),
+        voice: "bella",
+        audioSpeed: 1.3,
+        customImage: "Zml4dHVyZQ==",
+      });
+      generated = true;
+      return Response.json({ data: { id: replacementId } }, { status: 202 });
+    }
+    throw new Error("Unexpected API path " + path);
+  });
+  vi.stubGlobal("fetch", fetch);
+  const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createAdminRouter(
+    createMemoryHistory({ initialEntries: ["/v2/editorial/studio?job=" + jobId] }),
+  );
+  render(
+    <QueryClientProvider client={cache}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+
+  const review = await screen.findByRole("region", { name: "Video review" });
+  expect(await within(review).findByText(/Generating voice and timed captions/)).toBeVisible();
+  const create = screen.getByRole("region", { name: "Create a video" });
+  fireEvent.change(within(create).getByRole("searchbox"), { target: { value: articleUrl } });
+  fireEvent.click(within(create).getByRole("button", { name: "Search articles" }));
+  fireEvent.click(await within(create).findByRole("button", { name: /Fixture news/ }));
+  const stop = await within(create).findByRole("button", { name: "Abort generation" });
+  expect(within(create).getByRole("button", { name: "Generate video in Studio" })).toBeDisabled();
+  fireEvent.change(within(create).getByLabelText("Audio speed"), { target: { value: "1.3" } });
+  fireEvent.click(stop);
+  expect(await within(review).findByText(/Generation aborted/)).toBeVisible();
+  expect(
+    within(review).getByRole("button", { name: "Change options and regenerate" }),
+  ).toBeEnabled();
+  expect(within(create).getByLabelText("Audio speed")).toHaveValue("1.3");
+  fireEvent.change(within(create).getByLabelText("Narration voice"), {
+    target: { value: "bella" },
+  });
+  fireEvent.change(within(create).getByLabelText(/^Custom image/), {
+    target: { files: [new File(["fixture"], "replacement.png", { type: "image/png" })] },
+  });
+  const generate = within(create).getByRole("button", { name: "Generate video in Studio" });
+  await waitFor(() => expect(generate).toBeEnabled());
+  fireEvent.click(generate);
+  await waitFor(() => expect(router.state.location.search).toMatchObject({ job: replacementId }));
+  expect(generated).toBe(true);
+  expect(fetch.mock.calls.filter(([path]) => path.endsWith("/abort"))).toHaveLength(1);
+  expect(fetch.mock.calls.some(([path]) => path.endsWith("/approve"))).toBe(false);
+});

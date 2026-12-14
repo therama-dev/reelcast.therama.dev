@@ -32,6 +32,7 @@ export type StudioJob = {
   id: string;
   title: string;
   voice: string;
+  audioSpeed?: number;
   articleId: string;
   articleUrl: string | null;
   shortArticleUrl: string | null;
@@ -70,6 +71,13 @@ export type StudioJob = {
     } | null;
   } | null;
 };
+
+export function canAbortGeneration(job: { status: string; archiveStatus: string }) {
+  return (
+    ["queued", "running"].includes(job.status) ||
+    (job.status === "completed" && ["pending", "archiving"].includes(job.archiveStatus))
+  );
+}
 
 export type StudioEdit = {
   text?: string;
