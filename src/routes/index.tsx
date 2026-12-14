@@ -173,7 +173,15 @@ function LegacyArticlesPage({ view, topic }: { view: HomeView; topic?: ArticleTa
   const isBoxOffice = view === "tile" && topic === "box_office";
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
-      <ArticlesHeading view={view} showViewTabs={!isBoxOffice} />
+      <ArticlesHeading
+        view={view}
+        showViewTabs={!isBoxOffice}
+        {...(isBoxOffice && {
+          eyebrow: "Collections & charts",
+          title: "Box Office",
+          subtitle: "Daily Indian theatrical collections and global weekend box office charts.",
+        })}
+      />
       {isBoxOffice ? <BoxOfficeSection /> : view === "tile" ? <TileViewSection /> : <ListViewSection />}
     </main>
   );
@@ -201,19 +209,31 @@ function BoxOfficeSection() {
   );
 }
 
-function ArticlesHeading({ view, title = "Articles", subheading = false, showViewTabs = true }: {
-  view: HomeView; title?: string; subheading?: boolean; showViewTabs?: boolean;
+function ArticlesHeading({
+  view,
+  eyebrow = "From the press",
+  title = "Articles",
+  subtitle = "Film and streaming headlines from entertainment news sources.",
+  subheading = false,
+  showViewTabs = true,
+}: {
+  view: HomeView;
+  eyebrow?: string;
+  title?: string;
+  subtitle?: string;
+  subheading?: boolean;
+  showViewTabs?: boolean;
 }) {
   const Heading = subheading ? "h2" : "h1";
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b pb-4">
       <div>
         <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.25em] text-accent">
-          From the press
+          {eyebrow}
         </p>
         <Heading className="font-display text-3xl font-bold sm:text-4xl">{title}</Heading>
         <p className="mt-1 text-sm text-muted-foreground">
-          Film and streaming headlines from entertainment news sources.
+          {subtitle}
         </p>
       </div>
 
