@@ -41,38 +41,37 @@ export function DigestSubscribeForm() {
   }
 
   return (
-    <div className="w-full border-b pb-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <Mail className="size-4 text-primary" aria-hidden="true" />
-          <span>Email Digest</span>
-        </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-col gap-2 sm:flex-row sm:items-center"
-          aria-label="Subscribe to ReelCast email digest"
-        >
+    <div className="flex flex-col gap-1">
+      <form
+        onSubmit={handleSubmit}
+        className="flex items-center gap-1.5"
+        aria-label="Subscribe to ReelCast email digest"
+      >
+        <div className="relative flex-1 sm:flex-initial">
+          <Mail
+            className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
           <Input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
+            placeholder="Email digest"
             aria-label="Email address"
-            className="h-9 w-full sm:w-64"
+            className="h-8 w-full pl-8 text-xs sm:w-48 md:text-xs"
             disabled={status === "submitting"}
           />
-          <Button type="submit" size="sm" className="h-9" disabled={status === "submitting"}>
-            {status === "submitting" ? "Sending..." : "Subscribe"}
-          </Button>
-        </form>
-      </div>
+        </div>
+        <Button type="submit" size="sm" className="h-8 px-3 text-xs" disabled={status === "submitting"}>
+          {status === "submitting" ? "Sending..." : "Subscribe"}
+        </Button>
+      </form>
 
       {message ? (
         <p
           role="status"
-          className={`mt-2 text-xs ${
+          className={`text-xs ${
             status === "error" ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"
           }`}
         >
