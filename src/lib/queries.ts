@@ -6,10 +6,10 @@ import {
   getAnnouncementShortUrl,
   getAnnouncementTotals,
   getBoxOfficeChart,
-  getCinemaIpMovie,
   getCities,
   getComingSoon,
   getIndiaBoxOfficeChart,
+  getIndiaMovieModal,
   getNowShowing,
   getRelatedAnnouncements,
   searchAnnouncements,
@@ -147,17 +147,17 @@ export const boxOfficeChartQuery = (market: BoxOfficeMarket = "domestic", limit 
     staleTime: (q) => (q.state.data?.error ? 0 : 1000 * 60 * 30),
   });
 
-export const indiaBoxOfficeChartQuery = (days = 7, limit = 10) =>
+export const indiaBoxOfficeChartQuery = (limit = 10) =>
   queryOptions({
-    queryKey: ["india-box-office-chart", days, limit],
-    queryFn: () => getIndiaBoxOfficeChart({ data: { days, limit } }),
-    staleTime: (q) => (q.state.data?.error || !q.state.data?.data ? 0 : 1000 * 60 * 15),
+    queryKey: ["india-box-office-chart", limit],
+    queryFn: () => getIndiaBoxOfficeChart({ data: { limit } }),
+    staleTime: (q) => (q.state.data?.error || !q.state.data?.data ? 0 : 1000 * 60 * 30),
   });
 
-export const cinemaIpMovieQuery = (cpid: number | null) =>
+export const indiaMovieModalQuery = (cpid: number | null) =>
   queryOptions({
-    queryKey: ["cinemaip-movie", cpid],
-    queryFn: () => getCinemaIpMovie({ data: { cpid: cpid! } }),
+    queryKey: ["india-box-office-modal", cpid],
+    queryFn: () => getIndiaMovieModal({ data: { cpid: cpid! } }),
     enabled: cpid != null && cpid > 0,
-    staleTime: 1000 * 60 * 60,
+    staleTime: 1000 * 60 * 30,
   });

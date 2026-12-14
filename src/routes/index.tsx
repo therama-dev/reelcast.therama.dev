@@ -89,7 +89,7 @@ export const Route = createFileRoute("/")({
     if (deps.view === "tile") {
       if (deps.topic === "box_office") {
         await Promise.all([
-          context.queryClient.ensureQueryData(indiaBoxOfficeChartQuery(7, 10)),
+          context.queryClient.ensureQueryData(indiaBoxOfficeChartQuery(25)),
           context.queryClient.ensureQueryData(boxOfficeChartQuery("domestic", 10)),
         ]);
         return;

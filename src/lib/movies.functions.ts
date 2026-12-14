@@ -7,10 +7,10 @@ import type {
   ActorProfile,
   Announcement,
   BoxOfficeChart,
-  CinemaIpChart,
-  CinemaIpMovieDetail,
   City,
   Film,
+  IndiaLeaderboardResponse,
+  IndiaMovieModalData,
   ListResult,
   OttRelease,
   PublishedArticleVideo,
@@ -364,18 +364,14 @@ export const getIndiaBoxOfficeChart = createServerFn({ method: "GET" })
   .inputValidator((d) =>
     z
       .object({
-        days: z.number().int().min(1).max(30).default(7),
-        limit: z.number().int().min(1).max(25).default(10),
+        limit: z.number().int().min(1).max(50).default(10),
       })
       .parse(d),
   )
-  .handler(async ({ data }): Promise<{ data: CinemaIpChart | null; error?: string }> => {
+  .handler(async ({ data }): Promise<{ data: IndiaLeaderboardResponse | null; error?: string }> => {
     try {
-      const params = new URLSearchParams({
-        days: String(data.days),
-        limit: String(data.limit),
-      });
-      const r = await apiGet<{ data: CinemaIpChart | null }>(`/api/v1/box-office/india?${params}`);
+      const params = new URLSearchParams({ limit: String(data.limit) });
+      const r = await apiGet<{ data: IndiaLeaderboardResponse }>(`/api/v1/box-office/india?${params}`);
       return { data: r.data };
     } catch (e) {
       console.error(e);
@@ -383,11 +379,11 @@ export const getIndiaBoxOfficeChart = createServerFn({ method: "GET" })
     }
   });
 
-export const getCinemaIpMovie = createServerFn({ method: "GET" })
+export const getIndiaMovieModal = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ cpid: z.number().int().positive() }).parse(d))
-  .handler(async ({ data }): Promise<CinemaIpMovieDetail | null> => {
+  .handler(async ({ data }): Promise<IndiaMovieModalData | null> => {
     try {
-      const r = await apiGet<{ data: CinemaIpMovieDetail }>(
+      const r = await apiGet<{ data: IndiaMovieModalData }>(
         `/api/v1/box-office/india/movies/${data.cpid}`,
       );
       return r.data;

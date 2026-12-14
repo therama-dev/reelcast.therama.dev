@@ -185,37 +185,54 @@ export type BoxOfficeChart = {
   entries: BoxOfficeEntry[];
 };
 
-export type CinemaIpWindowStats = {
-  shows: number;
-  theatres: number;
-  tickets_sold: number;
-  seats: number;
-  occupancy_pct: number;
-  gross_revenue: number;
-  net_revenue: number;
-};
-
-export type CinemaIpDailyPoint = CinemaIpWindowStats & {
-  date: string;
-};
-
-export type CinemaIpChartMovie = {
+export type IndiaLeaderboardEntry = {
   rank: number;
+  prevRank: number | null;
+  rankDelta: number | null;
   cpid: number;
   title: string;
-  release_date: string | null;
-  window: CinemaIpWindowStats;
-  daily: CinemaIpDailyPoint[];
+  releaseDate: string | null;
+  dayNumber: number | null;
+  language: string | null;
+  posterUrl: string | null;
+  todayGross: number;
+  ydayGross: number | null;
+  vsYdayPct: number | null;
+  seatsFilledPct: number;
+  totalGross: number;
+  totalNet: number;
+  shows: number;
+  theatres: number;
 };
 
-export type CinemaIpChart = {
-  region: string;
-  currency: string;
-  days: number;
-  as_of: string;
-  window_start: string;
-  count: number;
-  movies: CinemaIpChartMovie[];
+export type IndiaLeaderboardResponse = {
+  asOf: string | null;
+  currency: "INR";
+  totalCount: number;
+  entries: IndiaLeaderboardEntry[];
+};
+
+export type IndiaModalDailyRow = {
+  dayNumber: number | null;
+  date: string;
+  gross: number;
+  net: number;
+  changePct: number | null;
+  tickets: number;
+  occupancyPct: number;
+  shows: number;
+  theatres: number;
+  seats: number;
+  avgTicket: number | null;
+  isWeekend: boolean;
+};
+
+export type IndiaModalWeekRow = {
+  weekNumber: number;
+  startDate: string;
+  endDate: string;
+  daysCount: number;
+  gross: number;
 };
 
 export type CinemaIpCredit = {
@@ -227,18 +244,37 @@ export type CinemaIpCredit = {
   is_lead: boolean;
 };
 
-export type CinemaIpMovieDetail = {
+export type IndiaMovieModalData = {
   cpid: number;
   title: string;
-  release_date: string | null;
+  releaseDate: string | null;
+  dayNumber: number | null;
+  currentRank: number | null;
+  asOf: string | null;
   languages: string[];
   genres: string[];
-  runtime_minutes: number | null;
+  runtimeMinutes: number | null;
   certification: string | null;
   synopsis: string | null;
-  in_theatres: boolean;
-  in_ott: boolean;
-  youtube_trailer_ids: string[];
-  youtube_teaser_ids: string[];
   credits: CinemaIpCredit[];
+  posterUrl: string | null;
+  backdropUrl: string | null;
+  budgetUsd: number | null;
+  totalGross: number;
+  totalNet: number;
+  netCoveragePct: number;
+  latestDayGross: number | null;
+  latestDayDate: string | null;
+  latestDayChangePct: number | null;
+  openingDay: { gross: number; date: string } | null;
+  openingWeekend: { gross: number; daysCount: number } | null;
+  bestDay: { gross: number; date: string; dayNumber: number | null } | null;
+  totalTickets: number;
+  totalShows: number;
+  avgShowsPerDay: number;
+  totalSeats: number;
+  seatsFilledPct: number;
+  avgTicket: number | null;
+  weeks: IndiaModalWeekRow[];
+  daily: IndiaModalDailyRow[];
 };
