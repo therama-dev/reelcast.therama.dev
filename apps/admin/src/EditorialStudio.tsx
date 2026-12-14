@@ -353,6 +353,36 @@ function UnifiedDestinationCard({
     if (initiallyManual) setManual(true);
   }, [initiallyManual]);
 
+  const { csrf } = useAdminSession();
+  const scriptPost = useMutation({
+    mutationFn: ({ isDryRun }: { isDryRun: boolean }) =>
+      api<{ id: string; status: string; postUrl?: string }>("v2/editorial/auto-post/studio-run", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-csrf-token": csrf },
+        body: JSON.stringify({
+          platform,
+          articleId: job.articleId,
+          videoJobId: job.id,
+          caption: edit.copy,
+          hashtags: edit.tags,
+          dryRun: isDryRun,
+        }),
+      }),
+    onSuccess: (res, vars) => {
+      toast.success(
+        vars.isDryRun
+          ? `${platforms[platform]} browser dry-run complete.`
+          : `${platforms[platform]} posted via browser script.`,
+      );
+      if (res.postUrl && !vars.isDryRun) {
+        setPostUrl(res.postUrl);
+      }
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "Browser script failed.");
+    },
+  });
+
   const account = platformAccount(job, platform);
   const draft = platformDraft(job, platform, edit);
   const limits = job.eligibility?.[platform];
@@ -785,6 +815,26 @@ function UnifiedDestinationCard({
                       ? "Record post link"
                       : "Manual upload / record link"}
                 </Button>
+                {(platform === "instagram" || platform === "facebook" || platform === "threads") &&
+                  job.articleId && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy || scriptPost.isPending}
+                        onClick={() => scriptPost.mutate({ isDryRun: true })}
+                      >
+                        Dry Run Script
+                      </Button>
+                      <Button
+                        size="sm"
+                        disabled={busy || scriptPost.isPending}
+                        onClick={() => scriptPost.mutate({ isDryRun: false })}
+                      >
+                        {scriptPost.isPending ? "Posting…" : "Post via Browser Script"}
+                      </Button>
+                    </>
+                  )}
               </div>
 
               {editingRetry && (
