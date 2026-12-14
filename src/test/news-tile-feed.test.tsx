@@ -219,6 +219,29 @@ describe("NewsTileFeed", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh stories" }));
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
+
+  it("renders Box Office as a dedicated tab without Refresh stories, error banner, or story widgets", () => {
+    renderWithQuery(
+      <NewsTileFeed
+        stories={[]}
+        topic="box_office"
+        isRefetching={false}
+        onRefresh={vi.fn()}
+        refreshNote=""
+        error="Articles are unavailable right now."
+        hasNextPage={true}
+        isFetchingNextPage={false}
+        onLoadMore={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("region", { name: "Box Office Chart" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Refresh stories" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Articles are unavailable right now.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Top stories" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Top Engaging News" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Load more stories" })).not.toBeInTheDocument();
+  });
 });
 
 function ThemeHarness() {

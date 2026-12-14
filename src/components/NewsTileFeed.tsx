@@ -481,72 +481,76 @@ export function NewsTileFeed({
           })}
         </div>
 
-        <div className="flex items-center gap-3">
-          {refreshNote && (
-            <span role="status" className="text-xs text-muted-foreground">
-              {refreshNote}
-            </span>
-          )}
-          <Button
-            type="button"
-            size="sm"
-            onClick={onRefresh}
-            disabled={isRefetching}
-            className="rounded-full bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
-          >
-            <RefreshCw className={cn("size-3.5", isRefetching && "motion-safe:animate-spin")} />
-            {isRefetching ? "Refreshing…" : "Refresh stories"}
-          </Button>
-        </div>
+        {topic !== "box_office" && (
+          <div className="flex items-center gap-3">
+            {refreshNote && (
+              <span role="status" className="text-xs text-muted-foreground">
+                {refreshNote}
+              </span>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              onClick={onRefresh}
+              disabled={isRefetching}
+              className="rounded-full bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
+            >
+              <RefreshCw className={cn("size-3.5", isRefetching && "motion-safe:animate-spin")} />
+              {isRefetching ? "Refreshing…" : "Refresh stories"}
+            </Button>
+          </div>
+        )}
       </div>
 
-      {error && (
-        <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">
-          {error}
-        </p>
-      )}
-
-      {topic === "box_office" && <BoxOfficeWidget />}
-
-      {filtered.length === 0 && featured.length === 0 && !error ? (
-        <p className="py-16 text-center text-muted-foreground">
-          {topic === "media"
-            ? "No trailers, teasers, or poster reveals yet."
-            : topic === "box_office"
-              ? "No box office stories yet."
-              : "No published stories match this filter yet."}
-        </p>
+      {topic === "box_office" ? (
+        <BoxOfficeWidget />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <FeaturedCarousel key={featured[0]?.id} stories={featured} />
-          {row1Cards.map((item) => (
-            <TileCard key={item.id} item={item} />
-          ))}
+        <>
+          {error && (
+            <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">
+              {error}
+            </p>
+          )}
 
-          <StoryWidget stories={filtered} variant="top" />
-          {row2Cards.map((item) => (
-            <TileCard key={item.id} item={item} />
-          ))}
-          <StoryWidget stories={filtered} variant="engaging" />
+          {filtered.length === 0 && featured.length === 0 && !error ? (
+            <p className="py-16 text-center text-muted-foreground">
+              {topic === "media"
+                ? "No trailers, teasers, or poster reveals yet."
+                : "No published stories match this filter yet."}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <FeaturedCarousel key={featured[0]?.id} stories={featured} />
+              {row1Cards.map((item) => (
+                <TileCard key={item.id} item={item} />
+              ))}
 
-          {remainingCards.map((item) => (
-            <TileCard key={item.id} item={item} />
-          ))}
-        </div>
-      )}
+              <StoryWidget stories={filtered} variant="top" />
+              {row2Cards.map((item) => (
+                <TileCard key={item.id} item={item} />
+              ))}
+              <StoryWidget stories={filtered} variant="engaging" />
 
-      {hasNextPage && (
-        <div className="flex justify-center pt-4">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onLoadMore}
-            disabled={isFetchingNextPage}
-            className="rounded-full px-6"
-          >
-            {isFetchingNextPage ? "Loading more stories…" : "Load more stories"}
-          </Button>
-        </div>
+              {remainingCards.map((item) => (
+                <TileCard key={item.id} item={item} />
+              ))}
+            </div>
+          )}
+
+          {hasNextPage && (
+            <div className="flex justify-center pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onLoadMore}
+                disabled={isFetchingNextPage}
+                className="rounded-full px-6"
+              >
+                {isFetchingNextPage ? "Loading more stories…" : "Load more stories"}
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

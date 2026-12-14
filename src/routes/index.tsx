@@ -18,6 +18,7 @@ import { ARTICLE_TAGS, type ArticleStatus, type ArticleTag } from "@/lib/movies.
 import {
   announcementsInfiniteQuery,
   announcementsQuery,
+  boxOfficeChartQuery,
   featuredSpotlightQuery,
   announcementTotalsQuery,
   NEWS_DEFAULT_PER_PAGE,
@@ -85,6 +86,9 @@ export const Route = createFileRoute("/")({
   }),
   loader: async ({ context, deps }) => {
     if (deps.view === "tile") {
+      if (deps.topic === "box_office") {
+        return context.queryClient.ensureQueryData(boxOfficeChartQuery("domestic", 10));
+      }
       const homepage = deps.topic ? null : await context.queryClient
         .ensureQueryData({ ...homepageQuery(), revalidateIfStale: true }).catch(() => null);
       if (homepage && !homepage.sections.some((section) => !section.hidden && section.kind === "articles")) return;
@@ -138,7 +142,7 @@ function statusOf(tab: ArticleTab): ArticleStatus {
 
 function ArticlesPage() {
   const { view = "tile", topic } = Route.useSearch();
-  return view === "tile" && !topic ? <ManagedHomepage /> : <LegacyArticlesPage view={view} />;
+  return view === "tile" && !topic ? <ManagedHomepage /> : <LegacyArticlesPage view={view} topic={topic} />;
 }
 
 function ManagedHomepage() {
@@ -160,17 +164,40 @@ function ManagedHomepage() {
   );
 }
 
-function LegacyArticlesPage({ view }: { view: HomeView }) {
+function LegacyArticlesPage({ view, topic }: { view: HomeView; topic?: ArticleTag }) {
+  const isBoxOffice = view === "tile" && topic === "box_office";
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
-      <ArticlesHeading view={view} />
-      {view === "tile" ? <TileViewSection /> : <ListViewSection />}
+      <ArticlesHeading view={view} showViewTabs={!isBoxOffice} />
+      {isBoxOffice ? <BoxOfficeSection /> : view === "tile" ? <TileViewSection /> : <ListViewSection />}
     </main>
   );
 }
 
-function ArticlesHeading({ view, title = "Articles", subheading = false }: {
-  view: HomeView; title?: string; subheading?: boolean;
+function BoxOfficeSection() {
+  const navigate = Route.useNavigate();
+  return (
+    <NewsTileFeed
+      stories={[]}
+      topic="box_office"
+      onTopicChange={(nextTopic) => {
+        void navigate({
+          to: "/",
+          search: nextTopic === "all" ? {} : { topic: nextTopic },
+        });
+      }}
+      isRefetching={false}
+      onRefresh={() => {}}
+      refreshNote=""
+      hasNextPage={false}
+      isFetchingNextPage={false}
+      onLoadMore={() => {}}
+    />
+  );
+}
+
+function ArticlesHeading({ view, title = "Articles", subheading = false, showViewTabs = true }: {
+  view: HomeView; title?: string; subheading?: boolean; showViewTabs?: boolean;
 }) {
   const Heading = subheading ? "h2" : "h1";
   return (
@@ -185,33 +212,35 @@ function ArticlesHeading({ view, title = "Articles", subheading = false }: {
         </p>
       </div>
 
-      <div
-        role="tablist"
-        aria-label="Article view"
-        className="inline-flex rounded-lg border bg-card p-1"
-      >
-        {VIEW_TABS.map(({ id, label, Icon }) => {
-          const active = view === id;
-          return (
-            <Link
-              key={id}
-              to="/"
-              search={id === "tile" ? {} : { view: "list" }}
-              role="tab"
-              aria-selected={active}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                active
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Icon className="size-3.5" />
-              {label}
-            </Link>
-          );
-        })}
-      </div>
+      {showViewTabs && (
+        <div
+          role="tablist"
+          aria-label="Article view"
+          className="inline-flex rounded-lg border bg-card p-1"
+        >
+          {VIEW_TABS.map(({ id, label, Icon }) => {
+            const active = view === id;
+            return (
+              <Link
+                key={id}
+                to="/"
+                search={id === "tile" ? {} : { view: "list" }}
+                role="tab"
+                aria-selected={active}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                  active
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="size-3.5" />
+                {label}
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
