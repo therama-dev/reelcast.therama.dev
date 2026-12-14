@@ -32,7 +32,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
   );
   const studio = (
     <AdminLink to="/v2/editorial/studio" activeOptions={{ exact: true }} className={navLink}>
-      <Video aria-hidden="true" className="size-4" /> Video Studio
+      <Clapperboard aria-hidden="true" className="size-4" /> Video Studio
     </AdminLink>
   );
   const homepage = (

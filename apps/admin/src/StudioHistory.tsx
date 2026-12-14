@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { LoaderCircle } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Clock, LoaderCircle, RotateCcw, AlertTriangle } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "./queries";
@@ -162,6 +163,53 @@ export function DeliverySummary({ delivery }: { delivery: Delivery }) {
   );
 }
 
+function dotColor(delivery?: Delivery) {
+  if (!delivery) return "bg-muted-foreground/25 border-border";
+  if (delivery.status === "sent" || delivery.status === "manual")
+    return "bg-emerald-500 border-emerald-600";
+  if (delivery.status === "scheduled") return "bg-amber-500 border-amber-600";
+  if (activeStages.includes(delivery.status)) return "bg-blue-500 border-blue-600 animate-pulse";
+  if (["failed", "unconfirmed", "private"].includes(delivery.status))
+    return "bg-rose-500 border-rose-600";
+  return "bg-muted-foreground/40 border-border";
+}
+
+function jobBadge(row: History["data"][number]) {
+  if (row.archiveStatus === "verified") {
+    return (
+      <Badge variant="secondary" className="gap-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+        <CheckCircle2 className="size-3" aria-hidden="true" />
+        Verified
+      </Badge>
+    );
+  }
+  if (row.status === "cancelled") {
+    return <Badge variant="outline">Aborted</Badge>;
+  }
+  if (row.status === "failed" || row.archiveStatus === "failed") {
+    return (
+      <Badge variant="destructive" className="gap-1">
+        <AlertTriangle className="size-3" aria-hidden="true" />
+        Failed
+      </Badge>
+    );
+  }
+  if (row.status === "queued" || row.status === "running") {
+    return (
+      <Badge variant="secondary" className="gap-1 bg-blue-500/10 text-blue-700 dark:text-blue-300">
+        <ProgressIcon />
+        Rendering
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="secondary" className="gap-1">
+      <Clock className="size-3" aria-hidden="true" />
+      Saving ({row.archiveStatus})
+    </Badge>
+  );
+}
+
 export function VideoHistory({
   history,
   params,
@@ -175,13 +223,29 @@ export function VideoHistory({
   open: (id: string, platform?: Platform) => void;
   jobId?: string;
 }) {
+  const [q, setQ] = useState(params.get("q") ?? "");
+  const [platformFilter, setPlatformFilter] = useState(params.get("platform") ?? "");
+  const [outcome, setOutcome] = useState(params.get("outcome") ?? "");
+  const [from, setFrom] = useState(params.get("from") ?? "");
+  const [to, setTo] = useState(params.get("to") ?? "");
+
   const apply = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const next = new URLSearchParams();
-    new FormData(event.currentTarget).forEach((value, key) => {
-      if (String(value).trim()) next.set(key, String(value).trim());
-    });
+    if (q.trim()) next.set("q", q.trim());
+    if (platformFilter) next.set("platform", platformFilter);
+    if (outcome) next.set("outcome", outcome);
+    if (from) next.set("from", from);
+    if (to) next.set("to", to);
     onParams(next);
+  };
+  const clear = () => {
+    setQ("");
+    setPlatformFilter("");
+    setOutcome("");
+    setFrom("");
+    setTo("");
+    onParams(new URLSearchParams());
   };
   const page = (cursor?: string | null) => {
     const next = new URLSearchParams(params);
@@ -189,18 +253,32 @@ export function VideoHistory({
     else next.delete("before");
     onParams(next);
   };
-  const columns = params.has("platform") ? [params.get("platform") as Platform] : destinations;
+  const visibleDestinations = params.has("platform")
+    ? [params.get("platform") as Platform]
+    : destinations;
   const voices = history.data?.voices ?? [];
+
   return (
     <div className="space-y-4">
-      <form onSubmit={apply} className="flex flex-wrap items-end gap-2">
-        <label className="grid gap-1 text-sm">
+      <form onSubmit={apply} className="flex flex-wrap items-end gap-2 rounded-lg border bg-muted/20 p-3">
+        <label className="grid min-w-[12rem] flex-1 gap-1 text-xs font-medium">
           Article
-          <Input name="q" placeholder="Title or article ID" maxLength={250} />
+          <Input
+            name="q"
+            value={q}
+            onChange={(event) => setQ(event.target.value)}
+            placeholder="Title or article ID"
+            maxLength={250}
+          />
         </label>
-        <label className="grid gap-1 text-sm">
+        <label className="grid gap-1 text-xs font-medium">
           Platform
-          <select name="platform" className={selectClass}>
+          <select
+            name="platform"
+            className={selectClass + " text-sm"}
+            value={platformFilter}
+            onChange={(event) => setPlatformFilter(event.target.value)}
+          >
             <option value="">All platforms</option>
             {destinations.map((id) => (
               <option key={id} value={id}>
@@ -209,9 +287,14 @@ export function VideoHistory({
             ))}
           </select>
         </label>
-        <label className="grid gap-1 text-sm">
+        <label className="grid gap-1 text-xs font-medium">
           Status
-          <select name="outcome" className={selectClass}>
+          <select
+            name="outcome"
+            className={selectClass + " text-sm"}
+            value={outcome}
+            onChange={(event) => setOutcome(event.target.value)}
+          >
             <option value="">All statuses</option>
             <option value="draft">Ready to review</option>
             <option value="active">In progress</option>
@@ -222,120 +305,167 @@ export function VideoHistory({
             <option value="unconfirmed">Needs confirmation</option>
           </select>
         </label>
-        <label className="grid gap-1 text-sm">
+        <label className="grid gap-1 text-xs font-medium">
           From
-          <Input name="from" type="date" />
+          <Input name="from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
         </label>
-        <label className="grid gap-1 text-sm">
+        <label className="grid gap-1 text-xs font-medium">
           To
-          <Input name="to" type="date" />
+          <Input name="to" type="date" value={to} onChange={(event) => setTo(event.target.value)} />
         </label>
         <Button variant="secondary" type="submit">
           Apply filters
         </Button>
-        <Button variant="outline" type="reset" onClick={() => onParams(new URLSearchParams())}>
+        <Button variant="outline" type="button" onClick={clear}>
           Clear
         </Button>
       </form>
+
       {history.isPending && (
-        <p role="status">
+        <p role="status" className="text-sm text-muted-foreground">
           <ProgressIcon /> Loading video history…
         </p>
       )}
       {history.isError && (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="text-sm text-destructive">
           {history.error.message}
         </p>
       )}
       {history.data?.data.length === 0 && (
-        <p className="text-muted-foreground">No video jobs match these filters.</p>
+        <p className="text-sm text-muted-foreground">No video jobs match these filters.</p>
       )}
+
       {!!history.data?.data.length && (
-        <div
-          className="overflow-x-auto rounded-md border"
-          tabIndex={0}
-          aria-label="Video publishing table"
-        >
-          <table className="w-full text-left text-sm">
-            <thead className="bg-muted/50">
-              <tr>
-                <th scope="col" className="p-3">
-                  Article and video
-                </th>
-                {columns.map((id) => (
-                  <th key={id} scope="col" className="p-3">
-                    {platforms[id]}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {history.data.data.map((row) => (
-                <tr key={row.id} className="border-t align-top">
-                  <th scope="row" className="min-w-52 p-3 text-left">
+        <div className="space-y-2.5" aria-label="Video publishing list">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+            <span>Showing {history.data.data.length} video jobs</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-emerald-500" /> Published
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-amber-500" /> Scheduled
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-blue-500" /> Sending
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-rose-500" /> Needs attention
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-muted-foreground/25" /> Not sent
+              </span>
+            </div>
+          </div>
+
+          {history.data.data.map((row) => {
+            const retryTarget = row.deliveries.find((d) => d.retryable);
+            const checkTarget = row.deliveries.find(
+              (d) => ["failed", "unconfirmed", "private"].includes(d.status) && !d.retryable,
+            );
+            const isSelected = row.id === jobId;
+            return (
+              <article
+                key={row.id}
+                className={`flex flex-col gap-3 rounded-xl border p-3.5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+                  isSelected ? "border-primary bg-primary/5" : "bg-card hover:bg-muted/20"
+                }`}
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  {row.imageUrl ? (
+                    <img
+                      src={row.imageUrl}
+                      alt=""
+                      className="hidden size-12 shrink-0 rounded-md bg-muted object-cover sm:block"
+                    />
+                  ) : null}
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {jobBadge(row)}
+                      <span className="text-xs text-muted-foreground">
+                        {voices.find((voice) => voice.id === row.voice)?.label ?? row.voice}
+                        {row.duration == null ? "" : " · " + row.duration.toFixed(1) + "s"} ·{" "}
+                        {dateText(row.createdAt)} IST
+                      </span>
+                    </div>
                     <button
                       type="button"
-                      className="text-left underline-offset-4 hover:underline"
-                      aria-pressed={row.id === jobId}
+                      className="block text-left font-medium leading-snug underline-offset-4 hover:underline"
+                      aria-pressed={isSelected}
                       onClick={() => open(row.id)}
                     >
                       {row.title}
                     </button>
-                    <p className="mt-1 text-xs font-normal text-muted-foreground">
-                      {voices.find((voice) => voice.id === row.voice)?.label ?? row.voice}
-                      {row.duration == null ? "" : " · " + row.duration.toFixed(1) + "s"}
-                    </p>
-                    <p className="text-xs font-normal text-muted-foreground">
-                      {dateText(row.createdAt)} IST
-                    </p>
-                    <p className="text-xs font-normal">
-                      {row.archiveStatus === "verified"
-                        ? "Nextcloud verified"
-                        : row.status === "cancelled"
-                          ? "Generation aborted"
-                          : row.status === "failed"
-                            ? "Generation failed"
-                            : "Archive " + row.archiveStatus}
-                    </p>
                     <a
                       href={row.articleUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-xs font-normal underline"
+                      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
                     >
-                      Open article
+                      Open article <ArrowUpRight className="size-3" aria-hidden="true" />
                     </a>
-                  </th>
-                  {columns.map((id) => {
-                    const delivery = row.deliveries.find((item) => item.destination === id);
-                    return (
-                      <td key={id} className="min-w-36 space-y-1 p-3">
-                        {delivery ? (
-                          <DeliverySummary delivery={delivery} />
-                        ) : (
-                          <p className="text-muted-foreground">—</p>
-                        )}
-                        {delivery?.retryable && (
-                          <Button size="sm" variant="outline" onClick={() => open(row.id, id)}>
-                            Retry
-                          </Button>
-                        )}
-                        {delivery &&
-                          ["failed", "unconfirmed", "private"].includes(delivery.status) &&
-                          !delivery.retryable && (
-                            <Button size="sm" variant="outline" onClick={() => open(row.id, id)}>
-                              Check post
-                            </Button>
-                          )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 sm:shrink-0">
+                  <div
+                    className="flex items-center gap-1.5 rounded-full border bg-muted/30 px-2.5 py-1.5"
+                    aria-label="Platform delivery statuses"
+                  >
+                    {visibleDestinations.map((id) => {
+                      const delivery = row.deliveries.find((item) => item.destination === id);
+                      const statusLabel = delivery
+                        ? deliveryStage(id, delivery.status)
+                        : "Not sent";
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          title={`${platforms[id]}: ${statusLabel}`}
+                          aria-label={`${platforms[id]}: ${statusLabel}`}
+                          onClick={() => open(row.id, id)}
+                          className={`size-3 rounded-full border transition-transform hover:scale-125 ${dotColor(delivery)}`}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    {retryTarget && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-1 text-rose-600 dark:text-rose-400"
+                        onClick={() => open(row.id, retryTarget.destination)}
+                      >
+                        <RotateCcw className="size-3.5" aria-hidden="true" />
+                        Retry {platforms[retryTarget.destination]}
+                      </Button>
+                    )}
+                    {!retryTarget && checkTarget && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => open(row.id, checkTarget.destination)}
+                      >
+                        Check {platforms[checkTarget.destination]}
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant={isSelected ? "default" : "secondary"}
+                      onClick={() => open(row.id)}
+                    >
+                      {isSelected ? "In Studio" : "Open Studio"}
+                    </Button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
+
       <div className="flex gap-2">
         {params.has("before") && (
           <Button size="sm" variant="outline" onClick={() => page()}>

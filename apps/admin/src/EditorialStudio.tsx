@@ -1,26 +1,47 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import {
+  AlertTriangle,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Download,
+  ExternalLink,
+  FileText,
+  Film,
+  History as HistoryIcon,
+  Image as ImageIcon,
+  Newspaper,
+  Play,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Square,
+} from "lucide-react";
 import { Toaster, toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAdminSession } from "./AdminSession";
-import { api } from "./queries";
 import { PublishOnReelCast } from "./PublishOnReelCast";
+import { api } from "./queries";
 import {
-  appendLink,
-  canAbortGeneration,
-  destinations,
-  scheduleUtc,
-  schedulablePlatforms,
-  platformAccount,
-  platformDraft,
-  platforms,
-  type Platform,
-  type StudioEdit,
-  type StudioJob,
-} from "./studio-platforms";
+  CreateVideoForm,
+  ImageDropzone,
+  StudioCreateDialog,
+  imageBase64,
+  type Article,
+  type GenerationOptions,
+} from "./StudioCreateDialog";
 import {
   activeStages,
   ArticlePostingHistory,
@@ -35,15 +56,24 @@ import {
   type Delivery,
   type History,
 } from "./StudioHistory";
+import {
+  appendLink,
+  canAbortGeneration,
+  communityPlatforms,
+  destinations,
+  istPresetLocal,
+  microblogPlatforms,
+  platformAccount,
+  platformDraft,
+  platforms,
+  schedulablePlatforms,
+  scheduleUtc,
+  shortFormPlatforms,
+  type Platform,
+  type StudioEdit,
+  type StudioJob,
+} from "./studio-platforms";
 
-type Article = {
-  articleId: string;
-  title: string;
-  publisher: string;
-  articleUrl: string;
-  imageUrl: string | null;
-  summary: string | null;
-};
 type Status = {
   id: string;
   active: boolean;
@@ -61,9 +91,15 @@ type Status = {
 };
 type Write = { path: string; body?: object };
 type DeliveryAction = "retry" | "manual" | "reconcile" | "schedule" | "retry-later";
-type GenerationOptions = { article: Article; voice: string; audioSpeed: number };
 
 const staticRead = { refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
+const pipelineSteps = [
+  { key: "script", label: "Script" },
+  { key: "narration", label: "Voice & Captions" },
+  { key: "render", label: "Render" },
+  { key: "verify", label: "Verify & Store" },
+] as const;
+
 const labels: Record<string, string> = {
   script: "Writing the English narration script",
   narration: "Generating voice and timed captions",
@@ -91,311 +127,57 @@ const uploadPages: Record<Platform, string> = {
   bluesky: "https://bsky.app/",
 };
 
-async function imageBase64(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("The custom image could not be read."));
-    reader.onload = () => resolve(String(reader.result).split(",", 2)[1]);
-    reader.readAsDataURL(file);
-  });
-}
+function PipelineStepper({ status }: { status: Status }) {
+  const stageOrder = ["script", "narration", "render", "validation"];
+  const currentIdx = stageOrder.indexOf(status.stage);
+  const isVerified = status.archiveStatus === "verified";
+  const isFailed = status.status === "failed" || status.archiveStatus === "failed";
+  const isCancelled = status.status === "cancelled";
 
-function ImageInput({ onChange }: { onChange: (file?: File) => void }) {
-  const [error, setError] = useState("");
-  return (
-    <label className="grid gap-1 text-sm">
-      Custom image
-      <input
-        type="file"
-        accept=".jpg,.jpeg,.png,.webp,.avif"
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          const invalid =
-            file &&
-            (!/\.(avif|png|jpe?g|webp)$/i.test(file.name) ||
-              file.size === 0 ||
-              file.size > 20_000_000);
-          if (invalid) event.currentTarget.value = "";
-          setError(invalid ? "Choose a JPEG, PNG, WebP or AVIF up to 20 MB." : "");
-          onChange(invalid ? undefined : file);
-        }}
-      />
-      <span className="text-xs text-muted-foreground">Up to 20 MB and 20 megapixels</span>
-      {error && (
-        <span role="alert" className="text-destructive">
-          {error}
-        </span>
-      )}
-    </label>
-  );
-}
+  const stepState = (idx: number) => {
+    if (isVerified) return "done";
+    if (isCancelled) return "cancelled";
+    if (status.status === "completed") {
+      return idx < 3 ? "done" : isFailed ? "failed" : "active";
+    }
+    if (status.status === "failed") {
+      return idx < currentIdx ? "done" : idx === currentIdx ? "failed" : "pending";
+    }
+    if (status.status === "queued") return idx === 0 ? "active" : "pending";
+    return idx < currentIdx ? "done" : idx === currentIdx ? "active" : "pending";
+  };
 
-function CreateVideo({
-  history,
-  open,
-  write,
-  initial,
-  article,
-  setArticle,
-  abort,
-  aborting,
-}: {
-  history?: History;
-  open: (id: string) => void;
-  write: <T>(request: Write) => Promise<T>;
-  initial?: GenerationOptions;
-  article?: Article;
-  setArticle: (article: Article) => void;
-  abort: (id: string) => void;
-  aborting: boolean;
-}) {
-  const [search, setSearch] = useState({ q: "", offset: 0 });
-  const [voice, setVoice] = useState(initial?.voice ?? "");
-  const [audioSpeed, setAudioSpeed] = useState(initial?.audioSpeed ?? 0.94);
-  const [image, setImage] = useState<File>();
-  const lastRequest = useRef<{ key: string; image?: File; id: string } | undefined>(undefined);
-  const articles = useQuery({
-    queryKey: [...studioKey, "search", search],
-    enabled: Boolean(search.q),
-    ...staticRead,
-    queryFn: ({ signal }) =>
-      api<{ data: Article[]; nextOffset: number | null }>(
-        videoBase +
-          "/articles?" +
-          new URLSearchParams({ q: search.q, offset: String(search.offset) }),
-        { signal },
-      ),
-  });
-  const versions = useQuery({
-    queryKey: [...studioKey, "versions", article?.articleId],
-    enabled: Boolean(article),
-    ...staticRead,
-    queryFn: ({ signal }) =>
-      api<History>(
-        videoBase + "/studio/history?article=" + encodeURIComponent(article!.articleId),
-        { signal },
-      ),
-  });
-  const active = versions.data?.data.find((row) => ["queued", "running"].includes(row.status));
-  const abortTarget = active ?? versions.data?.data.find(canAbortGeneration);
-  const generate = useMutation({
-    mutationFn: async () => {
-      if (!article) throw new Error("Select an article.");
-      const selectedVoice = voice || history?.defaultVoice;
-      const key = article.articleId + ":" + selectedVoice + ":" + audioSpeed;
-      if (lastRequest.current?.key !== key || lastRequest.current.image !== image) {
-        lastRequest.current = { key, image, id: crypto.randomUUID() };
-      }
-      return write<{ data: { id: string } }>({
-        path: "/articles/" + article.articleId + "/generate",
-        body: {
-          requestId: lastRequest.current.id,
-          voice: selectedVoice,
-          audioSpeed,
-          ...(image ? { customImage: await imageBase64(image) } : {}),
-        },
-      });
-    },
-    onSuccess: ({ data }) => {
-      lastRequest.current = undefined;
-      toast.success("Video generation queued.");
-      open(data.id);
-    },
-  });
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const q = String(new FormData(event.currentTarget).get("article") ?? "").trim();
-    if (q === search.q && search.offset === 0) void articles.refetch();
-    else setSearch({ q, offset: 0 });
-  }
   return (
-    <section aria-label="Create a video" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
-      <h2 className="text-xl font-semibold">Create a video</h2>
-      <form className="flex flex-wrap gap-2" onSubmit={submit}>
-        <Input
-          aria-label="Search articles"
-          name="article"
-          type="search"
-          required
-          maxLength={2048}
-          className="min-w-44 flex-1"
-          placeholder="Article title, ID or URL"
-          defaultValue={initial?.article.articleUrl}
-        />
-        <Button type="submit" variant="secondary">
-          Search articles
-        </Button>
-      </form>
-      {articles.isLoading && (
-        <p role="status">
-          <ProgressIcon /> Searching articles…
-        </p>
-      )}
-      {articles.isError && (
-        <p role="alert" className="text-destructive">
-          {articles.error.message}
-        </p>
-      )}
-      {articles.data?.data.length === 0 && <p>No matching articles.</p>}
-      {!!articles.data?.data.length && (
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {articles.data.data.map((item) => (
-            <li key={item.articleId}>
-              <button
-                type="button"
-                aria-pressed={article?.articleId === item.articleId}
-                disabled={generate.isPending}
-                className="w-full rounded-md border p-3 text-left text-sm aria-pressed:bg-muted"
-                onClick={() => {
-                  if (article?.articleId === item.articleId) return;
-                  setArticle(item);
-                  setImage(undefined);
-                  generate.reset();
-                }}
-              >
-                <span className="block font-medium">{item.title}</span>
-                <span className="text-muted-foreground">
-                  {item.publisher}
-                  {item.imageUrl ? "" : " · Custom image required"}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex gap-2">
-        {search.offset > 0 && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setSearch({ ...search, offset: Math.max(0, search.offset - 15) })}
+    <div className="grid grid-cols-4 gap-1.5" aria-label="Video pipeline progress">
+      {pipelineSteps.map((step, idx) => {
+        const state = stepState(idx);
+        return (
+          <div
+            key={step.key}
+            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium ${
+              state === "done"
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                : state === "active"
+                  ? "border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300"
+                  : state === "failed"
+                    ? "border-destructive/40 bg-destructive/10 text-destructive"
+                    : "border-border bg-muted/30 text-muted-foreground"
+            }`}
           >
-            Previous results
-          </Button>
-        )}
-        {articles.data?.nextOffset != null && (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setSearch({ ...search, offset: articles.data!.nextOffset! })}
-          >
-            More results
-          </Button>
-        )}
-      </div>
-      {article && (
-        <div className="grid gap-4 border-t pt-4 lg:grid-cols-2">
-          <div className="space-y-2">
-            <a
-              href={article.articleUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="font-semibold underline"
-            >
-              {article.title}
-            </a>
-            {article.summary && (
-              <p className="line-clamp-4 text-sm text-muted-foreground">{article.summary}</p>
+            {state === "done" ? (
+              <Check className="size-3.5 shrink-0" aria-hidden="true" />
+            ) : state === "active" ? (
+              <ProgressIcon />
+            ) : state === "failed" ? (
+              <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <span className="size-2 shrink-0 rounded-full bg-current opacity-40" />
             )}
-            {versions.data?.data.length ? (
-              <div className="space-y-1 text-sm">
-                <h3 className="font-medium">Existing video versions</h3>
-                {versions.data.data.map((row) => (
-                  <Button
-                    key={row.id}
-                    size="sm"
-                    variant="outline"
-                    className="mr-2 h-auto whitespace-normal"
-                    onClick={() => open(row.id)}
-                  >
-                    {row.archiveStatus === "verified"
-                      ? "Review saved video"
-                      : row.status === "cancelled"
-                        ? "View aborted job"
-                        : "Open " + row.status + " job"}{" "}
-                    · {dateText(row.createdAt)} IST
-                  </Button>
-                ))}
-              </div>
-            ) : null}
+            <span className="truncate">{step.label}</span>
           </div>
-          <div className="space-y-3">
-            <div className="flex flex-wrap gap-3">
-              <label className="grid max-w-xs gap-1 text-sm">
-                Narration voice
-                <select
-                  className={selectClass}
-                  value={voice || history?.defaultVoice || ""}
-                  disabled={generate.isPending}
-                  onChange={(event) => setVoice(event.target.value)}
-                >
-                  {history?.voices.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid max-w-xs gap-1 text-sm">
-                Audio speed
-                <select
-                  className={selectClass}
-                  value={String(audioSpeed)}
-                  disabled={generate.isPending}
-                  onChange={(event) => setAudioSpeed(Number(event.target.value))}
-                >
-                  <option value="0.85">0.85x (Slower)</option>
-                  <option value="0.94">0.94x (Default)</option>
-                  <option value="1">1.00x (Normal)</option>
-                  <option value="1.1">1.10x (Brisk)</option>
-                  <option value="1.2">1.20x (Fast)</option>
-                  <option value="1.3">1.30x (Faster)</option>
-                  {![0.85, 0.94, 1, 1.1, 1.2, 1.3].includes(audioSpeed) && (
-                    <option value={audioSpeed}>{audioSpeed.toFixed(2)}x</option>
-                  )}
-                </select>
-              </label>
-            </div>
-            <ImageInput key={article.articleId} onChange={setImage} />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                disabled={
-                  !history?.enabled ||
-                  (!article.imageUrl && !image) ||
-                  generate.isPending ||
-                  aborting ||
-                  Boolean(active)
-                }
-                onClick={() => generate.mutate()}
-              >
-                {generate.isPending ? (
-                  <>
-                    <ProgressIcon /> Queueing video…
-                  </>
-                ) : (
-                  "Generate video in Studio"
-                )}
-              </Button>
-              {abortTarget && (
-                <Button
-                  variant="outline"
-                  disabled={aborting || generate.isPending}
-                  onClick={() => abort(abortTarget.id)}
-                >
-                  {aborting ? "Aborting…" : "Abort generation"}
-                </Button>
-              )}
-            </div>
-            {history && !history.enabled && <p className="text-sm">Video generation is paused.</p>}
-            {generate.isError && (
-              <p role="alert" className="text-sm text-destructive">
-                {generate.error.message}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
-    </section>
+        );
+      })}
+    </div>
   );
 }
 
@@ -409,7 +191,7 @@ function PublishScheduleTime({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="grid gap-1">
+    <label className="grid gap-1 text-xs font-medium">
       {label}
       <Input
         type="datetime-local"
@@ -417,186 +199,6 @@ function PublishScheduleTime({
         onChange={(event) => onChange(event.target.value)}
       />
     </label>
-  );
-}
-
-function PlatformPreview({
-  job,
-  platform,
-  edit,
-  update,
-  selected,
-  toggle,
-  disabled,
-  openInstagramSchedule,
-}: {
-  job: StudioJob;
-  platform: Platform;
-  edit: StudioEdit;
-  update: (edit: StudioEdit) => void;
-  selected: boolean;
-  toggle: () => void;
-  disabled: boolean;
-  openInstagramSchedule?: () => void;
-}) {
-  const draft = platformDraft(job, platform, edit);
-  const media = job.eligibility?.[platform];
-  const account = platformAccount(job, platform);
-  const scheduledAt = edit.scheduleTime === undefined ? null : scheduleUtc(edit.scheduleTime);
-  return (
-    <article className="min-w-0 space-y-3 rounded-lg border p-3">
-      <label className="flex items-center gap-2 font-semibold">
-        <input
-          type="checkbox"
-          checked={selected}
-          disabled={disabled || (!!draft.blocked && !selected)}
-          onChange={toggle}
-        />
-        {platforms[platform]}
-        {platform === "instagram" && " · Publish now"}
-      </label>
-      <p className="break-all text-xs text-muted-foreground">{account.label}</p>
-      {media && (
-        <p className="text-xs text-muted-foreground">
-          MP4 · {byteLabel(media.maxBytes)} · {media.minSeconds || 0}–{media.maxSeconds}s
-        </p>
-      )}
-      {draft.blocked && <p className="text-sm text-muted-foreground">{draft.blocked}</p>}
-      {openInstagramSchedule && (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={disabled}
-          onClick={openInstagramSchedule}
-        >
-          Schedule in Meta Business Suite
-        </Button>
-      )}
-      {selected && (
-        <fieldset disabled={disabled} className="min-w-0 space-y-2 text-sm">
-          {"title" in draft && (
-            <>
-              <label className="grid gap-1">
-                YouTube title
-                <Input
-                  value={draft.title}
-                  onChange={(event) => update({ title: event.target.value })}
-                />
-              </label>
-              <label className="grid gap-1">
-                YouTube audience
-                <select
-                  className={selectClass}
-                  value={draft.audience}
-                  onChange={(event) => update({ audience: event.target.value })}
-                >
-                  <option value="">Choose an audience</option>
-                  <option value="general">General audience</option>
-                  <option value="children">Made for kids</option>
-                </select>
-              </label>
-              <label className="grid gap-1">
-                YouTube category
-                <select
-                  className={selectClass}
-                  value={draft.categoryId}
-                  onChange={(event) =>
-                    update({ categoryId: event.target.value === "1" ? "1" : "24" })
-                  }
-                >
-                  <option value="1">Film &amp; Animation</option>
-                  <option value="24">Entertainment</option>
-                </select>
-              </label>
-            </>
-          )}
-          <label className="grid gap-1">
-            {platforms[platform]} caption or description
-            <Textarea
-              rows={3}
-              value={draft.text}
-              onChange={(event) => update({ text: event.target.value })}
-            />
-          </label>
-          {"tags" in draft && (
-            <label className="grid gap-1">
-              {platform === "telegram" ? "Telegram hashtags" : "YouTube tags, one per line"}
-              <Textarea
-                rows={2}
-                value={draft.tags}
-                onChange={(event) => update({ tags: event.target.value })}
-              />
-            </label>
-          )}
-          {"detail" in draft && (
-            <label className="grid gap-1">
-              {detailLabels[platform as keyof typeof detailLabels]}
-              <Input
-                value={draft.detail}
-                onChange={(event) => update({ detail: event.target.value })}
-              />
-            </label>
-          )}
-          <div className="space-y-1 rounded-md bg-muted/40 p-3">
-            <p className="text-xs text-muted-foreground">
-              Post preview · {draft.size}/{draft.max}{" "}
-              {platform === "threads" || platform === "youtube" ? "bytes" : "characters"}
-            </p>
-            {"title" in draft && <p className="font-semibold">{draft.title?.trim()}</p>}
-            <p className="whitespace-pre-wrap break-words">{draft.preview}</p>
-            {"detail" in draft && draft.detail && <p className="text-xs">{draft.detail}</p>}
-            {platform === "instagram" && (
-              <p className="text-xs text-muted-foreground">
-                Instagram may display the link as plain text.
-              </p>
-            )}
-            {platform === "youtube" && (
-              <p className="text-xs text-muted-foreground">
-                Public after YouTube processes the video and verifies English captions.
-              </p>
-            )}
-          </div>
-          {schedulablePlatforms.has(platform) && (
-            <div className="space-y-2">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={edit.scheduleTime !== undefined}
-                  onChange={(event) =>
-                    update({ scheduleTime: event.target.checked ? "" : undefined })
-                  }
-                />
-                Schedule {platforms[platform]} for later
-              </label>
-              {edit.scheduleTime !== undefined && (
-                <>
-                  <PublishScheduleTime
-                    label={platforms[platform] + " publish time (IST)"}
-                    value={edit.scheduleTime}
-                    onChange={(scheduleTime) => update({ scheduleTime })}
-                  />
-                  {scheduledAt ? (
-                    <p className="text-xs text-muted-foreground">
-                      Delivery starts at {dateText(scheduledAt)} IST.
-                    </p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      Choose a future time in India Standard Time.
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-          {!draft.valid && (
-            <p className="text-destructive">
-              Complete the required fields and check the platform limits.
-            </p>
-          )}
-        </fieldset>
-      )}
-    </article>
   );
 }
 
@@ -609,42 +211,37 @@ function InstagramScheduleHandoff({
   copy: string;
   played: boolean;
 }) {
-  const [approvedCopy, setApprovedCopy] = useState("");
-  const shortLink = job.shortArticleUrl;
-  const ready = Boolean(
-    played &&
-    shortLink &&
-    copy.trim() !== shortLink &&
-    copy.split(/\s+/).includes(shortLink) &&
-    copy.length <= 2200,
-  );
-  const approved = ready && approvedCopy === copy;
+  const [approved, setApproved] = useState(false);
+  const ready = played && approved;
   return (
-    <div className="space-y-2">
-      <p>Upload the MP4 in Meta Business Suite and choose the Instagram publish time there.</p>
-      <p className="whitespace-pre-wrap break-words">{copy}</p>
-      {!ready && (
-        <p className="text-xs text-muted-foreground">
-          Play the saved video and check the caption and ReelCast link.
-        </p>
-      )}
+    <div className="space-y-2.5 rounded-md border bg-background p-3 text-xs">
+      <p className="text-muted-foreground">
+        Schedule Instagram Reels in Meta Business Suite, then record the published post URL below.
+      </p>
       <label className="flex items-start gap-2">
         <input
           type="checkbox"
-          disabled={!ready}
-          checked={approved}
-          onChange={(event) => setApprovedCopy(event.target.checked ? copy : "")}
+          className="mt-0.5 size-4 accent-primary"
+          disabled={!played}
+          checked={ready}
+          onChange={(event) => setApproved(event.target.checked)}
         />
-        I reviewed the video and approve this caption for Instagram scheduling.
+        I reviewed the video and approve this copy and ReelCast link for Instagram scheduling.
       </label>
-      {approved && (
-        <div className="flex flex-wrap gap-3">
-          <a className="underline" href={"/api/" + videoBase + "/studio/" + job.id + "/download"}>
-            Download verified MP4
+      <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded border bg-muted/30 p-2 font-sans">
+        {copy}
+      </pre>
+      {ready && (
+        <div className="flex flex-wrap items-center gap-3">
+          <a
+            href={"/api/" + videoBase + "/studio/" + job.id + "/download"}
+            className="inline-flex items-center gap-1 underline"
+          >
+            <Download className="size-3.5" aria-hidden="true" /> Download verified MP4
           </a>
           <button
             type="button"
-            className="underline"
+            className="inline-flex items-center gap-1 underline"
             onClick={() =>
               void navigator.clipboard
                 .writeText(copy)
@@ -652,310 +249,599 @@ function InstagramScheduleHandoff({
                 .catch(() => toast.error("Could not copy the Instagram caption."))
             }
           >
-            Copy Instagram caption
+            <Copy className="size-3.5" aria-hidden="true" /> Copy Instagram caption
           </button>
           <a
-            className="underline"
             href="https://business.facebook.com/latest/planner"
+            className="inline-flex items-center gap-1 underline"
             target="_blank"
             rel="noreferrer"
           >
-            Open Meta Business Suite
+            Open Meta Business Suite <ExternalLink className="size-3" aria-hidden="true" />
           </a>
         </div>
       )}
-      <p className="text-xs text-muted-foreground">
-        Record the Instagram post link here once the Reel is live.
-      </p>
     </div>
   );
 }
 
-function DeliveryPanel({
+function DeliveryStatusBadge({ delivery }: { delivery?: Delivery }) {
+  if (!delivery) {
+    return <Badge variant="outline">Ready</Badge>;
+  }
+  if (delivery.status === "sent" || delivery.status === "manual") {
+    return (
+      <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+        {delivery.status === "manual" ? "Manual" : "Published"}
+      </Badge>
+    );
+  }
+  if (delivery.status === "scheduled") {
+    return (
+      <Badge variant="secondary" className="bg-amber-500/10 text-amber-700 dark:text-amber-300">
+        Scheduled
+      </Badge>
+    );
+  }
+  if (activeStages.includes(delivery.status)) {
+    return (
+      <Badge variant="secondary" className="gap-1 bg-blue-500/10 text-blue-700 dark:text-blue-300">
+        <ProgressIcon />
+        {stageText[delivery.status] ?? delivery.status}
+      </Badge>
+    );
+  }
+  if (["failed", "unconfirmed", "private"].includes(delivery.status)) {
+    return <Badge variant="destructive">{stageText[delivery.status] ?? delivery.status}</Badge>;
+  }
+  return <Badge variant="outline">{stageText[delivery.status] ?? delivery.status}</Badge>;
+}
+
+function UnifiedDestinationCard({
   job,
-  delivery,
   platform,
+  delivery,
+  edit,
+  selected,
+  disabled,
   played,
-  run,
   busy,
-  initiallyOpen = false,
-  draftEdit,
+  expanded,
+  initiallyManual = false,
+  onToggleExpand,
+  onToggleSelect,
+  onUpdateEdit,
+  onOpenInstagramSchedule,
+  onRunDeliveryAction,
 }: {
   job: StudioJob;
-  delivery?: Delivery;
   platform: Platform;
+  delivery?: Delivery;
+  edit: StudioEdit;
+  selected: boolean;
+  disabled: boolean;
   played: boolean;
   busy: boolean;
-  initiallyOpen?: boolean;
-  draftEdit?: StudioEdit;
-  run: (destination: Platform, action: DeliveryAction, value?: string) => void;
+  expanded: boolean;
+  initiallyManual?: boolean;
+  onToggleExpand: () => void;
+  onToggleSelect: () => void;
+  onUpdateEdit: (edit: StudioEdit) => void;
+  onOpenInstagramSchedule?: () => void;
+  onRunDeliveryAction: (destination: Platform, action: DeliveryAction, value?: string) => void;
 }) {
-  const [manual, setManual] = useState(initiallyOpen);
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
-  const [url, setUrl] = useState("");
+  const [manual, setManual] = useState(initiallyManual);
+  const [editingRetry, setEditingRetry] = useState(false);
+  const [retryText, setRetryText] = useState("");
+  const [manualUrl, setManualUrl] = useState("");
   const [confirmed, setConfirmed] = useState(false);
-  const [schedule, setSchedule] = useState(false);
-  const [time, setTime] = useState("");
-  const scheduledAt = scheduleUtc(time);
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [rescheduleTime, setRescheduleTime] = useState("");
+
+  useEffect(() => {
+    if (initiallyManual) setManual(true);
+  }, [initiallyManual]);
+
+  const account = platformAccount(job, platform);
+  const draft = platformDraft(job, platform, edit);
+  const limits = job.eligibility?.[platform];
+  const rule = limits
+    ? `${byteLabel(limits.maxBytes)} · ${limits.minSeconds}–${limits.maxSeconds}s`
+    : null;
+  const upload = job.socialUploads?.find((item) => item.destination === platform);
+  const canSchedule = schedulablePlatforms.has(platform);
+  const unit =
+    platform === "threads" || platform === "youtube"
+      ? "bytes"
+      : platform === "bluesky"
+        ? "graphemes"
+        : "chars";
+
+  const isStarted = Boolean(delivery);
   const missingLink = delivery?.status === "sent" && !delivery.postUrl;
   const terminal =
     !delivery ||
     ["failed", "unconfirmed", "private", "cancelled"].includes(delivery.status) ||
     missingLink;
-  const postCopy = platformDraft(job, platform, draftEdit).preview;
   const nativeInstagram = platform === "instagram" && (!delivery || delivery.retryable);
+  const rescheduledAt = scheduleUtc(rescheduleTime);
   const accountUrl =
-    platform === "mastodon" && platformAccount(job, platform).label.startsWith("https://")
-      ? platformAccount(job, platform).label
+    platform === "mastodon" && account.label.startsWith("https://")
+      ? account.label
       : uploadPages[platform];
+
+  const checkboxLabel =
+    platform === "instagram"
+      ? `${platforms[platform]} · Publish now`
+      : platforms[platform];
+
   return (
     <article
-      aria-label={platforms[platform] + " delivery"}
-      className="space-y-2 rounded-md border p-3 text-sm"
+      aria-label={
+        isStarted || manual
+          ? `${platforms[platform]} delivery`
+          : `${platforms[platform]} preview`
+      }
+      className={`rounded-xl border transition-colors ${
+        selected
+          ? "border-primary bg-primary/[0.03] ring-1 ring-primary/40"
+          : "bg-card"
+      }`}
     >
-      <h4 className="font-semibold">{platforms[platform]}</h4>
-      {delivery && <DeliverySummary delivery={delivery} />}
-      {delivery?.history?.length ? (
-        <details>
-          <summary className="cursor-pointer">Stage and attempt history</summary>
-          <ul className="space-y-1 pt-2 text-xs">
-            {delivery.history.map((item) => (
-              <li key={item.id}>
-                {dateText(item.at)} IST · {stageText[item.stage] ?? item.stage}
-                {item.attempt ? " · Attempt " + item.attempt : ""}
-                {item.error ? " · " + item.error : ""}
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
-      {delivery?.status === "scheduled" && (
-        <div className="flex flex-wrap gap-2">
-          {platform === "instagram" && (
-            <p className="w-full text-xs text-muted-foreground">
-              Previously scheduled through ReelCast.
-            </p>
+      {/* Compact Header Row */}
+      <div className="flex flex-wrap items-start justify-between gap-2 p-3.5">
+        <div className="flex min-w-0 items-start gap-2.5">
+          {!isStarted && (
+            <input
+              type="checkbox"
+              aria-label={checkboxLabel}
+              className="mt-1 size-4 shrink-0 accent-primary"
+              disabled={disabled || Boolean(draft.blocked)}
+              checked={selected}
+              onChange={onToggleSelect}
+            />
           )}
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => run(platform, "schedule")}
-          >
-            Cancel schedule
-          </Button>
-          {schedulablePlatforms.has(platform) && (
+          <div className="min-w-0 space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold">{platforms[platform]}</span>
+              <DeliveryStatusBadge delivery={delivery} />
+              {platform === "instagram" && !isStarted && (
+                <Badge variant="outline" className="text-[11px]">
+                  Publish now
+                </Badge>
+              )}
+              {!isStarted && edit.scheduleTime && canSchedule && (
+                <Badge variant="secondary" className="gap-1 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                  <CalendarClock className="size-3" aria-hidden="true" />
+                  {edit.scheduleTime.replace("T", " ")} IST
+                </Badge>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {account.label}
+              {rule ? ` · ${rule}` : ""}
+              {!isStarted && ` · ${draft.size}/${draft.max} ${unit}`}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {!isStarted && platform === "instagram" && onOpenInstagramSchedule && (
             <Button
+              type="button"
               size="sm"
               variant="outline"
-              disabled={!played || busy}
-              onClick={() => setSchedule(!schedule)}
+              className="h-7 text-xs"
+              disabled={disabled}
+              onClick={onOpenInstagramSchedule}
             >
-              Change time
+              Schedule in Meta Business Suite
+            </Button>
+          )}
+          {!isStarted && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-7 gap-1 px-2 text-xs"
+              onClick={onToggleExpand}
+            >
+              {expanded ? (
+                <>
+                  Hide <ChevronUp className="size-3.5" aria-hidden="true" />
+                </>
+              ) : (
+                <>
+                  Edit <ChevronDown className="size-3.5" aria-hidden="true" />
+                </>
+              )}
             </Button>
           )}
         </div>
-      )}
-      {schedule &&
-        schedulablePlatforms.has(platform) &&
-        (delivery?.status === "scheduled" || delivery?.retryable) && (
-          <div className="space-y-2 rounded-md bg-muted/30 p-2">
-            <PublishScheduleTime
-              label={platforms[platform] + " publish time (IST)"}
-              value={time}
-              onChange={setTime}
-            />
-            <Button
-              size="sm"
-              disabled={!played || busy || !scheduledAt}
-              onClick={() => {
-                if (scheduledAt)
-                  run(
-                    platform,
-                    delivery.status === "scheduled" ? "schedule" : "retry-later",
-                    scheduledAt,
-                  );
-              }}
-            >
-              {delivery.status === "scheduled" ? "Save new time" : "Approve scheduled retry"}
-            </Button>
-          </div>
-        )}
-      {terminal && (
-        <>
-          {!played && (
-            <p className="text-xs text-muted-foreground">
-              Play the video to enable delivery actions.
+      </div>
+
+      {/* Preview snippet or error when collapsed */}
+      {!isStarted && !expanded && (
+        <div className="border-t px-3.5 py-2 text-xs text-muted-foreground">
+          {draft.blocked ? (
+            <p className="text-destructive">{draft.blocked}</p>
+          ) : (
+            <p className="line-clamp-2 whitespace-pre-wrap break-words">{draft.preview}</p>
+          )}
+          {!draft.blocked && !draft.valid && (
+            <p className="mt-1 font-medium text-destructive">
+              Copy or required fields need attention before approval.
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
-            {delivery?.retryable && (
-              <>
+        </div>
+      )}
+
+      {/* Expanded Draft Editor (for unstarted platforms) */}
+      {!isStarted && expanded && (
+        <div className="space-y-3 border-t bg-muted/15 p-3.5 text-sm">
+          {draft.blocked ? (
+            <p className="text-xs text-destructive">{draft.blocked}</p>
+          ) : (
+            <>
+              {platform === "youtube" && (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label className="grid gap-1 text-xs font-medium sm:col-span-2">
+                    YouTube title
+                    <Input
+                      value={draft.title ?? ""}
+                      maxLength={100}
+                      onChange={(event) => onUpdateEdit({ title: event.target.value })}
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-medium">
+                    YouTube audience
+                    <select
+                      className={selectClass + " text-sm"}
+                      value={draft.audience ?? "general"}
+                      onChange={(event) => onUpdateEdit({ audience: event.target.value })}
+                    >
+                      <option value="">Choose an audience</option>
+                      <option value="general">General audience</option>
+                      <option value="children">Made for kids</option>
+                    </select>
+                  </label>
+                  <label className="grid gap-1 text-xs font-medium">
+                    YouTube category
+                    <select
+                      className={selectClass + " text-sm"}
+                      value={draft.categoryId ?? "24"}
+                      onChange={(event) =>
+                        onUpdateEdit({ categoryId: event.target.value as "1" | "24" })
+                      }
+                    >
+                      <option value="24">Entertainment</option>
+                      <option value="1">Film &amp; Animation</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+
+              <label className="grid gap-1 text-xs font-medium">
+                {platforms[platform]} caption or description
+                <Textarea
+                  rows={3}
+                  value={draft.text}
+                  onChange={(event) => onUpdateEdit({ text: event.target.value })}
+                />
+              </label>
+
+              {(platform === "telegram" || platform === "youtube") && (
+                <label className="grid gap-1 text-xs font-medium">
+                  {platform === "telegram" ? "Telegram hashtags (one per line)" : "YouTube tags (one per line)"}
+                  <Textarea
+                    rows={2}
+                    value={draft.tags ?? ""}
+                    onChange={(event) => onUpdateEdit({ tags: event.target.value })}
+                  />
+                </label>
+              )}
+
+              {platform !== "telegram" &&
+                platform !== "instagram" &&
+                platform !== "facebook" &&
+                platform !== "youtube" && (
+                  <label className="grid gap-1 text-xs font-medium">
+                    {detailLabels[platform]}
+                    <Input
+                      value={draft.detail ?? ""}
+                      maxLength={upload?.limits.detail ?? 250}
+                      onChange={(event) => onUpdateEdit({ detail: event.target.value })}
+                    />
+                  </label>
+                )}
+
+              {canSchedule && (
+                <PublishScheduleTime
+                  label={`${platforms[platform]} publish time (IST)`}
+                  value={edit.scheduleTime ?? ""}
+                  onChange={(scheduleTime) => onUpdateEdit({ scheduleTime })}
+                />
+              )}
+
+              <div className="rounded-md border bg-background p-2.5 text-xs">
+                <p className="mb-1 font-medium text-muted-foreground">
+                  Post preview · {draft.size}/{draft.max} {unit}
+                </p>
+                <p className="whitespace-pre-wrap break-words">{draft.preview}</p>
+              </div>
+              {!draft.valid && (
+                <p className="text-xs text-destructive">Check required fields and limits.</p>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Delivery Progress & Recovery (for started platforms or manual share) */}
+      {(isStarted || manual) && (
+        <div className="space-y-2.5 border-t bg-muted/15 p-3.5 text-sm">
+          {delivery && <DeliverySummary delivery={delivery} />}
+
+          {delivery?.history?.length ? (
+            <details className="text-xs">
+              <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">
+                Stage and attempt history ({delivery.history.length})
+              </summary>
+              <ul className="mt-1.5 space-y-1 border-l pl-2.5 text-muted-foreground">
+                {delivery.history.map((item) => (
+                  <li key={item.id}>
+                    {dateText(item.at)} IST · {stageText[item.stage] ?? item.stage}
+                    {item.attempt ? ` · Attempt ${item.attempt}` : ""}
+                    {item.error ? ` · ${item.error}` : ""}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+
+          {delivery?.status === "scheduled" && (
+            <div className="flex flex-wrap gap-2">
+              {platform === "instagram" && (
+                <p className="w-full text-xs text-muted-foreground">
+                  Previously scheduled through ReelCast.
+                </p>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => onRunDeliveryAction(platform, "schedule")}
+              >
+                Cancel schedule
+              </Button>
+              {canSchedule && (
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={!played || busy}
-                  onClick={() => run(platform, "retry")}
+                  onClick={() => setRescheduleOpen(!rescheduleOpen)}
                 >
-                  Retry saved copy
+                  Change time
                 </Button>
-                {schedulablePlatforms.has(platform) && (
+              )}
+            </div>
+          )}
+
+          {rescheduleOpen &&
+            canSchedule &&
+            (delivery?.status === "scheduled" || delivery?.retryable) && (
+              <div className="space-y-2 rounded-md border bg-background p-2.5">
+                <PublishScheduleTime
+                  label={`${platforms[platform]} publish time (IST)`}
+                  value={rescheduleTime}
+                  onChange={setRescheduleTime}
+                />
+                <Button
+                  size="sm"
+                  disabled={!played || busy || !rescheduledAt}
+                  onClick={() => {
+                    if (rescheduledAt) {
+                      onRunDeliveryAction(
+                        platform,
+                        delivery.status === "scheduled" ? "schedule" : "retry-later",
+                        rescheduledAt,
+                      );
+                    }
+                  }}
+                >
+                  {delivery.status === "scheduled" ? "Save new time" : "Approve scheduled retry"}
+                </Button>
+              </div>
+            )}
+
+          {terminal && (
+            <div className="space-y-2">
+              {!played && (
+                <p className="text-xs text-muted-foreground">
+                  Play the video to enable delivery actions.
+                </p>
+              )}
+              <div className="flex flex-wrap gap-1.5">
+                {delivery?.retryable && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!played || busy}
+                      onClick={() => onRunDeliveryAction(platform, "retry")}
+                    >
+                      <RotateCcw className="mr-1 size-3.5" aria-hidden="true" />
+                      Retry saved copy
+                    </Button>
+                    {canSchedule && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!played || busy}
+                        onClick={() => setRescheduleOpen(!rescheduleOpen)}
+                      >
+                        Schedule saved copy
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setRetryText(
+                          (delivery.copy ?? draft.preview)
+                            .split(/\s+/)
+                            .filter(
+                              (word) => word !== job.shortArticleUrl && word !== job.articleUrl,
+                            )
+                            .join(" "),
+                        );
+                        setEditingRetry(!editingRetry);
+                        setConfirmed(false);
+                      }}
+                    >
+                      Edit copy and retry
+                    </Button>
+                  </>
+                )}
+                {delivery && delivery.status !== "cancelled" && (
                   <Button
                     size="sm"
                     variant="outline"
                     disabled={!played || busy}
-                    onClick={() => setSchedule(!schedule)}
+                    onClick={() => onRunDeliveryAction(platform, "reconcile")}
                   >
-                    Schedule saved copy
+                    Check existing post
                   </Button>
                 )}
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => {
-                    setText(
-                      (delivery.copy ?? postCopy)
-                        .split(/\s+/)
-                        .filter((word) => word !== job.shortArticleUrl && word !== job.articleUrl)
-                        .join(" "),
-                    );
-                    setEditing(!editing);
+                    setManual(!manual);
                     setConfirmed(false);
                   }}
                 >
-                  Edit copy and retry
+                  {nativeInstagram
+                    ? "Schedule in Meta Business Suite"
+                    : missingLink
+                      ? "Record post link"
+                      : "Manual upload / record link"}
                 </Button>
-              </>
-            )}
-            {delivery && delivery.status !== "cancelled" && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!played || busy}
-                onClick={() => run(platform, "reconcile")}
-              >
-                Check existing post
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setManual(!manual);
-                setConfirmed(false);
-              }}
-            >
-              {nativeInstagram
-                ? "Schedule in Meta Business Suite"
-                : missingLink
-                  ? "Record post link"
-                  : "Manual upload / record link"}
-            </Button>
-          </div>
-          {editing && (
-            <div className="space-y-2 rounded-md bg-muted/30 p-2">
-              <label className="grid gap-1">
-                Revised copy
-                <Textarea
-                  value={text}
-                  onChange={(event) => {
-                    setText(event.target.value);
-                    setConfirmed(false);
-                  }}
-                />
-              </label>
-              <p className="whitespace-pre-wrap break-words">
-                {appendLink(text.trim(), job.shortArticleUrl ?? "")}
-              </p>
-              <label className="flex gap-2">
-                <input
-                  type="checkbox"
-                  checked={confirmed}
-                  onChange={(event) => setConfirmed(event.target.checked)}
-                />
-                I approve sending this revised copy.
-              </label>
-              <Button
-                size="sm"
-                disabled={!played || busy || !confirmed || !text.trim()}
-                onClick={() => run(platform, "retry", text.trim())}
-              >
-                Approve edited retry
-              </Button>
-            </div>
-          )}
-          {manual && (
-            <div className="space-y-2 rounded-md bg-muted/30 p-2">
-              {nativeInstagram ? (
-                <InstagramScheduleHandoff
-                  job={job}
-                  copy={appendLink(delivery?.copy ?? postCopy, job.shortArticleUrl ?? "")}
-                  played={played}
-                />
-              ) : (
-                <>
-                  <p>
-                    {missingLink
-                      ? "Find the existing post in the destination account and record its direct link."
-                      : "Check for an existing post before uploading the verified MP4. Record the direct post link here."}
+              </div>
+
+              {editingRetry && (
+                <div className="space-y-2 rounded-md border bg-background p-2.5">
+                  <label className="grid gap-1 text-xs font-medium">
+                    Revised copy
+                    <Textarea
+                      value={retryText}
+                      onChange={(event) => {
+                        setRetryText(event.target.value);
+                        setConfirmed(false);
+                      }}
+                    />
+                  </label>
+                  <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">
+                    {appendLink(retryText.trim(), job.shortArticleUrl ?? "")}
                   </p>
-                  <div className="flex flex-wrap gap-3">
-                    <a
-                      href={"/api/" + videoBase + "/studio/" + job.id + "/download"}
-                      className="underline"
-                    >
-                      Download MP4
-                    </a>
-                    <a href={accountUrl} className="underline" target="_blank" rel="noreferrer">
-                      Open {platforms[platform]}
-                    </a>
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() =>
-                        void navigator.clipboard
-                          .writeText(delivery?.copy ?? postCopy)
-                          .then(() => toast.success("Post copy copied."))
-                          .catch(() => toast.error("Could not copy the post text."))
-                      }
-                    >
-                      Copy post text
-                    </button>
-                  </div>
-                </>
+                  <label className="flex items-start gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 accent-primary"
+                      checked={confirmed}
+                      onChange={(event) => setConfirmed(event.target.checked)}
+                    />
+                    I approve sending this revised copy.
+                  </label>
+                  <Button
+                    size="sm"
+                    disabled={!played || busy || !confirmed || !retryText.trim()}
+                    onClick={() => onRunDeliveryAction(platform, "retry", retryText.trim())}
+                  >
+                    Approve edited retry
+                  </Button>
+                </div>
               )}
-              <label className="grid gap-1">
-                Direct post URL
-                <Input
-                  type="url"
-                  placeholder="https://…"
-                  value={url}
-                  onChange={(event) => {
-                    setUrl(event.target.value);
-                    setConfirmed(false);
-                  }}
-                />
-              </label>
-              <label className="flex gap-2">
-                <input
-                  type="checkbox"
-                  checked={confirmed}
-                  onChange={(event) => setConfirmed(event.target.checked)}
-                />
-                I checked that the post is live on the intended account with this video and ReelCast
-                article link.
-              </label>
-              <Button
-                size="sm"
-                disabled={!played || busy || !confirmed || !url.trim() || !job.shortArticleUrl}
-                onClick={() => run(platform, "manual", url.trim())}
-              >
-                Record manual post
-              </Button>
+
+              {manual && (
+                <div className="space-y-2.5 rounded-md border bg-background p-2.5 text-xs">
+                  {nativeInstagram ? (
+                    <InstagramScheduleHandoff
+                      job={job}
+                      copy={appendLink(delivery?.copy ?? draft.preview, job.shortArticleUrl ?? "")}
+                      played={played}
+                    />
+                  ) : (
+                    <>
+                      <p className="text-muted-foreground">
+                        {missingLink
+                          ? "Find the existing post in the destination account and record its direct link."
+                          : "Check for an existing post before uploading the verified MP4. Record the direct post link here."}
+                      </p>
+                      <div className="flex flex-wrap gap-3">
+                        <a
+                          href={"/api/" + videoBase + "/studio/" + job.id + "/download"}
+                          className="inline-flex items-center gap-1 underline"
+                        >
+                          <Download className="size-3.5" aria-hidden="true" /> Download MP4
+                        </a>
+                        <a
+                          href={accountUrl}
+                          className="inline-flex items-center gap-1 underline"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Open {platforms[platform]} <ExternalLink className="size-3" aria-hidden="true" />
+                        </a>
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 underline"
+                          onClick={() =>
+                            void navigator.clipboard
+                              .writeText(delivery?.copy ?? draft.preview)
+                              .then(() => toast.success("Post copy copied."))
+                              .catch(() => toast.error("Could not copy the post text."))
+                          }
+                        >
+                          <Copy className="size-3.5" aria-hidden="true" /> Copy post text
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  <label className="grid gap-1 font-medium">
+                    Direct post URL
+                    <Input
+                      type="url"
+                      placeholder="https://…"
+                      value={manualUrl}
+                      onChange={(event) => {
+                        setManualUrl(event.target.value);
+                        setConfirmed(false);
+                      }}
+                    />
+                  </label>
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 accent-primary"
+                      checked={confirmed}
+                      onChange={(event) => setConfirmed(event.target.checked)}
+                    />
+                    I checked that the post is live on the intended account with this video and
+                    ReelCast article link.
+                  </label>
+                  <Button
+                    size="sm"
+                    disabled={!played || busy || !confirmed || !manualUrl.trim() || !job.shortArticleUrl}
+                    onClick={() => onRunDeliveryAction(platform, "manual", manualUrl.trim())}
+                  >
+                    Record manual post
+                  </Button>
+                </div>
+              )}
             </div>
           )}
-        </>
+        </div>
       )}
     </article>
   );
@@ -973,7 +859,7 @@ function ReviewVideo({
   loadingOptions,
 }: {
   job: StudioJob;
-  status: Status | undefined;
+  status?: Status;
   focus?: Platform;
   write: <T>(request: Write) => Promise<T>;
   refresh: () => Promise<unknown>;
@@ -984,104 +870,133 @@ function ReviewVideo({
 }) {
   const [played, setPlayed] = useState(false);
   const [playError, setPlayError] = useState(false);
+  const [posterMs, setPosterMs] = useState(0);
+  const [retryImage, setRetryImage] = useState<File>();
   const [selected, setSelected] = useState<Platform[]>([]);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [edits, setEdits] = useState<Partial<Record<Platform, StudioEdit>>>({});
+  const [scheduleMode, setScheduleMode] = useState<"now" | "schedule">("now");
   const [batchScheduleTime, setBatchScheduleTime] = useState("");
   const [confirmed, setConfirmed] = useState("");
-  const [retryImage, setRetryImage] = useState<File>();
-  const [manualPlatform, setManualPlatform] = useState<Platform | "">("");
-  const [openInstagramHandoff, setOpenInstagramHandoff] = useState(false);
-  const archive = job.archiveAssets?.video;
+  const [instagramHandoffOpen, setInstagramHandoffOpen] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const archive = status?.archiveStatus === "verified" ? job.archiveAssets?.video : undefined;
+
   const transcript = useQuery({
     queryKey: [...studioKey, "transcript", job.id, job.archiveAssets?.manifest?.sha256],
-    enabled: Boolean(archive && job.archiveAssets?.manifest),
+    enabled: Boolean(job.archiveAssets?.manifest),
     ...staticRead,
+    retry: false,
     queryFn: ({ signal }) =>
-      api<{ data: string }>(videoBase + "/jobs/" + job.id + "/reelcast/preview/transcript", {
-        signal,
-      }),
+      api<{ data: string }>(
+        videoBase + "/jobs/" + encodeURIComponent(job.id) + "/reelcast/preview/transcript",
+        { signal },
+      ),
   });
-  const publication = status?.deliveries ?? [];
-  const known = new Set(publication.map((item) => item.destination));
-  const drafts = selected
-    .filter((id) => !known.has(id))
-    .map((destination) => {
-      const edit = edits[destination];
-      const draft = platformDraft(job, destination, edit);
-      const scheduleTime = schedulablePlatforms.has(destination) ? edit?.scheduleTime : undefined;
-      const scheduledAt = scheduleTime === undefined ? null : scheduleUtc(scheduleTime);
-      return {
-        destination,
-        ...draft,
-        scheduledAt,
-        valid: draft.valid && (scheduleTime === undefined || scheduledAt !== null),
-      };
-    });
-  const outbound = drafts.map(({ destination, copy, scheduledAt }) => ({
-    destination,
-    copy: { ...copy, ...(scheduledAt ? { scheduledAt } : {}) },
-  }));
-  const hasSchedule = drafts.some(({ scheduledAt }) => scheduledAt);
-  const batchDestinations = drafts
-    .map(({ destination }) => destination)
-    .filter((destination) => schedulablePlatforms.has(destination));
-  const immediateDestinations = drafts
-    .filter(({ scheduledAt, valid, blocked }) => !scheduledAt && valid && !blocked)
-    .map(({ destination }) => platforms[destination]);
-  const signature = JSON.stringify({ hash: archive?.sha256, url: job.shortArticleUrl, outbound });
-  const canApprove = Boolean(
-    archive &&
-    job.shortArticleUrl &&
-    played &&
-    drafts.length &&
-    drafts.every((draft) => draft.valid && !draft.blocked),
-  );
-  const change = useMutation({
-    mutationFn: async ({ request }: { request: Write; success: string }) =>
-      write<{ data?: { state?: string } }>(request),
-    onSuccess: async (response, { success }) => {
-      if (response.data?.state === "needs-review")
-        toast.info(
-          "The provider could not verify the post. Check the destination and record its permalink.",
-        );
-      else toast.success(success);
-      await refresh();
-    },
-    onError: (error) => toast.error(error.message),
-  });
+
   const restart = useMutation({
     mutationFn: async () => {
-      if (!status) return;
-      const failed = status.status === "failed";
+      if (status?.status === "failed") {
+        return write({
+          path: "/jobs/" + job.id + "/retry",
+          body: {
+            attempt: status.attemptCount,
+            ...(retryImage ? { customImage: await imageBase64(retryImage) } : {}),
+          },
+        });
+      }
       return write({
-        path: "/jobs/" + job.id + (failed ? "/retry" : "/archive/retry"),
-        body: {
-          attempt: failed ? status.attemptCount : status.archiveAttemptCount,
-          ...(failed && retryImage ? { customImage: await imageBase64(retryImage) } : {}),
-        },
+        path: "/jobs/" + job.id + "/archive/retry",
+        body: { attempt: status?.archiveAttemptCount ?? 0 },
       });
     },
     onSuccess: async () => {
+      setRetryImage(undefined);
       toast.success("Retry queued.");
       await refresh();
     },
-    onError: (error) => toast.error(error.message),
   });
-  const run = (destination: Platform, action: DeliveryAction, value?: string) => {
-    if (!archive || (!played && !(action === "schedule" && value === undefined))) return;
-    const archiveSha256 = archive.sha256;
-    const common = { destination, archiveSha256 };
-    if (action === "retry" || action === "retry-later")
+
+  const change = useMutation({
+    mutationFn: ({ request }: { request: Write; success: string }) => write(request),
+    onSuccess: async (_, variables) => {
+      toast.success(variables.success);
+      setConfirmed("");
+      await refresh();
+    },
+  });
+
+  const publication = status?.deliveries ?? [];
+  const known = new Set(publication.map((delivery) => delivery.destination));
+
+  // Auto-expand focused platform from History
+  useEffect(() => {
+    if (focus) {
+      setExpanded((current) => ({ ...current, [focus]: true }));
+    }
+  }, [focus]);
+
+  const drafts = selected
+    .filter((id) => !known.has(id))
+    .map((destination) => ({
+      destination,
+      edit: edits[destination] ?? {},
+      draft: platformDraft(job, destination, edits[destination]),
+    }));
+
+  const outbound = drafts.map(({ destination, edit, draft }) => ({
+    destination,
+    copy: {
+      ...draft.copy,
+      ...(schedulablePlatforms.has(destination) && edit.scheduleTime
+        ? { scheduledAt: scheduleUtc(edit.scheduleTime) }
+        : {}),
+    },
+  }));
+
+  const hasSchedule = outbound.some(
+    (item) => "scheduledAt" in item.copy && Boolean(item.copy.scheduledAt),
+  );
+  const immediateDestinations = drafts
+    .filter(
+      ({ destination, edit }) =>
+        !schedulablePlatforms.has(destination) || !scheduleUtc(edit.scheduleTime ?? ""),
+    )
+    .map(({ destination }) => platforms[destination]);
+
+  const batchDestinations = selected.filter(
+    (id) => !known.has(id) && schedulablePlatforms.has(id),
+  );
+  const readyPlatforms = destinations.filter(
+    (id) => !known.has(id) && !platformDraft(job, id, edits[id]).blocked,
+  );
+
+  const signature = JSON.stringify(outbound);
+  const canApprove =
+    played &&
+    Boolean(archive && job.shortArticleUrl && drafts.length) &&
+    drafts.every(
+      ({ destination, edit, draft }) =>
+        !draft.blocked &&
+        draft.valid &&
+        (!edit.scheduleTime ||
+          !schedulablePlatforms.has(destination) ||
+          Boolean(scheduleUtc(edit.scheduleTime))),
+    );
+
+  const runDeliveryAction = (destination: Platform, action: DeliveryAction, value?: string) => {
+    if (!archive) return;
+    const common = { destination, archiveSha256: archive.sha256 };
+    if (action === "retry" || action === "retry-later") {
       change.mutate({
         request: {
           path: "/jobs/" + job.id + "/delivery/retry",
           body: {
             ...common,
-            ...(action === "retry-later"
-              ? { scheduledAt: value }
-              : value
-                ? { text: value, articleUrl: job.shortArticleUrl }
-                : {}),
+            articleUrl: job.shortArticleUrl,
+            ...(action === "retry" && value ? { text: value } : {}),
+            ...(action === "retry-later" && value ? { scheduledAt: value } : {}),
           },
         },
         success:
@@ -1089,7 +1004,7 @@ function ReviewVideo({
             ? platforms[destination] + " retry scheduled."
             : platforms[destination] + " retry queued.",
       });
-    else if (action === "schedule")
+    } else if (action === "schedule") {
       change.mutate({
         request: {
           path: "/studio/" + job.id + "/schedule",
@@ -1097,7 +1012,7 @@ function ReviewVideo({
         },
         success: platforms[destination] + (value ? " schedule updated." : " schedule cancelled."),
       });
-    else
+    } else {
       change.mutate({
         request: {
           path: "/studio/" + job.id + "/" + action,
@@ -1108,308 +1023,288 @@ function ReviewVideo({
         },
         success: action === "manual" ? "Manual post recorded." : "Provider confirmed the post.",
       });
+    }
   };
-  const targetPanel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (focus && status?.id === job.id) targetPanel.current?.scrollIntoView?.({ block: "nearest" });
-  }, [focus, job.id, status?.id]);
+
+  const applySharedSchedule = (timeValue: string) => {
+    if (!scheduleUtc(timeValue)) return;
+    setEdits((current) => {
+      const next = { ...current };
+      for (const platform of batchDestinations) {
+        next[platform] = { ...next[platform], scheduleTime: timeValue };
+      }
+      return next;
+    });
+    setConfirmed("");
+    toast.success("Shared time applied to the selected platforms.");
+  };
+
+  const selectGroup = (group: Platform[]) => {
+    const eligible = group.filter(
+      (id) => !known.has(id) && !platformDraft(job, id, edits[id]).blocked,
+    );
+    setSelected(eligible);
+    setConfirmed("");
+  };
+
   return (
-    <>
-      <section aria-label="Video review" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
-        <div>
-          <h2 className="text-xl font-semibold">{job.title}</h2>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      {/* LEFT COLUMN: Pipeline + Unified Player + Transcript */}
+      <section
+        aria-label="Video review"
+        className="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+      >
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <h2 className="text-lg font-semibold leading-snug">{job.title}</h2>
+          </div>
           {job.shortArticleUrl && (
             <a
-              className="break-all text-sm underline"
+              className="inline-flex items-center gap-1 break-all text-xs text-muted-foreground underline hover:text-foreground"
               href={job.shortArticleUrl}
               target="_blank"
               rel="noreferrer"
             >
-              {job.shortArticleUrl}
+              {job.shortArticleUrl} <ExternalLink className="size-3" aria-hidden="true" />
             </a>
           )}
         </div>
+
         {status && (
-          <div role="status" className="rounded-md bg-muted/40 p-3 text-sm">
-            {status.active && (
-              <>
-                <ProgressIcon />{" "}
-              </>
-            )}
-            {status.status === "running"
-              ? (labels[status.stage] ?? status.stage)
-              : status.status === "queued"
-                ? "Waiting for the video worker"
-                : status.status === "cancelled"
-                  ? "Generation aborted"
-                  : status.status === "failed"
-                    ? "Video generation failed"
-                    : status.archiveStatus === "verified"
-                      ? "Verified in Nextcloud"
-                      : status.archiveStatus === "failed"
-                        ? "Nextcloud archive failed"
-                        : "Saving and verifying in Nextcloud"}
-            {status.attemptCount > 0 && " · Render attempt " + status.attemptCount}
-            {status.updatedAt && (
-              <span className="block text-xs text-muted-foreground">
-                {dateText(status.updatedAt)} IST
+          <div className="space-y-2.5">
+            <PipelineStepper status={status} />
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2 text-xs"
+            >
+              <span className="font-medium">
+                {status.active && (
+                  <>
+                    <ProgressIcon />{" "}
+                  </>
+                )}
+                {status.status === "running"
+                  ? (labels[status.stage] ?? status.stage)
+                  : status.status === "queued"
+                    ? "Waiting for the video worker"
+                    : status.status === "cancelled"
+                      ? "Generation aborted"
+                      : status.status === "failed"
+                        ? "Video generation failed"
+                        : status.archiveStatus === "verified"
+                          ? "Verified and ready to publish"
+                          : status.archiveStatus === "failed"
+                            ? "Storage verification failed"
+                            : "Saving and verifying video"}
+                {status.attemptCount > 0 && ` · Render attempt ${status.attemptCount}`}
               </span>
-            )}
+              {status.updatedAt && (
+                <span className="text-muted-foreground">{dateText(status.updatedAt)} IST</span>
+              )}
+            </div>
           </div>
         )}
-        {status && canAbortGeneration(status) && (
-          <Button variant="outline" disabled={aborting} onClick={() => abort(job.id)}>
-            {aborting ? "Aborting…" : "Abort generation"}
-          </Button>
-        )}
-        {status?.status === "cancelled" && (
-          <Button variant="outline" disabled={loadingOptions} onClick={editOptions}>
-            Change options and regenerate
-          </Button>
-        )}
+
+        <div className="flex flex-wrap gap-2">
+          {status && canAbortGeneration(status) && (
+            <Button size="sm" variant="outline" disabled={aborting} onClick={() => abort(job.id)}>
+              <Square className="mr-1.5 size-3.5" aria-hidden="true" />
+              {aborting ? "Aborting…" : "Abort generation"}
+            </Button>
+          )}
+          {status?.status === "cancelled" && (
+            <Button size="sm" variant="outline" disabled={loadingOptions} onClick={editOptions}>
+              Change options and regenerate
+            </Button>
+          )}
+        </div>
+
         {(status?.lastError || status?.archiveError) && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="rounded-md bg-destructive/10 p-2.5 text-xs text-destructive">
             {status.lastError ?? status.archiveError}
           </p>
         )}
+
         {(status?.status === "failed" || status?.archiveStatus === "failed") && (
-          <div className="space-y-2">
-            {status.status === "failed" && <ImageInput onChange={setRetryImage} />}
-            <Button variant="outline" disabled={restart.isPending} onClick={() => restart.mutate()}>
-              {status.status === "failed" ? "Retry generation" : "Retry Nextcloud archive"}
+          <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+            {status.status === "failed" && <ImageDropzone onChange={setRetryImage} compact />}
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={restart.isPending}
+              onClick={() => restart.mutate()}
+            >
+              <RotateCcw className="mr-1.5 size-3.5" aria-hidden="true" />
+              {status.status === "failed" ? "Retry generation" : "Retry storage verification"}
             </Button>
           </div>
         )}
+
         {archive && (
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,18rem)_1fr]">
-            <video
-              controls
-              playsInline
-              preload="none"
-              aria-label="Saved video preview"
-              className="max-h-[65vh] w-full rounded-md bg-black"
-              src={"/api/" + videoBase + "/jobs/" + job.id + "/preview"}
-              onPlaying={() => {
-                setPlayed(true);
-                setPlayError(false);
-              }}
-              onError={() => {
-                setPlayed(false);
-                setPlayError(true);
-              }}
-            >
-              {job.archiveAssets?.manifest && (
-                <track
-                  kind="captions"
-                  srcLang="en"
-                  label="English"
-                  src={"/api/" + videoBase + "/jobs/" + job.id + "/reelcast/preview/captions.vtt"}
-                />
-              )}
-            </video>
-            <div className="space-y-3">
-              {job.artifact && (
-                <p className="text-sm text-muted-foreground">
-                  {job.artifact.duration.toFixed(1)} seconds ·{" "}
-                  {(job.artifact.bytes / 1024 / 1024).toFixed(2)} MiB
-                </p>
-              )}
-              <p className="text-sm">
-                {played
-                  ? "Playback reviewed for this video version."
-                  : "Play the saved video to enable approval."}
-              </p>
-              {playError && (
-                <p role="alert" className="text-destructive">
-                  Could not load the saved video. Reload the preview and try again.
-                </p>
-              )}
-              {transcript.data && (
-                <details>
-                  <summary className="cursor-pointer text-sm underline">English transcript</summary>
-                  <p className="mt-2 max-h-52 overflow-auto whitespace-pre-wrap text-sm">
-                    {transcript.data.data}
-                  </p>
-                </details>
-              )}
-              {transcript.isError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {transcript.error.message}
-                </p>
-              )}
-              <a
-                href={"/api/" + videoBase + "/studio/" + job.id + "/download"}
-                className="text-sm underline"
+          <div className="space-y-3">
+            <div className="overflow-hidden rounded-lg border bg-black">
+              <video
+                ref={videoRef}
+                controls
+                playsInline
+                preload="none"
+                aria-label="Saved video preview"
+                className="mx-auto max-h-[58vh] w-full"
+                src={"/api/" + videoBase + "/jobs/" + job.id + "/preview"}
+                onPlaying={() => {
+                  setPlayed(true);
+                  setPlayError(false);
+                }}
+                onError={() => {
+                  setPlayed(false);
+                  setPlayError(true);
+                }}
               >
-                Download verified MP4
-              </a>
+                {job.archiveAssets?.manifest && (
+                  <track
+                    kind="captions"
+                    srcLang="en"
+                    label="English"
+                    src={"/api/" + videoBase + "/jobs/" + job.id + "/reelcast/preview/captions.vtt"}
+                  />
+                )}
+              </video>
             </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              {played ? (
+                <Badge
+                  variant="secondary"
+                  className="gap-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                >
+                  <ShieldCheck className="size-3.5" aria-hidden="true" />
+                  Watched &amp; unlocked for publishing
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="gap-1 text-muted-foreground">
+                  <Play className="size-3" aria-hidden="true" />
+                  Play the saved video to unlock publishing
+                </Badge>
+              )}
+              {job.artifact && (
+                <span className="text-muted-foreground">
+                  {job.artifact.duration.toFixed(1)}s ·{" "}
+                  {(job.artifact.bytes / 1024 / 1024).toFixed(2)} MiB
+                </span>
+              )}
+            </div>
+
+            {playError && (
+              <p role="alert" className="text-xs text-destructive">
+                Could not load the saved video. Reload the preview and try again.
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+              {job.reelcast && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!played}
+                  onClick={() => {
+                    const current = videoRef.current;
+                    if (!current) return;
+                    current.pause();
+                    const dur = job.artifact?.duration ?? 0;
+                    const nextMs = Math.max(
+                      0,
+                      Math.min(
+                        Math.floor(current.currentTime * 1000),
+                        Math.max(0, Math.floor(dur * 1000) - 100),
+                      ),
+                    );
+                    setPosterMs(nextMs);
+                    toast.success(`Poster frame set at ${(nextMs / 1000).toFixed(1)}s.`);
+                  }}
+                >
+                  <ImageIcon className="mr-1.5 size-3.5" aria-hidden="true" />
+                  Set poster frame ({(posterMs / 1000).toFixed(1)}s)
+                </Button>
+              )}
+              <Button size="sm" variant="outline" asChild>
+                <a href={"/api/" + videoBase + "/studio/" + job.id + "/download"}>
+                  <Download className="mr-1.5 size-3.5" aria-hidden="true" />
+                  Download verified MP4
+                </a>
+              </Button>
+            </div>
+
+            {transcript.data && (
+              <details className="rounded-lg border bg-muted/20 p-3 text-xs">
+                <summary className="flex cursor-pointer items-center gap-1.5 font-medium">
+                  <FileText className="size-3.5" aria-hidden="true" />
+                  English transcript
+                </summary>
+                <p className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap leading-relaxed text-muted-foreground">
+                  {transcript.data.data}
+                </p>
+              </details>
+            )}
+            {transcript.isError && (
+              <p role="alert" className="text-xs text-destructive">
+                {transcript.error.message}
+              </p>
+            )}
           </div>
         )}
       </section>
-      {archive && (
-        <>
-          <section
-            aria-label="Social platform previews"
-            className="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
-          >
-            <h3 className="text-xl font-semibold">Review and publish</h3>
-            {job.socialMetadata?.enabled &&
-              ["missing", "failed"].includes(job.socialMetadata.status) && (
-                <Button
-                  variant="outline"
-                  disabled={change.isPending}
-                  onClick={() =>
-                    change.mutate({
-                      request: { path: "/jobs/" + job.id + "/social-metadata" },
-                      success: "Social drafts queued.",
-                    })
-                  }
-                >
-                  {job.socialMetadata.status === "failed"
-                    ? "Retry social drafts"
-                    : "Generate social drafts"}
-                </Button>
-              )}
-            {["queued", "running"].includes(status?.metadataStatus ?? "") && (
-              <p role="status">
-                <ProgressIcon /> Preparing social drafts…
-              </p>
-            )}
-            {job.socialMetadata?.lastError && (
-              <p className="text-sm text-destructive">{job.socialMetadata.lastError}</p>
-            )}
-            <div className="grid gap-3 sm:grid-cols-2">
-              {destinations
-                .filter((id) => !known.has(id))
-                .map((platform) => (
-                  <PlatformPreview
-                    key={platform}
-                    job={job}
-                    platform={platform}
-                    edit={edits[platform] ?? {}}
-                    selected={selected.includes(platform)}
-                    disabled={change.isPending || !status}
-                    openInstagramSchedule={
-                      platform === "instagram"
-                        ? () => {
-                            setSelected((current) => current.filter((id) => id !== "instagram"));
-                            setConfirmed("");
-                            setManualPlatform("instagram");
-                            setOpenInstagramHandoff(true);
-                            targetPanel.current?.scrollIntoView?.({ block: "start" });
-                          }
-                        : undefined
-                    }
-                    toggle={() => {
-                      setSelected((current) =>
-                        current.includes(platform)
-                          ? current.filter((id) => id !== platform)
-                          : [...current, platform],
-                      );
-                      setConfirmed("");
-                    }}
-                    update={(edit) => {
-                      setEdits((current) => ({
-                        ...current,
-                        [platform]: { ...current[platform], ...edit },
-                      }));
-                      setConfirmed("");
-                    }}
-                  />
-                ))}
-            </div>
-            {batchDestinations.length > 1 && (
-              <fieldset
-                disabled={change.isPending || !status}
-                className="space-y-2 rounded-md border px-3 pb-3 text-sm"
+
+      {/* RIGHT COLUMN: Unified Publish & Schedule Matrix */}
+      <section
+        aria-label="Social platform previews"
+        className="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-lg font-semibold">Publish &amp; schedule</h3>
+            <p className="text-xs text-muted-foreground">
+              Select destinations, customize AI copy or schedule times, and approve in one place.
+            </p>
+          </div>
+          {job.socialMetadata?.enabled &&
+            ["missing", "failed"].includes(job.socialMetadata.status) && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={change.isPending}
+                onClick={() =>
+                  change.mutate({
+                    request: { path: "/jobs/" + job.id + "/social-metadata" },
+                    success: "Social drafts queued.",
+                  })
+                }
               >
-                <legend className="px-1 font-medium">Shared publishing schedule</legend>
-                <div className="flex flex-wrap items-end gap-2">
-                  <PublishScheduleTime
-                    label="Shared publish time (IST)"
-                    value={batchScheduleTime}
-                    onChange={setBatchScheduleTime}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={!scheduleUtc(batchScheduleTime)}
-                    onClick={() => {
-                      if (!scheduleUtc(batchScheduleTime)) return;
-                      setEdits((current) => {
-                        const next = { ...current };
-                        for (const platform of batchDestinations) {
-                          next[platform] = { ...next[platform], scheduleTime: batchScheduleTime };
-                        }
-                        return next;
-                      });
-                      setConfirmed("");
-                      toast.success("Shared time applied to the selected platforms.");
-                    }}
-                  >
-                    Apply to {batchDestinations.length} selected platforms
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {new Intl.ListFormat("en-IN").format(
-                    batchDestinations.map((platform) => platforms[platform]),
-                  )}
-                  . You can change individual times in the platform cards.
-                </p>
-              </fieldset>
+                <Sparkles className="mr-1.5 size-3.5" aria-hidden="true" />
+                {job.socialMetadata.status === "failed"
+                  ? "Retry social drafts"
+                  : "Generate social drafts"}
+              </Button>
             )}
-            {hasSchedule && immediateDestinations.length > 0 && (
-              <p className="text-sm text-muted-foreground">
-                After approval, {new Intl.ListFormat("en-IN").format(immediateDestinations)} will
-                send immediately.
-              </p>
-            )}
-            {!!drafts.length && (
-              <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  disabled={!canApprove || change.isPending}
-                  checked={canApprove && signature === confirmed}
-                  onChange={(event) => setConfirmed(event.target.checked ? signature : "")}
-                />
-                I reviewed the video and approve the displayed copy, account, and timing for each
-                selected platform.
-              </label>
-            )}
-            <Button
-              disabled={!canApprove || signature !== confirmed || change.isPending}
-              onClick={() =>
-                change.mutate({
-                  request: {
-                    path: "/studio/" + job.id + "/approve",
-                    body: {
-                      archiveSha256: archive.sha256,
-                      articleUrl: job.shortArticleUrl,
-                      destinations: outbound,
-                    },
-                  },
-                  success: hasSchedule
-                    ? "Approval saved. Review the publishing schedules below."
-                    : "Approved platforms queued. Follow the worker progress below.",
-                })
-              }
-            >
-              {change.isPending ? (
-                <>
-                  <ProgressIcon /> Saving request…
-                </>
-              ) : hasSchedule ? (
-                "Approve selected and save schedule"
-              ) : (
-                "Approve and send selected"
-              )}
-            </Button>
-            {change.isError && (
-              <p role="alert" className="text-sm text-destructive">
-                {change.error.message}
-              </p>
-            )}
+        </div>
+
+        {["queued", "running"].includes(status?.metadataStatus ?? "") && (
+          <p role="status" className="text-xs text-muted-foreground">
+            <ProgressIcon /> Preparing AI social drafts…
+          </p>
+        )}
+        {job.socialMetadata?.lastError && (
+          <p className="text-xs text-destructive">{job.socialMetadata.lastError}</p>
+        )}
+
+        {!archive ? (
+          <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+            Publishing controls will unlock automatically once the video finishes rendering and
+            verifying.
+          </div>
+        ) : (
+          <>
+            {/* ReelCast Website Card (shares single playback unlock!) */}
             {job.reelcast && (
               <PublishOnReelCast
                 site={job.reelcast}
@@ -1420,67 +1315,273 @@ function ReviewVideo({
                     : job.archiveAssets?.manifest?.sha256
                 }
                 duration={job.artifact?.duration ?? 0}
+                studioPlayed={played}
+                studioPosterMs={posterMs}
                 onChange={refresh}
               />
             )}
-          </section>
-          <section
-            aria-label="Live delivery progress"
-            ref={targetPanel}
-            className="space-y-3 rounded-xl border bg-card p-4 sm:p-5"
-          >
-            <h3 className="text-xl font-semibold">Delivery progress and recovery</h3>
-            <div className="grid gap-2 sm:grid-cols-2" aria-live="polite">
-              {publication.map((delivery) => (
-                <DeliveryPanel
-                  key={delivery.destination + ":" + delivery.status}
-                  job={job}
-                  delivery={delivery}
-                  platform={delivery.destination}
-                  played={played}
-                  run={run}
-                  busy={change.isPending}
-                />
-              ))}
+
+            {/* Quick-Select & Schedule Control Bar */}
+            {readyPlatforms.length > 0 && (
+              <div className="space-y-3 rounded-xl border bg-muted/20 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs"
+                      onClick={() => selectGroup(readyPlatforms)}
+                    >
+                      Select all ready ({readyPlatforms.length})
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-xs"
+                      onClick={() => selectGroup(shortFormPlatforms)}
+                    >
+                      Short-form
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-xs"
+                      onClick={() => selectGroup(communityPlatforms)}
+                    >
+                      Community
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-xs"
+                      onClick={() => selectGroup(microblogPlatforms)}
+                    >
+                      Microblog
+                    </Button>
+                    {selected.length > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 text-xs text-muted-foreground"
+                        onClick={() => {
+                          setSelected([]);
+                          setConfirmed("");
+                        }}
+                      >
+                        Clear
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="inline-flex rounded-md border bg-background p-0.5 text-xs">
+                    <button
+                      type="button"
+                      className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                        scheduleMode === "now"
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                      onClick={() => setScheduleMode("now")}
+                    >
+                      Publish now
+                    </button>
+                    <button
+                      type="button"
+                      className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                        scheduleMode === "schedule"
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                      onClick={() => setScheduleMode("schedule")}
+                    >
+                      Schedule
+                    </button>
+                  </div>
+                </div>
+
+                {(scheduleMode === "schedule" || batchDestinations.length > 1) && (
+                  <fieldset
+                    disabled={change.isPending || !status}
+                    className="space-y-2 border-t pt-2.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-medium text-muted-foreground">Quick IST presets:</span>
+                      {(
+                        [
+                          ["1h", "+1 hr"],
+                          ["tonight", "Tonight 8 PM"],
+                          ["tomorrow", "Tomorrow 9 AM"],
+                        ] as const
+                      ).map(([preset, label]) => (
+                        <Button
+                          key={preset}
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-[11px]"
+                          onClick={() => {
+                            const val = istPresetLocal(preset);
+                            setBatchScheduleTime(val);
+                            if (batchDestinations.length > 0) applySharedSchedule(val);
+                          }}
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-end gap-2">
+                      <PublishScheduleTime
+                        label="Shared publish time (IST)"
+                        value={batchScheduleTime}
+                        onChange={setBatchScheduleTime}
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!scheduleUtc(batchScheduleTime) || batchDestinations.length === 0}
+                        onClick={() => applySharedSchedule(batchScheduleTime)}
+                      >
+                        Apply to {batchDestinations.length} selected platforms
+                      </Button>
+                    </div>
+                    {batchDestinations.length > 0 && (
+                      <p className="text-[11px] text-muted-foreground">
+                        Applies to{" "}
+                        {new Intl.ListFormat("en-IN").format(
+                          batchDestinations.map((platform) => platforms[platform]),
+                        )}
+                        . Instagram uses Meta Business Suite handoff.
+                      </p>
+                    )}
+                  </fieldset>
+                )}
+              </div>
+            )}
+
+            {/* Unified 9-Platform List */}
+            <div className="space-y-2.5" aria-live="polite">
+              {destinations.map((platform) => {
+                const delivery = publication.find((item) => item.destination === platform);
+                return (
+                  <UnifiedDestinationCard
+                    key={platform + ":" + (delivery?.status ?? "draft")}
+                    job={job}
+                    platform={platform}
+                    delivery={delivery}
+                    edit={edits[platform] ?? {}}
+                    selected={selected.includes(platform)}
+                    disabled={change.isPending || !status}
+                    played={played}
+                    busy={change.isPending}
+                    expanded={Boolean(expanded[platform])}
+                    initiallyManual={platform === "instagram" && instagramHandoffOpen}
+                    onToggleExpand={() =>
+                      setExpanded((current) => ({ ...current, [platform]: !current[platform] }))
+                    }
+                    onToggleSelect={() => {
+                      setSelected((current) =>
+                        current.includes(platform)
+                          ? current.filter((id) => id !== platform)
+                          : [...current, platform],
+                      );
+                      setConfirmed("");
+                    }}
+                    onUpdateEdit={(edit) => {
+                      setEdits((current) => ({
+                        ...current,
+                        [platform]: { ...current[platform], ...edit },
+                      }));
+                      setConfirmed("");
+                    }}
+                    onOpenInstagramSchedule={
+                      platform === "instagram"
+                        ? () => {
+                            setSelected((current) => current.filter((id) => id !== "instagram"));
+                            setConfirmed("");
+                            setInstagramHandoffOpen(true);
+                          }
+                        : undefined
+                    }
+                    onRunDeliveryAction={runDeliveryAction}
+                  />
+                );
+              })}
             </div>
-            {destinations.some((id) => !known.has(id)) && (
-              <label className="grid max-w-xs gap-1 text-sm">
-                Share manually
-                <select
-                  className={selectClass}
-                  value={manualPlatform}
-                  onChange={(event) => {
-                    setOpenInstagramHandoff(false);
-                    setManualPlatform(event.target.value as Platform | "");
-                  }}
-                >
-                  <option value="">Choose a platform</option>
-                  {destinations
-                    .filter((id) => !known.has(id))
-                    .map((id) => (
-                      <option key={id} value={id}>
-                        {platforms[id]}
-                      </option>
-                    ))}
-                </select>
-              </label>
+
+            {/* Sticky Bottom Dispatch Bar */}
+            {drafts.length > 0 && (
+              <div className="sticky bottom-3 space-y-2.5 rounded-xl border bg-background/95 p-3.5 shadow-lg backdrop-blur">
+                {hasSchedule && immediateDestinations.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    After approval, {new Intl.ListFormat("en-IN").format(immediateDestinations)}{" "}
+                    will send immediately.
+                  </p>
+                )}
+                <label className="flex items-start gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-4 accent-primary"
+                    disabled={!canApprove || change.isPending}
+                    checked={canApprove && signature === confirmed}
+                    onChange={(event) => setConfirmed(event.target.checked ? signature : "")}
+                  />
+                  I reviewed the video and approve the displayed copy, account, and timing for each
+                  selected platform.
+                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {drafts.length} {drafts.length === 1 ? "platform" : "platforms"} selected
+                  </span>
+                  <Button
+                    disabled={!canApprove || signature !== confirmed || change.isPending}
+                    onClick={() =>
+                      change.mutate({
+                        request: {
+                          path: "/studio/" + job.id + "/approve",
+                          body: {
+                            archiveSha256: archive.sha256,
+                            articleUrl: job.shortArticleUrl,
+                            destinations: outbound,
+                          },
+                        },
+                        success: hasSchedule
+                          ? "Approval saved. Review the publishing schedules below."
+                          : "Approved platforms queued. Follow the worker progress below.",
+                      })
+                    }
+                  >
+                    {change.isPending ? (
+                      <>
+                        <ProgressIcon /> Saving request…
+                      </>
+                    ) : hasSchedule ? (
+                      "Approve selected and save schedule"
+                    ) : (
+                      <>
+                        <Send className="mr-1.5 size-3.5" aria-hidden="true" />
+                        Approve and send selected
+                      </>
+                    )}
+                  </Button>
+                </div>
+                {change.isError && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {change.error.message}
+                  </p>
+                )}
+              </div>
             )}
-            {manualPlatform && !known.has(manualPlatform) && (
-              <DeliveryPanel
-                key={manualPlatform + ":" + openInstagramHandoff}
-                job={job}
-                platform={manualPlatform}
-                played={played}
-                run={run}
-                busy={change.isPending}
-                initiallyOpen={openInstagramHandoff}
-                draftEdit={edits[manualPlatform]}
-              />
-            )}
-          </section>
-        </>
-      )}
-    </>
+          </>
+        )}
+      </section>
+    </div>
   );
 }
 
@@ -1489,15 +1590,21 @@ export function EditorialStudio() {
   const cache = useQueryClient();
   const navigate = useNavigate();
   const { job: jobId } = useSearch({ strict: false }) as { job?: string };
+  const [studioTab, setStudioTab] = useState<"workspace" | "history" | "coverage">(
+    jobId ? "workspace" : "workspace",
+  );
+  const [createOpen, setCreateOpen] = useState(false);
   const [focus, setFocus] = useState<Platform>();
   const [params, setParams] = useState(new URLSearchParams());
-  const [tab, setTab] = useState<"videos" | "articles">("videos");
   const [generationArticle, setGenerationArticle] = useState<Article>();
   const [generationOptions, setGenerationOptions] = useState<
     GenerationOptions & { revision: number }
   >();
-  const createPanel = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (jobId) setStudioTab("workspace");
+  }, [jobId]);
+
   const history = useQuery({
     queryKey: [...studioKey, "history", params.toString()],
     ...staticRead,
@@ -1531,6 +1638,7 @@ export function EditorialStudio() {
     queryFn: ({ signal }) =>
       api<{ data: Status }>(videoBase + "/studio/" + jobId + "/status", { signal }),
   });
+
   const live = status.data?.data;
   const prior = useRef<Status | undefined>(undefined);
   useEffect(() => {
@@ -1568,6 +1676,7 @@ export function EditorialStudio() {
       void cache.invalidateQueries({ queryKey: [...studioKey, "versions"] });
     }
   }, [cache, live]);
+
   async function refresh() {
     await Promise.all(
       ["job", "status", "history", "versions"].map((key) =>
@@ -1582,6 +1691,7 @@ export function EditorialStudio() {
       body: body ? JSON.stringify(body) : undefined,
     });
   }
+
   const stopGeneration = useMutation({
     mutationFn: (id: string) => write({ path: "/studio/" + id + "/abort" }),
     onSuccess: async () => {
@@ -1593,6 +1703,7 @@ export function EditorialStudio() {
       void refresh();
     },
   });
+
   const loadGenerationOptions = useMutation({
     mutationFn: async (job: StudioJob): Promise<GenerationOptions> => {
       const result = await api<{ data: Article[] }>(
@@ -1605,122 +1716,208 @@ export function EditorialStudio() {
     onSuccess: (options) => {
       setGenerationArticle(options.article);
       setGenerationOptions((current) => ({ ...options, revision: (current?.revision ?? 0) + 1 }));
-      createPanel.current?.scrollIntoView?.({ block: "start" });
+      setCreateOpen(true);
     },
     onError: (error) => toast.error(error.message),
   });
+
   function open(id: string, platform?: Platform) {
     setFocus(platform);
+    setStudioTab("workspace");
     void navigate({ href: "/v2/editorial/studio?job=" + encodeURIComponent(id), replace: true });
-    panel.current?.scrollIntoView?.({ block: "start" });
   }
+
   const job = detail.data?.data;
+
   return (
-    <main className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-6">
+    <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
       <Toaster richColors closeButton />
-      <h1 className="font-display text-3xl font-semibold sm:text-4xl">Video Studio</h1>
-      <div ref={createPanel} className="scroll-mt-16">
-        <CreateVideo
-          key={generationOptions?.revision ?? 0}
-          initial={generationOptions}
-          article={generationArticle}
-          setArticle={setGenerationArticle}
-          history={history.data}
-          open={(id) => {
-            open(id);
-            void refresh();
-          }}
-          write={write}
-          abort={(id) => stopGeneration.mutate(id)}
-          aborting={stopGeneration.isPending}
-        />
+
+      {/* Studio Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-semibold sm:text-4xl">Video Studio</h1>
+          <p className="text-sm text-muted-foreground">
+            Generate, review, schedule, and publish article videos across ReelCast and social
+            channels.
+          </p>
+        </div>
+        <Button onClick={() => setCreateOpen(true)}>
+          <Plus className="mr-1.5 size-4" aria-hidden="true" />
+          New video
+        </Button>
       </div>
-      <div ref={panel} className="scroll-mt-16 space-y-4">
-        {jobId && (detail.isPending || status.isPending) && (
-          <p role="status">
-            <ProgressIcon /> Loading video job…
-          </p>
-        )}
-        {detail.isError && (
-          <p role="alert" className="text-destructive">
-            {detail.error.message}
-          </p>
-        )}
-        {status.isError && (
-          <p role="alert" className="text-destructive">
-            {status.error.message}{" "}
-            <button type="button" className="underline" onClick={() => void status.refetch()}>
-              Reconnect status
-            </button>
-          </p>
-        )}
-        {job && (
-          <ReviewVideo
-            key={job.id + ":" + job.archiveAssets?.video?.sha256}
-            job={job}
-            status={live}
-            focus={focus}
-            write={write}
-            refresh={refresh}
-            abort={(id) => stopGeneration.mutate(id)}
-            aborting={stopGeneration.isPending}
-            editOptions={() => {
-              if (generationArticle?.articleId === job.articleId) {
-                createPanel.current?.scrollIntoView?.({ block: "start" });
-              } else {
-                loadGenerationOptions.mutate(job);
-              }
-            }}
-            loadingOptions={loadGenerationOptions.isPending}
-          />
-        )}
-      </div>
-      <section
-        aria-label="Publishing history"
-        className="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+
+      {/* Create & Configure Modal */}
+      <StudioCreateDialog
+        key={generationOptions?.revision ?? 0}
+        openDialog={createOpen}
+        onOpenChange={setCreateOpen}
+        initial={generationOptions}
+        article={generationArticle}
+        setArticle={setGenerationArticle}
+        history={history.data}
+        open={(id) => {
+          open(id);
+          void refresh();
+        }}
+        write={write}
+        abort={(id) => stopGeneration.mutate(id)}
+        aborting={stopGeneration.isPending}
+      />
+
+      {/* 3-Tab Studio Shell */}
+      <Tabs
+        value={studioTab}
+        onValueChange={(value) => setStudioTab(value as "workspace" | "history" | "coverage")}
+        className="space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold">Publishing history</h2>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              tab === "videos"
-                ? void history.refetch()
-                : void cache.invalidateQueries({ queryKey: [...studioKey, "article-posts"] })
-            }
-          >
-            Refresh history
-          </Button>
+          <TabsList>
+            <TabsTrigger value="workspace" className="gap-1.5">
+              <Film className="size-4" aria-hidden="true" />
+              Workspace
+            </TabsTrigger>
+            <TabsTrigger value="history" className="gap-1.5">
+              <HistoryIcon className="size-4" aria-hidden="true" />
+              Queue &amp; History
+            </TabsTrigger>
+            <TabsTrigger value="coverage" className="gap-1.5">
+              <Newspaper className="size-4" aria-hidden="true" />
+              Article Coverage
+            </TabsTrigger>
+          </TabsList>
+
+          {studioTab !== "workspace" && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                studioTab === "history"
+                  ? void history.refetch()
+                  : void cache.invalidateQueries({ queryKey: [...studioKey, "article-posts"] })
+              }
+            >
+              <RefreshCw className="mr-1.5 size-3.5" aria-hidden="true" />
+              Refresh
+            </Button>
+          )}
         </div>
-        <div className="flex gap-2" aria-label="Publishing history view">
-          <Button
-            variant={tab === "videos" ? "secondary" : "ghost"}
-            aria-pressed={tab === "videos"}
-            onClick={() => setTab("videos")}
-          >
-            Video deliveries
-          </Button>
-          <Button
-            variant={tab === "articles" ? "secondary" : "ghost"}
-            aria-pressed={tab === "articles"}
-            onClick={() => setTab("articles")}
-          >
-            Article posts
-          </Button>
-        </div>
-        {tab === "videos" ? (
-          <VideoHistory
-            history={history}
-            params={params}
-            onParams={setParams}
-            open={open}
-            jobId={jobId}
-          />
-        ) : (
-          <ArticlePostingHistory />
-        )}
-      </section>
+
+        <TabsContent value="workspace" className="space-y-4">
+          {jobId && (detail.isPending || status.isPending) && (
+            <p role="status" className="text-sm text-muted-foreground">
+              <ProgressIcon /> Loading video job…
+            </p>
+          )}
+          {detail.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {detail.error.message}
+            </p>
+          )}
+          {status.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {status.error.message}{" "}
+              <button type="button" className="underline" onClick={() => void status.refetch()}>
+                Reconnect status
+              </button>
+            </p>
+          )}
+
+          {job ? (
+            <ReviewVideo
+              key={job.id + ":" + job.archiveAssets?.video?.sha256}
+              job={job}
+              status={live}
+              focus={focus}
+              write={write}
+              refresh={refresh}
+              abort={(id) => stopGeneration.mutate(id)}
+              aborting={stopGeneration.isPending}
+              editOptions={() => {
+                if (generationArticle?.articleId === job.articleId) {
+                  setCreateOpen(true);
+                } else {
+                  loadGenerationOptions.mutate(job);
+                }
+              }}
+              loadingOptions={loadGenerationOptions.isPending}
+            />
+          ) : !jobId ? (
+            <div className="space-y-6">
+              <div className="rounded-xl border bg-card p-5">
+                <h2 className="mb-3 text-lg font-semibold">Create a video</h2>
+                <CreateVideoForm
+                  key={generationOptions?.revision ?? 0}
+                  initial={generationOptions}
+                  article={generationArticle}
+                  setArticle={setGenerationArticle}
+                  history={history.data}
+                  open={(id) => {
+                    open(id);
+                    void refresh();
+                  }}
+                  write={write}
+                  abort={(id) => stopGeneration.mutate(id)}
+                  aborting={stopGeneration.isPending}
+                />
+              </div>
+              {!!history.data?.data.length && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-semibold">Recent Studio videos</h2>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setStudioTab("history")}
+                    >
+                      View all
+                    </Button>
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                    {history.data.data.slice(0, 6).map((row) => (
+                      <button
+                        key={row.id}
+                        type="button"
+                        onClick={() => open(row.id)}
+                        className="flex flex-col justify-between gap-2 rounded-xl border bg-card p-3.5 text-left transition-colors hover:border-primary/50 hover:bg-muted/20"
+                      >
+                        <span className="line-clamp-2 text-sm font-medium leading-snug">
+                          {row.title}
+                        </span>
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                          <span>{dateText(row.createdAt)} IST</span>
+                          <Badge variant="outline" className="text-[11px]">
+                            {row.archiveStatus === "verified" ? "Ready" : row.status}
+                          </Badge>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
+        </TabsContent>
+
+        <TabsContent value="history">
+          <section aria-label="Publishing history" className="rounded-xl border bg-card p-4 sm:p-5">
+            <VideoHistory
+              history={history}
+              params={params}
+              onParams={setParams}
+              open={open}
+              jobId={jobId}
+            />
+          </section>
+        </TabsContent>
+
+        <TabsContent value="coverage">
+          <section aria-label="Article posting coverage" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+            <ArticlePostingHistory />
+          </section>
+        </TabsContent>
+      </Tabs>
     </main>
   );
 }

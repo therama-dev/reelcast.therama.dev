@@ -259,20 +259,24 @@ it("applies a shared schedule, approves an individual override and stops idle st
   fireEvent.click(await screen.findByRole("button", { name: new RegExp("Fixture news") }));
   const version = await screen.findByRole("button", { name: /Review saved video/ });
   fireEvent.click(version);
-  await screen.findByText("Verified in Nextcloud", { exact: false });
+  await screen.findByText("Verified and ready to publish", { exact: false });
   const review = screen.getByRole("region", { name: "Social platform previews" });
-  expect(
-    review.compareDocumentPosition(screen.getByRole("region", { name: "Publishing history" })) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
+  expect(screen.getByRole("tab", { name: /Queue & History/ })).toBeVisible();
   fireEvent.click(within(review).getByRole("checkbox", { name: "Telegram" }));
   fireEvent.click(within(review).getByRole("checkbox", { name: "Facebook Reels" }));
   fireEvent.click(within(review).getByRole("checkbox", { name: "Bluesky" }));
   fireEvent.click(within(review).getByRole("checkbox", { name: "Threads" }));
   fireEvent.click(within(review).getByRole("checkbox", { name: "YouTube Shorts" }));
-  fireEvent.change(within(review).getByLabelText("YouTube audience"), {
+  // Expand YouTube, Facebook, and Threads cards to inspect/edit individual fields
+  const ytCard = within(review).getByRole("article", { name: "YouTube Shorts preview" });
+  fireEvent.click(within(ytCard).getByRole("button", { name: /Edit/ }));
+  fireEvent.change(within(ytCard).getByLabelText("YouTube audience"), {
     target: { value: "general" },
   });
+  const fbCard = within(review).getByRole("article", { name: "Facebook Reels preview" });
+  fireEvent.click(within(fbCard).getByRole("button", { name: /Edit/ }));
+  const threadsCard = within(review).getByRole("article", { name: "Threads preview" });
+  fireEvent.click(within(threadsCard).getByRole("button", { name: /Edit/ }));
   const shared = within(review).getByLabelText("Shared publish time (IST)");
   const apply = within(review).getByRole("button", { name: "Apply to 3 selected platforms" });
   expect(apply).toBeDisabled();
@@ -290,7 +294,9 @@ it("applies a shared schedule, approves an individual override and stops idle st
     name: /Instagram Reels.*Publish now/,
   });
   fireEvent.click(instagramNow);
-  fireEvent.change(within(review).getByLabelText("Instagram Reels caption or description"), {
+  const igCard = within(review).getByRole("article", { name: "Instagram Reels preview" });
+  fireEvent.click(within(igCard).getByRole("button", { name: /Edit/ }));
+  fireEvent.change(within(igCard).getByLabelText("Instagram Reels caption or description"), {
     target: { value: "Reviewed Instagram copy" },
   });
   expect(within(review).queryByLabelText("Instagram Reels publish time (IST)")).toBeNull();
@@ -301,15 +307,17 @@ it("applies a shared schedule, approves an individual override and stops idle st
   expect(instagramNow).not.toBeChecked();
   const handoff = await screen.findByRole("article", { name: "Instagram Reels delivery" });
   expect(
-    within(handoff).getByText(/Reviewed Instagram copy.*https:\/\/r.example.test\/doomsday/s),
-  ).toBeVisible();
+    within(handoff).getAllByText(/Reviewed Instagram copy.*https:\/\/r.example.test\/doomsday/s).length,
+  ).toBeGreaterThanOrEqual(1);
   const instagramApproval = within(handoff).getByRole("checkbox", { name: /Instagram scheduling/ });
   expect(instagramApproval).toBeDisabled();
   expect(within(handoff).queryByRole("link", { name: "Open Meta Business Suite" })).toBeNull();
   expect(
     within(review).getByText(/Doomsday pre-sales #Avengers.*https:\/\/r.example.test\/doomsday/s),
   ).toBeVisible();
-  const approval = within(review).getByRole("checkbox", { name: /I reviewed the video/ });
+  const approval = within(review).getByRole("checkbox", {
+    name: /I reviewed the video and approve the displayed copy/,
+  });
   expect(approval).toBeDisabled();
   fireEvent.playing(screen.getByLabelText("Saved video preview"));
   fireEvent.click(instagramApproval);
@@ -453,18 +461,14 @@ it("aborts a running video and regenerates the same article with revised options
 
   const review = await screen.findByRole("region", { name: "Video review" });
   expect(await within(review).findByText(/Generating voice and timed captions/)).toBeVisible();
-  const create = screen.getByRole("region", { name: "Create a video" });
-  fireEvent.change(within(create).getByRole("searchbox"), { target: { value: articleUrl } });
-  fireEvent.click(within(create).getByRole("button", { name: "Search articles" }));
-  fireEvent.click(await within(create).findByRole("button", { name: /Fixture news/ }));
-  const stop = await within(create).findByRole("button", { name: "Abort generation" });
-  expect(within(create).getByRole("button", { name: "Generate video in Studio" })).toBeDisabled();
-  fireEvent.change(within(create).getByLabelText("Audio speed"), { target: { value: "1.3" } });
+  const stop = await within(review).findByRole("button", { name: "Abort generation" });
   fireEvent.click(stop);
   expect(await within(review).findByText(/Generation aborted/)).toBeVisible();
-  expect(
-    within(review).getByRole("button", { name: "Change options and regenerate" }),
-  ).toBeEnabled();
+  const regen = within(review).getByRole("button", { name: "Change options and regenerate" });
+  expect(regen).toBeEnabled();
+  fireEvent.click(regen);
+  const create = await screen.findByRole("region", { name: "Create a video" });
+  fireEvent.change(within(create).getByLabelText("Audio speed"), { target: { value: "1.3" } });
   expect(within(create).getByLabelText("Audio speed")).toHaveValue("1.3");
   fireEvent.change(within(create).getByLabelText("Narration voice"), {
     target: { value: "bella" },

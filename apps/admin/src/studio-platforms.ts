@@ -14,6 +14,33 @@ export const platforms = {
 export type Platform = keyof typeof platforms;
 export const destinations = Object.keys(platforms) as Platform[];
 export const schedulablePlatforms = new Set<Platform>(["facebook", "threads", "youtube"]);
+export const shortFormPlatforms: Platform[] = ["instagram", "facebook", "youtube", "threads"];
+export const communityPlatforms: Platform[] = ["telegram", "discord", "slack"];
+export const microblogPlatforms: Platform[] = ["mastodon", "bluesky"];
+
+function formatIstLocalInput(date: Date) {
+  const ist = new Date(date.getTime() + 330 * 60 * 1000);
+  return ist.toISOString().slice(0, 16);
+}
+
+export function istPresetLocal(preset: "1h" | "tonight" | "tomorrow"): string {
+  const now = new Date();
+  if (preset === "1h") {
+    return formatIstLocalInput(new Date(now.getTime() + 60 * 60 * 1000));
+  }
+  const istNow = new Date(now.getTime() + 330 * 60 * 1000);
+  const target = new Date(istNow);
+  if (preset === "tonight") {
+    target.setUTCHours(20, 0, 0, 0);
+    if (target.getTime() <= istNow.getTime() + 10 * 60 * 1000) {
+      target.setUTCDate(target.getUTCDate() + 1);
+    }
+  } else {
+    target.setUTCDate(target.getUTCDate() + 1);
+    target.setUTCHours(9, 0, 0, 0);
+  }
+  return target.toISOString().slice(0, 16);
+}
 type Upload = "threads" | "discord" | "slack" | "mastodon" | "bluesky";
 type YoutubeDraft = { title: string; description: string; tags: string[]; categoryId: "1" | "24" };
 export type Eligibility = {
@@ -191,7 +218,7 @@ export function platformDraft(job: StudioJob, platform: Platform, edit: StudioEd
     const text = edit.text ?? account?.draft.description ?? "";
     const tags = edit.tags ?? account?.draft.tags.join("\n") ?? "";
     const categoryId = edit.categoryId ?? account?.draft.categoryId ?? "24";
-    const audience = edit.audience ?? "";
+    const audience = edit.audience ?? "general";
     const list = Array.from(new Set(split(tags)));
     const preview = appendLink(text.trim(), url);
     const tagBytes = list.reduce(

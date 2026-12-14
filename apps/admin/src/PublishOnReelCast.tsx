@@ -24,9 +24,22 @@ export function publishingInProgress(site?: ReelCastPublishing | null) {
   return status === "queued" || status === "preparing" || status === "removing";
 }
 
-export function PublishOnReelCast({ site, jobId, manifestSha256, duration, onChange }: {
-  site: ReelCastPublishing; jobId: string; manifestSha256?: string;
-  duration: number; onChange: () => Promise<unknown>;
+export function PublishOnReelCast({
+  site,
+  jobId,
+  manifestSha256,
+  duration,
+  studioPlayed,
+  studioPosterMs,
+  onChange,
+}: {
+  site: ReelCastPublishing;
+  jobId: string;
+  manifestSha256?: string;
+  duration: number;
+  studioPlayed?: boolean;
+  studioPosterMs?: number;
+  onChange: () => Promise<unknown>;
 }) {
   const { csrf } = useAdminSession();
   const [open, setOpen] = useState(false);
@@ -37,6 +50,8 @@ export function PublishOnReelCast({ site, jobId, manifestSha256, duration, onCha
   const [posterMs, setPosterMs] = useState(0);
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const video = useRef<HTMLVideoElement>(null);
+  const effectivePlayed = Boolean(studioPlayed || played);
+  const effectivePosterMs = studioPosterMs ?? posterMs;
   const endpoint = "v2/editorial/videos/jobs/" + encodeURIComponent(jobId) + "/reelcast/";
   const transcript = useQuery({
     queryKey: ["admin", "article-video-preview", jobId, manifestSha256],
@@ -93,53 +108,108 @@ export function PublishOnReelCast({ site, jobId, manifestSha256, duration, onCha
         </div>
       </div>}
       {!site.enabled && !isLive && <p className="text-muted-foreground">ReelCast publishing is paused.</p>}
-      {canPreview && <Button size="sm" variant="outline" onClick={() => {
-        setOpen(!open);
-        setPlayed(false);
-        setConfirmed(false);
-      }}>{open ? "Close article preview" : "Preview article video"}</Button>}
-      {canPreview && open && <div className="space-y-3 border-t pt-3">
-        {site.activeJobId && <p>A video is already live on this article. Approval replaces it once playback is ready.</p>}
-        <label className="grid gap-1">
-          Video placement
-          <select className="rounded-md border bg-background px-2 py-1" value={placement} onChange={(event) => {
-            setPlacement(event.currentTarget.value as Placement);
-            setConfirmed(false);
-            setPlayed(false);
-          }}>
-            <option value="after-summary">After the article summary</option>
-            <option value="after-title">After the article title</option>
-          </select>
-        </label>
-        {transcript.isPending && <p role="status">Loading article preview…</p>}
-        {transcript.isError && <p role="alert">{transcript.error.message}</p>}
-        {transcript.data && <div className="rounded-lg border bg-background p-3">
-          <h5 className="font-display text-xl font-bold">{site.title}</h5>
-          {placement === "after-title" && player}
-          {site.summary && <p className="my-2 max-h-40 overflow-auto whitespace-pre-line">{site.summary}</p>}
-          {placement === "after-summary" && player}
-        </div>}
-        {ready && <>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" disabled={!played} onClick={() => {
-              const current = video.current;
-              if (!current) return;
-              current.pause();
-              setPosterMs(Math.max(0, Math.min(Math.floor(current.currentTime * 1000), Math.floor(duration * 1000) - 100)));
-              setConfirmed(false);
-            }}>Use current frame as poster</Button>
-            <span className="text-muted-foreground">Poster at {(posterMs / 1000).toFixed(1)} s</span>
+      {ready && (
+        <div className="space-y-3 border-t pt-3">
+          {site.activeJobId && (
+            <p className="text-xs text-amber-600 dark:text-amber-400">
+              A video is already live on this article. Approval replaces it once playback is ready.
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="grid gap-1 text-xs">
+              Video placement
+              <select
+                className="min-h-8 rounded-md border bg-background px-2 text-sm"
+                value={placement}
+                onChange={(event) => {
+                  setPlacement(event.currentTarget.value as Placement);
+                  setConfirmed(false);
+                }}
+              >
+                <option value="after-summary">After the article summary</option>
+                <option value="after-title">After the article title</option>
+              </select>
+            </label>
+            <div className="text-xs text-muted-foreground">
+              Poster at {(effectivePosterMs / 1000).toFixed(1)}s
+            </div>
           </div>
-          <label className="flex items-start gap-2">
-            <input type="checkbox" className="mt-0.5 size-4 accent-primary" disabled={!played}
-              checked={confirmed} onChange={(event) => setConfirmed(event.currentTarget.checked)} />
-            I reviewed playback, captions, and transcript and approve publishing this video on the article.
+          {canPreview && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setOpen(!open);
+              }}
+            >
+              {open ? "Hide article layout preview" : "Preview in article layout"}
+            </Button>
+          )}
+          {open && (
+            <div className="space-y-2 rounded-lg border bg-background p-3">
+              {transcript.isPending && <p role="status">Loading article preview…</p>}
+              {transcript.isError && <p role="alert">{transcript.error.message}</p>}
+              {transcript.data && (
+                <>
+                  <h5 className="font-display text-xl font-bold">{site.title}</h5>
+                  {placement === "after-title" && player}
+                  {site.summary && (
+                    <p className="my-2 max-h-40 overflow-auto whitespace-pre-line">{site.summary}</p>
+                  )}
+                  {placement === "after-summary" && player}
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!effectivePlayed}
+                      onClick={() => {
+                        const current = video.current;
+                        if (!current) return;
+                        current.pause();
+                        setPosterMs(
+                          Math.max(
+                            0,
+                            Math.min(
+                              Math.floor(current.currentTime * 1000),
+                              Math.floor(duration * 1000) - 100,
+                            ),
+                          ),
+                        );
+                        setConfirmed(false);
+                      }}
+                    >
+                      Use current frame as poster
+                    </Button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          <label className="flex items-start gap-2 text-xs">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 accent-primary"
+              disabled={!effectivePlayed}
+              checked={confirmed}
+              onChange={(event) => setConfirmed(event.target.checked)}
+            />
+            I reviewed playback, captions, and transcript and approve publishing this video on the
+            article.
           </label>
-          <Button disabled={!confirmed || !played || action.isPending || !transcript.isSuccess} onClick={() => action.mutate({
-            path: "approve", body: { requestId, manifestSha256, posterMs, placement },
-          })}>Approve &amp; publish on ReelCast</Button>
-        </>}
-      </div>}
+          <Button
+            size="sm"
+            disabled={!confirmed || !effectivePlayed || action.isPending}
+            onClick={() =>
+              action.mutate({
+                path: "approve",
+                body: { requestId, manifestSha256, posterMs: effectivePosterMs, placement },
+              })
+            }
+          >
+            Approve &amp; publish on ReelCast
+          </Button>
+        </div>
+      )}
     </section>
   );
 }
