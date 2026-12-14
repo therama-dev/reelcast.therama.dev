@@ -5,7 +5,6 @@ import {
   ChevronDown,
   Flame,
   Lightbulb,
-  LockKeyhole,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
@@ -92,16 +91,13 @@ export function PostReactions({
       <button
         type="button"
         aria-pressed={chosen !== null}
-        aria-label={
-          chosen ? `Remove ${label}${chosen === "dislike" ? " (private)" : ""} reaction` : "Like"
-        }
+        aria-label={chosen ? `Remove ${label} reaction` : "Like"}
         title={chosen ? `Remove ${label}` : "Like"}
         className={cn(action, chosen && "border-primary/50 bg-primary/10")}
         onClick={() => toggleLike(client, id, surface)}
       >
         <Icon className={cn("size-4", chosen && tone)} aria-hidden="true" />
         {label}
-        {chosen === "dislike" && <LockKeyhole className="size-3" aria-hidden="true" />}
       </button>
 
       <Popover open={picker} onOpenChange={setPicker}>
@@ -134,7 +130,7 @@ export function PostReactions({
               <X className="size-4" aria-hidden="true" />
             </PopoverPrimitive.Close>
           </div>
-          <div className="grid grid-cols-4 gap-1">
+          <div className="grid grid-cols-5 gap-1">
             {publicReactions.map((type) => {
               const option = options[type];
               return (
@@ -157,34 +153,6 @@ export function PostReactions({
                 </button>
               );
             })}
-          </div>
-          <div className="mt-3 border-t pt-2">
-            <button
-              type="button"
-              aria-pressed={chosen === "dislike"}
-              className={cn(
-                "flex min-h-11 w-full items-center gap-2 rounded-lg bg-muted px-2 text-left hover:bg-primary/10",
-                chosen === "dislike" && "ring-1 ring-inset ring-primary",
-                focus,
-              )}
-              onClick={() => select("dislike")}
-            >
-              <ThumbsDown className="size-4 shrink-0" aria-hidden="true" />
-              <span className="flex-1">
-                <span className="block text-sm font-semibold">Dislike</span>
-                <span className="block text-xs text-muted-foreground">
-                  Only you can see your Dislike
-                </span>
-              </span>
-              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                {chosen === "dislike" ? (
-                  <Check className="size-3" />
-                ) : (
-                  <LockKeyhole className="size-3" />
-                )}
-                Private
-              </span>
-            </button>
           </div>
           {chosen !== null && (
             <button
@@ -261,20 +229,8 @@ export function PostReactions({
         </Popover>
       )}
 
-      <span
-        role="status"
-        className={cn(
-          "w-full text-xs text-muted-foreground",
-          chosen !== "dislike" && !retry && "sr-only",
-        )}
-      >
-        {retry
-          ? "Reaction wasn’t saved."
-          : chosen === "dislike"
-            ? "Only you can see your Dislike."
-            : chosen
-              ? `${label} selected.`
-              : "No reaction selected."}
+      <span role="status" className={cn("w-full text-xs text-muted-foreground", !retry && "sr-only")}>
+        {retry ? "Reaction wasn’t saved." : chosen ? `${label} selected.` : "No reaction selected."}
       </span>
       {retry && (
         <button

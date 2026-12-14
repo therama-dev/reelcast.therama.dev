@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { HomepageCard, HomepageContent, HomepageSection } from "@/lib/homepage";
 import { FeaturedCarousel } from "@/components/NewsTileFeed";
-import { PostReactions } from "@/components/PostReactions";
 import { cn } from "@/lib/utils";
 
 function ContentCard({ card, href, prominent }: { card: HomepageCard; href?: string; prominent: boolean }) {
@@ -21,7 +20,6 @@ function ContentCard({ card, href, prominent }: { card: HomepageCard; href?: str
   return (
     <div className="h-full overflow-hidden rounded-lg border bg-card">
       {href ? <a href={href} className="block hover:text-primary">{contents}</a> : contents}
-      {href?.startsWith("/article/") && <PostReactions articleId={card.id} className="mx-3 mb-2" />}
     </div>
   );
 }

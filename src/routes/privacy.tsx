@@ -55,8 +55,7 @@ function PrivacyPage() {
             When you react, Reelcast sets a first-party cookie to remember your choice in this
             browser for up to one year. We use a pseudonymous identifier for reactions that is
             separate from our visitor analytics. Other readers see public totals for Like,
-            Excited, Useful, and Wow. Only you can see your individual Dislike in that browser.
-            Reelcast may review Dislike feedback in aggregate.
+            Excited, Useful, Wow, and Dislike.
           </p>
           <p className="mt-2">
             You can change or remove your reaction on the post. We keep reaction-change history

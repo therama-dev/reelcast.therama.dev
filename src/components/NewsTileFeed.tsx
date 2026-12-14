@@ -16,7 +16,6 @@ import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { ArticleImage } from "@/components/ArticleImage";
-import { PostReactions } from "@/components/PostReactions";
 import { domainOf, SourceFavicon } from "@/components/NewsCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -246,7 +245,6 @@ export function FeaturedCarousel({ stories, preview = false }: { stories: Announ
           </>
         )}
       </div>
-      {!preview && <PostReactions key={story.id} articleId={story.id} className="m-2" />}
     </section>
   );
 }
@@ -299,7 +297,6 @@ export function TileCard({ item }: { item: Announcement }) {
           </div>
           <ArrowUpRight className="size-3.5 shrink-0 opacity-70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
         </div>
-        <PostReactions articleId={item.id} className="mt-2" />
       </div>
     </article>
   );
@@ -386,7 +383,6 @@ export function StoryWidget({
                   </p>
                 )}
               </StoryLink>
-              <PostReactions articleId={story.id} className="mt-1" />
             </div>
           ))
         )}

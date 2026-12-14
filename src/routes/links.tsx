@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Calendar, Clapperboard, Film, Newspaper, Tv } from "lucide-react";
 import { ArticleImage } from "@/components/ArticleImage";
-import { PostReactions } from "@/components/PostReactions";
 import { Button } from "@/components/ui/button";
 import { announcementsInfiniteQuery, NEWS_DEFAULT_PER_PAGE } from "@/lib/queries";
 
@@ -100,7 +99,6 @@ function LinksPage() {
                 </div>
               </div>
             </Link>
-            <PostReactions articleId={item.id} className="m-2" />
           </article>
         ))}
       </section>

@@ -3,7 +3,6 @@ import {
   publicReactions,
   reactionBatch,
   reactionSummary,
-  type PublicReaction,
   type Reaction,
   type ReactionSummary,
   type ReactionSurface,
@@ -123,19 +122,14 @@ async function write(id: string, selection: Selection) {
   return reactionSummary.parse(await response.json());
 }
 
-function isPublic(reaction: Reaction | null): reaction is PublicReaction {
-  return reaction !== null && reaction !== "dislike";
-}
-
 export function previewReaction(
   summary: ReactionSummary,
   choice: Reaction | null,
 ): ReactionSummary {
   if (summary.myReaction === choice) return summary;
   const counts = { ...summary.counts };
-  if (isPublic(summary.myReaction))
-    counts[summary.myReaction] = Math.max(0, counts[summary.myReaction] - 1);
-  if (isPublic(choice)) counts[choice]++;
+  if (summary.myReaction) counts[summary.myReaction] = Math.max(0, counts[summary.myReaction] - 1);
+  if (choice) counts[choice]++;
   return {
     ...summary,
     myReaction: choice,
