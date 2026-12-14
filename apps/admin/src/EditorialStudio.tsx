@@ -11,6 +11,7 @@ import { PublishOnReelCast } from "./PublishOnReelCast";
 import {
   appendLink,
   destinations,
+  instagramScheduleUtc,
   platformAccount,
   platformDraft,
   platforms,
@@ -57,6 +58,7 @@ type Status = {
   deliveries: Delivery[];
 };
 type Write = { path: string; body?: object };
+type DeliveryAction = "retry" | "manual" | "reconcile" | "schedule" | "retry-later";
 
 const staticRead = { refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
 const labels: Record<string, string> = {
@@ -366,6 +368,25 @@ function CreateVideo({
   );
 }
 
+function InstagramScheduleTime({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="grid gap-1">
+      Instagram publish time (IST)
+      <Input
+        type="datetime-local"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    </label>
+  );
+}
+
 function PlatformPreview({
   job,
   platform,
@@ -488,6 +509,34 @@ function PlatformPreview({
               </p>
             )}
           </div>
+          {platform === "instagram" && (
+            <div className="space-y-2">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={edit.instagramTime !== undefined}
+                  onChange={(event) =>
+                    update({ instagramTime: event.target.checked ? "" : undefined })
+                  }
+                />
+                Schedule Instagram for later
+              </label>
+              {edit.instagramTime !== undefined && (
+                <>
+                  <InstagramScheduleTime
+                    value={edit.instagramTime}
+                    onChange={(instagramTime) => update({ instagramTime })}
+                  />
+                  {instagramScheduleUtc(edit.instagramTime) && (
+                    <p className="text-xs text-muted-foreground">
+                      Publishing starts at {dateText(instagramScheduleUtc(edit.instagramTime)!)}{" "}
+                      IST.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           {!draft.valid && (
             <p className="text-destructive">
               Complete the required fields and check the platform limits.
@@ -512,16 +561,21 @@ function DeliveryPanel({
   platform: Platform;
   played: boolean;
   busy: boolean;
-  run: (destination: Platform, action: "retry" | "manual" | "reconcile", value?: string) => void;
+  run: (destination: Platform, action: DeliveryAction, value?: string) => void;
 }) {
   const [manual, setManual] = useState(false);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [url, setUrl] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [schedule, setSchedule] = useState(false);
+  const [time, setTime] = useState("");
+  const scheduleUtc = instagramScheduleUtc(time);
   const missingLink = delivery?.status === "sent" && !delivery.postUrl;
   const terminal =
-    !delivery || ["failed", "unconfirmed", "private"].includes(delivery.status) || missingLink;
+    !delivery ||
+    ["failed", "unconfirmed", "private", "cancelled"].includes(delivery.status) ||
+    missingLink;
   const postCopy = platformDraft(job, platform).preview;
   const accountUrl =
     platform === "mastodon" && platformAccount(job, platform).label.startsWith("https://")
@@ -548,6 +602,47 @@ function DeliveryPanel({
           </ul>
         </details>
       ) : null}
+      {delivery?.status === "scheduled" && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => run(platform, "schedule")}
+          >
+            Cancel schedule
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!played || busy}
+            onClick={() => setSchedule(!schedule)}
+          >
+            Change time
+          </Button>
+        </div>
+      )}
+      {schedule &&
+        platform === "instagram" &&
+        (delivery?.status === "scheduled" || delivery?.retryable) && (
+          <div className="space-y-2 rounded-md bg-muted/30 p-2">
+            <InstagramScheduleTime value={time} onChange={setTime} />
+            <Button
+              size="sm"
+              disabled={!played || busy || !scheduleUtc}
+              onClick={() => {
+                if (scheduleUtc)
+                  run(
+                    platform,
+                    delivery.status === "scheduled" ? "schedule" : "retry-later",
+                    scheduleUtc,
+                  );
+              }}
+            >
+              {delivery.status === "scheduled" ? "Save new time" : "Approve scheduled retry"}
+            </Button>
+          </div>
+        )}
       {terminal && (
         <>
           {!played && (
@@ -566,6 +661,16 @@ function DeliveryPanel({
                 >
                   Retry saved copy
                 </Button>
+                {platform === "instagram" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!played || busy}
+                    onClick={() => setSchedule(!schedule)}
+                  >
+                    Schedule saved copy
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"
@@ -584,7 +689,7 @@ function DeliveryPanel({
                 </Button>
               </>
             )}
-            {delivery && (
+            {delivery && delivery.status !== "cancelled" && (
               <Button
                 size="sm"
                 variant="outline"
@@ -654,6 +759,16 @@ function DeliveryPanel({
                 <a href={accountUrl} className="underline" target="_blank" rel="noreferrer">
                   Open {platforms[platform]}
                 </a>
+                {platform === "instagram" && (
+                  <a
+                    href="https://business.facebook.com/latest/planner"
+                    className="underline"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Schedule in Meta Business Suite
+                  </a>
+                )}
                 <button
                   type="button"
                   className="underline"
@@ -742,6 +857,10 @@ function ReviewVideo({
       ...platformDraft(job, destination, edits[destination]),
     }));
   const outbound = drafts.map(({ destination, copy }) => ({ destination, copy }));
+  const hasSchedule = drafts.some(
+    ({ destination }) =>
+      destination === "instagram" && edits.instagram?.instagramTime !== undefined,
+  );
   const signature = JSON.stringify({ hash: archive?.sha256, url: job.shortArticleUrl, outbound });
   const canApprove = Boolean(
     archive &&
@@ -781,17 +900,35 @@ function ReviewVideo({
     },
     onError: (error) => toast.error(error.message),
   });
-  const run = (destination: Platform, action: "retry" | "manual" | "reconcile", value?: string) => {
-    if (!archive || !played) return;
+  const run = (destination: Platform, action: DeliveryAction, value?: string) => {
+    if (!archive || (!played && !(action === "schedule" && value === undefined))) return;
     const archiveSha256 = archive.sha256;
     const common = { destination, archiveSha256 };
-    if (action === "retry")
+    if (action === "retry" || action === "retry-later")
       change.mutate({
         request: {
           path: "/jobs/" + job.id + "/delivery/retry",
-          body: { ...common, ...(value ? { text: value, articleUrl: job.shortArticleUrl } : {}) },
+          body: {
+            ...common,
+            ...(action === "retry-later"
+              ? { scheduledAt: value }
+              : value
+                ? { text: value, articleUrl: job.shortArticleUrl }
+                : {}),
+          },
         },
-        success: platforms[destination] + " retry queued.",
+        success:
+          action === "retry-later"
+            ? "Instagram retry scheduled."
+            : platforms[destination] + " retry queued.",
+      });
+    else if (action === "schedule")
+      change.mutate({
+        request: {
+          path: "/studio/" + job.id + "/schedule",
+          body: { archiveSha256, scheduledAt: value ?? null },
+        },
+        success: value ? "Instagram schedule updated." : "Instagram schedule cancelled.",
       });
     else
       change.mutate({
@@ -1016,7 +1153,9 @@ function ReviewVideo({
                       destinations: outbound,
                     },
                   },
-                  success: "Approved platforms queued. Follow the worker progress below.",
+                  success: hasSchedule
+                    ? "Approval saved. Review the Instagram schedule below."
+                    : "Approved platforms queued. Follow the worker progress below.",
                 })
               }
             >
@@ -1024,6 +1163,8 @@ function ReviewVideo({
                 <>
                   <ProgressIcon /> Saving request…
                 </>
+              ) : hasSchedule ? (
+                "Approve selected and save schedule"
               ) : (
                 "Approve and send selected"
               )}
@@ -1120,15 +1261,23 @@ export function EditorialStudio() {
     queryKey: [...studioKey, "job", jobId],
     enabled: Boolean(jobId),
     ...staticRead,
-    queryFn: ({ signal }) => api<{ data: StudioJob }>(videoBase + "/jobs/" + jobId + "?studio=1", { signal }),
+    queryFn: ({ signal }) =>
+      api<{ data: StudioJob }>(videoBase + "/jobs/" + jobId + "?studio=1", { signal }),
   });
   const status = useQuery({
     queryKey: [...studioKey, "status", jobId],
     enabled: Boolean(jobId),
     ...staticRead,
     refetchIntervalInBackground: false,
-    refetchInterval: (query) =>
-      query.state.data?.data.active && query.state.status !== "error" ? 3000 : false,
+    refetchInterval: (query) => {
+      if (query.state.status === "error") return false;
+      const job = query.state.data?.data;
+      if (job?.active) return 3000;
+      const scheduled = job?.deliveries.find((delivery) => delivery.status === "scheduled");
+      return scheduled?.scheduledAt
+        ? Math.min(2_147_483_647, Math.max(5000, Date.parse(scheduled.scheduledAt) - Date.now()))
+        : false;
+    },
     queryFn: ({ signal }) =>
       api<{ data: Status }>(videoBase + "/studio/" + jobId + "/status", { signal }),
   });

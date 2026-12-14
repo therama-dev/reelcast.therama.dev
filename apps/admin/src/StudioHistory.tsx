@@ -20,6 +20,8 @@ export const activeStages = [
 ];
 export const stageText: Record<string, string> = {
   queued: "Queued",
+  scheduled: "Scheduled",
+  cancelled: "Schedule cancelled",
   preparing: "Preparing verified video",
   uploading: "Uploading",
   processing: "Platform processing",
@@ -57,6 +59,7 @@ export type Delivery = {
   postId: string | null;
   target: string | null;
   retryable: boolean;
+  scheduledAt?: string | null;
   copy?: string;
   metrics: Record<string, number> | null;
   metricsState: string | null;
@@ -128,6 +131,9 @@ export function DeliverySummary({ delivery }: { delivery: Delivery }) {
         )}
         {deliveryStage(delivery.destination, delivery.status)}
       </p>
+      {delivery.status === "scheduled" && delivery.scheduledAt && (
+        <p className="text-xs text-muted-foreground">Due {dateText(delivery.scheduledAt)} IST</p>
+      )}
       {delivery.attemptCount !== null && (
         <p className="text-xs text-muted-foreground">
           {delivery.attemptCount} tracked {delivery.attemptCount === 1 ? "attempt" : "attempts"}
@@ -209,6 +215,7 @@ export function VideoHistory({
             <option value="">All statuses</option>
             <option value="draft">Ready to review</option>
             <option value="active">In progress</option>
+            <option value="scheduled">Scheduled</option>
             <option value="sent">Published</option>
             <option value="failed">Failed</option>
             <option value="unconfirmed">Needs confirmation</option>

@@ -72,7 +72,16 @@ export type StudioEdit = {
   title?: string;
   audience?: string;
   categoryId?: "1" | "24";
+  instagramTime?: string;
 };
+
+export function instagramScheduleUtc(value: string) {
+  if (!value) return null;
+  const timestamp = Date.parse(value + ":00+05:30");
+  return Number.isFinite(timestamp) && timestamp > Date.now()
+    ? new Date(timestamp).toISOString()
+    : null;
+}
 type Account = { label: string; ready: boolean };
 
 export function platformAccount(job: StudioJob, platform: Platform): Account {
@@ -157,14 +166,20 @@ export function platformDraft(job: StudioJob, platform: Platform, edit: StudioEd
     const text = edit.text ?? job.socialMetadata?.drafts?.[platform]?.text ?? job.title;
     const preview = appendLink(text.trim(), url);
     const reel = job.metaReels?.find((account) => account.destination === platform);
+    const wantsSchedule = platform === "instagram" && edit.instagramTime !== undefined;
+    const scheduledAt = wantsSchedule ? instagramScheduleUtc(edit.instagramTime ?? "") : null;
     return {
       text,
       preview,
       size: preview.length,
       max: 2200,
-      valid: Boolean(text.trim() && preview.length <= 2200),
+      valid: Boolean(text.trim() && preview.length <= 2200 && (!wantsSchedule || scheduledAt)),
       blocked,
-      copy: { accountId: reel?.accountId, text: text.trim() },
+      copy: {
+        accountId: reel?.accountId,
+        text: text.trim(),
+        ...(scheduledAt ? { scheduledAt } : {}),
+      },
     };
   }
   if (platform === "youtube") {
@@ -219,8 +234,12 @@ export function platformDraft(job: StudioJob, platform: Platform, edit: StudioEd
   const text = edit.text ?? upload?.draft.message ?? "";
   const detail = edit.detail ?? upload?.draft.detail ?? "";
   const preview = appendLink(text.trim(), url);
-  const size = platform === "threads" ? bytes(preview)
-    : platform === "bluesky" ? Array.from(graphemes.segment(preview)).length : preview.length;
+  const size =
+    platform === "threads"
+      ? bytes(preview)
+      : platform === "bluesky"
+        ? Array.from(graphemes.segment(preview)).length
+        : preview.length;
   const max = upload?.limits.message ?? 0;
   const validDetail =
     platform === "threads"

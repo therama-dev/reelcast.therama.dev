@@ -58,18 +58,28 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
     archiveAssets: { video: { sha256: archiveSha256 } },
     telegram: { enabled: true },
     telegramChannel: { channel: "@fixture", title: "Fixture channel" },
-    metaReels: [{ destination: "facebook", enabled: true, accountId: "1234" }],
-    eligibility: { telegram: eligibility, facebook: eligibility, bluesky: eligibility },
+    metaReels: [
+      { destination: "facebook", enabled: true, accountId: "1234" },
+      { destination: "instagram", enabled: true, accountId: "2345" },
+    ],
+    eligibility: {
+      telegram: eligibility,
+      facebook: eligibility,
+      instagram: eligibility,
+      bluesky: eligibility,
+    },
     reelcast: null,
     youtubeTest: null,
-    socialUploads: [{
-      destination: "bluesky",
-      target: "reelcast.example.test",
-      accountLabel: "@reelcast.example.test",
-      enabled: true,
-      draft: { message: "Doomsday pre-sales #Avengers", detail: "Vertical video with captions" },
-      limits: { message: 300, detail: 1000 },
-    }],
+    socialUploads: [
+      {
+        destination: "bluesky",
+        target: "reelcast.example.test",
+        accountLabel: "@reelcast.example.test",
+        enabled: true,
+        draft: { message: "Doomsday pre-sales #Avengers", detail: "Vertical video with captions" },
+        limits: { message: 300, detail: 1000 },
+      },
+    ],
     socialMetadata: {
       enabled: true,
       status: "ready",
@@ -136,6 +146,14 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
                   updatedAt: null,
                   lastError: null,
                 },
+                {
+                  destination: "instagram",
+                  status: "scheduled",
+                  scheduledAt: "2099-06-01T12:30:00.000Z",
+                  attemptCount: null,
+                  updatedAt: null,
+                  lastError: null,
+                },
               ]
             : [],
         },
@@ -153,13 +171,27 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
           { destination: "facebook", copy: { accountId: "1234", text: "Edited booking update" } },
           {
             destination: "bluesky",
-            copy: { target: "reelcast.example.test", message: "Doomsday pre-sales #Avengers",
-              detail: "Vertical video with captions" },
+            copy: {
+              target: "reelcast.example.test",
+              message: "Doomsday pre-sales #Avengers",
+              detail: "Vertical video with captions",
+            },
+          },
+          {
+            destination: "instagram",
+            copy: {
+              accountId: "2345",
+              text: "Film update",
+              scheduledAt: "2099-06-01T12:30:00.000Z",
+            },
           },
         ],
       });
       approved = true;
-      return Response.json({ data: { destinations: ["telegram", "facebook", "bluesky"] } }, { status: 202 });
+      return Response.json(
+        { data: { destinations: ["telegram", "facebook", "bluesky"] } },
+        { status: 202 },
+      );
     }
     throw new Error("Unexpected API path " + path);
   });
@@ -189,7 +221,14 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
   fireEvent.click(within(review).getByRole("checkbox", { name: "Telegram" }));
   fireEvent.click(within(review).getByRole("checkbox", { name: "Facebook Reels" }));
   fireEvent.click(within(review).getByRole("checkbox", { name: "Bluesky" }));
-  expect(within(review).getByText(/Doomsday pre-sales #Avengers.*https:\/\/r.example.test\/doomsday/s)).toBeVisible();
+  fireEvent.click(within(review).getByRole("checkbox", { name: "Instagram Reels" }));
+  fireEvent.click(within(review).getByRole("checkbox", { name: "Schedule Instagram for later" }));
+  fireEvent.change(within(review).getByLabelText("Instagram publish time (IST)"), {
+    target: { value: "2099-06-01T18:00" },
+  });
+  expect(
+    within(review).getByText(/Doomsday pre-sales #Avengers.*https:\/\/r.example.test\/doomsday/s),
+  ).toBeVisible();
   const approval = within(review).getByRole("checkbox", { name: /I reviewed the video/ });
   expect(approval).toBeDisabled();
   fireEvent.playing(screen.getByLabelText("Saved video preview"));
@@ -197,16 +236,19 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
   fireEvent.change(within(review).getByLabelText("Facebook Reels caption or description"), {
     target: { value: "Edited booking update" },
   });
-  const send = within(review).getByRole("button", { name: "Approve and send selected" });
+  const send = within(review).getByRole("button", { name: "Approve selected and save schedule" });
   expect(send).toBeDisabled();
   fireEvent.click(approval);
   fireEvent.click(send);
   const postLinks = await screen.findAllByRole("link", { name: "View post" });
-  expect(postLinks.map((link) => link.getAttribute("href"))).toEqual(expect.arrayContaining([
-    "https://t.me/fixture/123",
-    "https://bsky.app/profile/reelcast.example.test/post/3jzfcijpj2z2a",
-  ]));
+  expect(postLinks.map((link) => link.getAttribute("href"))).toEqual(
+    expect.arrayContaining([
+      "https://t.me/fixture/123",
+      "https://bsky.app/profile/reelcast.example.test/post/3jzfcijpj2z2a",
+    ]),
+  );
   expect(screen.getByRole("button", { name: "Retry saved copy" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Cancel schedule" })).toBeVisible();
   const reads = fetch.mock.calls.length;
   vi.useFakeTimers();
   await act(() => vi.advanceTimersByTimeAsync(6000));
