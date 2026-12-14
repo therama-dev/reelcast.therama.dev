@@ -220,6 +220,7 @@ function InstagramScheduleHandoff({
     <div className="space-y-2.5 rounded-md border bg-background p-3 text-xs">
       <p className="text-muted-foreground">
         Schedule Instagram Reels in Meta Business Suite, then record the published post URL below.
+        Use <strong>Meta 4:5 MP4</strong> (1080×1350) for Instagram Feed / Meta Business Suite posts (4:5–16:9), or <strong>verified MP4</strong> (9:16) for Create Reel.
       </p>
       <label className="flex items-start gap-2">
         <Checkbox
@@ -237,6 +238,12 @@ function InstagramScheduleHandoff({
       </pre>
       {ready && (
         <div className="flex flex-wrap items-center gap-3">
+          <a
+            href={"/api/" + videoBase + "/studio/" + job.id + "/download?format=meta"}
+            className="inline-flex items-center gap-1 underline"
+          >
+            <Download className="size-3.5" aria-hidden="true" /> Download Meta 4:5 MP4
+          </a>
           <a
             href={"/api/" + videoBase + "/studio/" + job.id + "/download"}
             className="inline-flex items-center gap-1 underline"

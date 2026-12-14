@@ -347,6 +347,10 @@ it("applies a shared schedule, approves an individual override and stops idle st
     "https://business.facebook.com/latest/planner",
   );
   expect(within(handoff).getByRole("link", { name: "Download verified MP4" })).toBeVisible();
+  expect(within(handoff).getByRole("link", { name: "Download Meta 4:5 MP4" })).toHaveAttribute(
+    "href",
+    "/api/v2/editorial/videos/studio/f83a0bb8-c88d-41c8-97e7-baf6128c00e5/download?format=meta",
+  );
   expect(fetch.mock.calls.filter(([path]) => path.endsWith("/approve"))).toHaveLength(0);
   fireEvent.click(approval);
   fireEvent.change(within(review).getByLabelText("Facebook Reels caption or description"), {
