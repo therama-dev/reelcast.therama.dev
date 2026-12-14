@@ -105,7 +105,7 @@ export type Announcement = {
   featured?: boolean;
   featured_topics?: ("avengers-doomsday" | "ott-roundup")[];
   featured_priority?: number;
-  editorial_sections?: ("featured" | "ott" | "theatrical" | "casting")[];
+  editorial_sections?: ("featured" | "ott" | "theatrical" | "casting" | "box_office")[];
   editorial?: {
     body: string; ctaLabel: string | null; ctaUrl: string | null;
     source?: { name: string; url: string; publishedAt: string | null };
@@ -155,4 +155,32 @@ export type PublishedArticleVideo = {
   transcript: string;
   language: string;
   duration: number;
+};
+
+export type BoxOfficeMarket = "domestic" | "worldwide";
+
+export type BoxOfficeEntry = {
+  rank: number;
+  prevRank: number | null;
+  title: string;
+  mojoUrl: string;
+  weekendGross: string | null;
+  changePct: string | null;
+  theaters: string | null;
+  perTheaterAvg: string | null;
+  totalGross: string;
+  domesticGross?: string | null;
+  internationalGross?: string | null;
+  weeksInRelease: number | null;
+  distributor: string | null;
+  isNew: boolean;
+};
+
+export type BoxOfficeChart = {
+  market: BoxOfficeMarket;
+  periodLabel: string;
+  source: "box_office_mojo";
+  sourceUrl: string;
+  updatedAt: string;
+  entries: BoxOfficeEntry[];
 };

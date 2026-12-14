@@ -5,6 +5,7 @@ import {
   getAnnouncementById,
   getAnnouncementShortUrl,
   getAnnouncementTotals,
+  getBoxOfficeChart,
   getCities,
   getComingSoon,
   getNowShowing,
@@ -12,6 +13,7 @@ import {
   searchAnnouncements,
 } from "./movies.functions";
 import type { ArticleStatus, ArticleTag } from "./movies.functions";
+import type { BoxOfficeMarket } from "./movies.types";
 import { getPublicStats } from "./status.functions";
 import type { AnalyticsDays } from "./status.types";
 
@@ -134,4 +136,11 @@ export const actorAnnouncementsQuery = (
       }),
     placeholderData: keepPreviousData,
     staleTime: (q) => (q.state.data?.error ? 0 : 1000 * 60 * 5),
+  });
+
+export const boxOfficeChartQuery = (market: BoxOfficeMarket = "domestic", limit = 10) =>
+  queryOptions({
+    queryKey: ["box-office-chart", market, limit],
+    queryFn: () => getBoxOfficeChart({ data: { market, limit } }),
+    staleTime: (q) => (q.state.data?.error ? 0 : 1000 * 60 * 30),
   });

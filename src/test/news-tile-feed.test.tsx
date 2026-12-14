@@ -39,6 +39,7 @@ function makeAnnouncement(
     status?: string;
     isOtt?: boolean;
     tag?: Announcement["ai"]["tag"];
+    category?: string;
   },
 ): Announcement {
   return {
@@ -58,7 +59,7 @@ function makeAnnouncement(
     ai: {
       status: overrides?.status ?? "done",
       isOtt: overrides?.isOtt ?? true,
-      category: "ott_announcement",
+      category: overrides?.category ?? "ott_announcement",
       ...(overrides?.tag ? { tag: overrides.tag } : {}),
       summary: "Summary text",
       titles: [],
@@ -72,16 +73,18 @@ function renderWithQuery(ui: ReactNode) {
 }
 
 describe("NewsTileFeed", () => {
-  it("shows a manually published article in every selected section", () => {
+  it("shows articles mapped with removed tags under All stories", () => {
     const article: Announcement = {
       ...makeAnnouncement("manual", "An editorial article", { tag: "ott" }),
       editorial_sections: ["ott", "theatrical"],
     };
+    const castingArticle = makeAnnouncement("casting-1", "Casting update", { tag: "casting" });
     const articlesOnly = { ...article, id: "articles-only", editorial_sections: [] };
-    expect(filterTileStories([article, articlesOnly], "all")).toEqual([article, articlesOnly]);
-    expect(filterTileStories([article, articlesOnly], "ott")).toEqual([article]);
-    expect(filterTileStories([article, articlesOnly], "theatrical")).toEqual([article]);
-    expect(filterTileStories([article, articlesOnly], "casting")).toEqual([]);
+    expect(filterTileStories([article, castingArticle, articlesOnly], "all")).toEqual([
+      article,
+      castingArticle,
+      articlesOnly,
+    ]);
   });
 
   it("features Doomsday stories and Reelcast OTT roundups and deduplicates headlines", () => {
@@ -120,9 +123,6 @@ describe("NewsTileFeed", () => {
       "1",
       "2",
     ]);
-    expect(filterTileStories([doneOtt, doneTheatrical, pending], "ott").map((s) => s.id)).toEqual([
-      "1",
-    ]);
 
     const taggedTrailer = makeAnnouncement("4", "Trailer Story", {
       status: "done",
@@ -145,9 +145,17 @@ describe("NewsTileFeed", () => {
         "media",
       ).map((s) => s.id),
     ).toEqual(["4", "7", "8", "9"]);
-    expect(filterTileStories([doneOtt, taggedTrailer, taggedCasting], "casting").map((s) => s.id)).toEqual([
-      "5",
-    ]);
+    expect(
+      filterTileStories([doneOtt, taggedTrailer, taggedCasting], "all").map((s) => s.id),
+    ).toEqual(["1", "4", "5"]);
+
+    const boxOfficeStory = makeAnnouncement("10", "Box Office Record", {
+      status: "done",
+      category: "box_office",
+    });
+    expect(
+      filterTileStories([doneOtt, boxOfficeStory], "box_office").map((s) => s.id),
+    ).toEqual(["10"]);
   });
 
   it.each(["trailer", "teaser", "motion_poster", "poster"] as const)(
@@ -192,6 +200,14 @@ describe("NewsTileFeed", () => {
         onLoadMore={vi.fn()}
       />,
     );
+
+    expect(screen.getByRole("button", { name: "All stories" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Featured" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Trailers, Teasers & Posters" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Box Office" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "OTT & Streaming" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Theatrical" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Casting & News" })).not.toBeInTheDocument();
 
     expect(screen.queryByText("Pending Hidden Story")).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Top stories" })).toBeInTheDocument();

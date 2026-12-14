@@ -6,6 +6,7 @@ import type {
   ActorAnnouncementsResult,
   ActorProfile,
   Announcement,
+  BoxOfficeChart,
   City,
   Film,
   ListResult,
@@ -81,7 +82,7 @@ export const getOttReleases = createServerFn({ method: "GET" }).handler(
 
 export const ARTICLE_STATUSES = ["done", "pending"] as const;
 export type ArticleStatus = (typeof ARTICLE_STATUSES)[number];
-export const ARTICLE_TAGS = ["ott", "theatrical", "media", "casting", "featured"] as const;
+export const ARTICLE_TAGS = ["media", "featured", "box_office"] as const;
 export type ArticleTag = (typeof ARTICLE_TAGS)[number];
 
 /** done = AI analysis finished; pending = not analysed yet (queued, retrying or failed). */
@@ -331,5 +332,28 @@ export const getPublishedArticleVideo = createServerFn({ method: "GET" })
       return response.data;
     } catch {
       return null;
+    }
+  });
+
+export const getBoxOfficeChart = createServerFn({ method: "GET" })
+  .inputValidator((d) =>
+    z
+      .object({
+        market: z.enum(["domestic", "worldwide"]).default("domestic"),
+        limit: z.number().int().min(1).max(25).default(10),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }): Promise<{ data: BoxOfficeChart | null; error?: string }> => {
+    try {
+      const params = new URLSearchParams({
+        market: data.market,
+        limit: String(data.limit),
+      });
+      const r = await apiGet<{ data: BoxOfficeChart }>(`/api/v1/box-office?${params}`);
+      return { data: r.data };
+    } catch (e) {
+      console.error(e);
+      return { data: null, error: "Box Office Mojo chart is unavailable right now." };
     }
   });

@@ -16,6 +16,7 @@ import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { ArticleImage } from "@/components/ArticleImage";
+import { BoxOfficeWidget } from "@/components/BoxOfficeWidget";
 import { domainOf, SourceFavicon } from "@/components/NewsCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,15 +29,13 @@ import {
 import { isFeaturedArticle, type Announcement } from "@/lib/movies.types";
 import { cn } from "@/lib/utils";
 
-export type TileTopic = "all" | "featured" | "ott" | "theatrical" | "media" | "casting";
+export type TileTopic = "all" | "featured" | "media" | "box_office";
 
 export const TILE_TOPICS: { value: TileTopic; label: string }[] = [
   { value: "all", label: "All stories" },
   { value: "featured", label: "Featured" },
-  { value: "ott", label: "OTT & Streaming" },
-  { value: "theatrical", label: "Theatrical" },
   { value: "media", label: "Trailers, Teasers & Posters" },
-  { value: "casting", label: "Casting & News" },
+  { value: "box_office", label: "Box Office" },
 ];
 
 export function filterTileStories(stories: Announcement[], topic: TileTopic): Announcement[] {
@@ -44,21 +43,15 @@ export function filterTileStories(stories: Announcement[], topic: TileTopic): An
   const analysed = stories.filter((s) => s.ai.status === "done");
   if (topic === "all") return analysed;
   if (topic === "featured") return analysed.filter(isFeaturedArticle);
-  if (topic === "media") {
-    return analysed.filter((s) =>
-      s.media_kind === "trailer" || s.media_kind === "teaser" ||
-      s.media_kind === "poster" || s.media_kind === "motion_poster",
+  if (topic === "box_office") {
+    return analysed.filter(
+      (s) => s.editorial_sections?.includes("box_office") || s.ai.category === "box_office",
     );
   }
-  return analysed.filter((s) => {
-    if (s.editorial_sections) return s.editorial_sections.includes(topic);
-    if (s.media_kind) return false;
-    if (s.ai.tag && s.ai.tag !== "trailer" && s.ai.tag !== "poster") return s.ai.tag === topic;
-    const cat = (s.ai.category ?? "").toLowerCase();
-    if (topic === "ott") return Boolean(s.ai.isOtt) || (s.ai.isOtt == null && cat.startsWith("ott_"));
-    if (topic === "theatrical") return !s.ai.isOtt && /theat|box.?office|review|release|cinema/.test(cat);
-    return !s.ai.isOtt && !/theat|box.?office|review|release|cinema/.test(cat);
-  });
+  return analysed.filter((s) =>
+    s.media_kind === "trailer" || s.media_kind === "teaser" ||
+    s.media_kind === "poster" || s.media_kind === "motion_poster",
+  );
 }
 
 function relativeTime(value: string | null): string {
@@ -513,11 +506,15 @@ export function NewsTileFeed({
         </p>
       )}
 
+      {topic === "box_office" && <BoxOfficeWidget />}
+
       {filtered.length === 0 && featured.length === 0 && !error ? (
         <p className="py-16 text-center text-muted-foreground">
           {topic === "media"
             ? "No trailers, teasers, or poster reveals yet."
-            : "No published stories match this filter yet."}
+            : topic === "box_office"
+              ? "No box office stories yet."
+              : "No published stories match this filter yet."}
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
