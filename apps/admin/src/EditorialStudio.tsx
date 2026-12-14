@@ -370,17 +370,17 @@ function CreateVideo({
 }
 
 function PublishScheduleTime({
-  platform,
+  label,
   value,
   onChange,
 }: {
-  platform: Platform;
+  label: string;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
     <label className="grid gap-1">
-      {platforms[platform]} publish time (IST)
+      {label}
       <Input
         type="datetime-local"
         value={value}
@@ -528,7 +528,7 @@ function PlatformPreview({
               {edit.scheduleTime !== undefined && (
                 <>
                   <PublishScheduleTime
-                    platform={platform}
+                    label={platforms[platform] + " publish time (IST)"}
                     value={edit.scheduleTime}
                     onChange={(scheduleTime) => update({ scheduleTime })}
                   />
@@ -634,7 +634,11 @@ function DeliveryPanel({
         schedulablePlatforms.has(platform) &&
         (delivery?.status === "scheduled" || delivery?.retryable) && (
           <div className="space-y-2 rounded-md bg-muted/30 p-2">
-            <PublishScheduleTime platform={platform} value={time} onChange={setTime} />
+            <PublishScheduleTime
+              label={platforms[platform] + " publish time (IST)"}
+              value={time}
+              onChange={setTime}
+            />
             <Button
               size="sm"
               disabled={!played || busy || !scheduledAt}
@@ -843,6 +847,7 @@ function ReviewVideo({
   const [playError, setPlayError] = useState(false);
   const [selected, setSelected] = useState<Platform[]>([]);
   const [edits, setEdits] = useState<Partial<Record<Platform, StudioEdit>>>({});
+  const [batchScheduleTime, setBatchScheduleTime] = useState("");
   const [confirmed, setConfirmed] = useState("");
   const [retryImage, setRetryImage] = useState<File>();
   const [manualPlatform, setManualPlatform] = useState<Platform | "">("");
@@ -877,6 +882,12 @@ function ReviewVideo({
     copy: { ...copy, ...(scheduledAt ? { scheduledAt } : {}) },
   }));
   const hasSchedule = drafts.some(({ scheduledAt }) => scheduledAt);
+  const batchDestinations = drafts
+    .map(({ destination }) => destination)
+    .filter((destination) => schedulablePlatforms.has(destination));
+  const immediateDestinations = drafts
+    .filter(({ scheduledAt, valid, blocked }) => !scheduledAt && valid && !blocked)
+    .map(({ destination }) => platforms[destination]);
   const signature = JSON.stringify({ hash: archive?.sha256, url: job.shortArticleUrl, outbound });
   const canApprove = Boolean(
     archive &&
@@ -1145,6 +1156,52 @@ function ReviewVideo({
                   />
                 ))}
             </div>
+            {batchDestinations.length > 1 && (
+              <fieldset
+                disabled={change.isPending || !status}
+                className="space-y-2 rounded-md border px-3 pb-3 text-sm"
+              >
+                <legend className="px-1 font-medium">Shared publishing schedule</legend>
+                <div className="flex flex-wrap items-end gap-2">
+                  <PublishScheduleTime
+                    label="Shared publish time (IST)"
+                    value={batchScheduleTime}
+                    onChange={setBatchScheduleTime}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={!scheduleUtc(batchScheduleTime)}
+                    onClick={() => {
+                      if (!scheduleUtc(batchScheduleTime)) return;
+                      setEdits((current) => {
+                        const next = { ...current };
+                        for (const platform of batchDestinations) {
+                          next[platform] = { ...next[platform], scheduleTime: batchScheduleTime };
+                        }
+                        return next;
+                      });
+                      setConfirmed("");
+                      toast.success("Shared time applied to the selected platforms.");
+                    }}
+                  >
+                    Apply to {batchDestinations.length} selected platforms
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {new Intl.ListFormat("en-IN").format(
+                    batchDestinations.map((platform) => platforms[platform]),
+                  )}
+                  . You can change individual times in the platform cards.
+                </p>
+              </fieldset>
+            )}
+            {hasSchedule && immediateDestinations.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                After approval, {new Intl.ListFormat("en-IN").format(immediateDestinations)} will
+                send immediately.
+              </p>
+            )}
             {!!drafts.length && (
               <label className="flex items-start gap-2 text-sm">
                 <input
@@ -1153,8 +1210,8 @@ function ReviewVideo({
                   checked={canApprove && signature === confirmed}
                   onChange={(event) => setConfirmed(event.target.checked ? signature : "")}
                 />
-                I reviewed the video and approve the displayed copy and account for each selected
-                platform.
+                I reviewed the video and approve the displayed copy, account, and timing for each
+                selected platform.
               </label>
             )}
             <Button

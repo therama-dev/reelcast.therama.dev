@@ -18,7 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("opens the Doomsday video, submits the displayed captions once and stops idle status traffic", async () => {
+it("applies a shared schedule, approves an individual override and stops idle status traffic", async () => {
   const history = {
     data: [
       {
@@ -193,7 +193,7 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
             copy: {
               accountId: "1234",
               text: "Edited booking update",
-              scheduledAt: "2099-06-01T13:30:00.000Z",
+              scheduledAt: "2099-06-01T14:30:00.000Z",
             },
           },
           {
@@ -202,14 +202,6 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
               target: "reelcast.example.test",
               message: "Doomsday pre-sales #Avengers",
               detail: "Vertical video with captions",
-            },
-          },
-          {
-            destination: "instagram",
-            copy: {
-              accountId: "2345",
-              text: "Film update",
-              scheduledAt: "2099-06-01T12:30:00.000Z",
             },
           },
           {
@@ -234,6 +226,14 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
                 madeForKids: false,
               },
               scheduledAt: "2099-06-01T15:30:00.000Z",
+            },
+          },
+          {
+            destination: "instagram",
+            copy: {
+              accountId: "2345",
+              text: "Film update",
+              scheduledAt: "2099-06-01T12:30:00.000Z",
             },
           },
         ],
@@ -276,25 +276,33 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
   fireEvent.click(within(review).getByRole("checkbox", { name: "Telegram" }));
   fireEvent.click(within(review).getByRole("checkbox", { name: "Facebook Reels" }));
   fireEvent.click(within(review).getByRole("checkbox", { name: "Bluesky" }));
-  fireEvent.click(within(review).getByRole("checkbox", { name: "Instagram Reels" }));
   fireEvent.click(within(review).getByRole("checkbox", { name: "Threads" }));
   fireEvent.click(within(review).getByRole("checkbox", { name: "YouTube Shorts" }));
   fireEvent.change(within(review).getByLabelText("YouTube audience"), {
     target: { value: "general" },
   });
-  for (const [platform, hour] of [
-    ["Instagram Reels", 18],
-    ["Facebook Reels", 19],
-    ["Threads", 20],
-    ["YouTube Shorts", 21],
-  ]) {
-    fireEvent.click(
-      within(review).getByRole("checkbox", { name: "Schedule " + platform + " for later" }),
+  const shared = within(review).getByLabelText("Shared publish time (IST)");
+  const apply = within(review).getByRole("button", { name: "Apply to 3 selected platforms" });
+  expect(apply).toBeDisabled();
+  fireEvent.change(shared, { target: { value: "2000-01-01T20:00" } });
+  expect(apply).toBeDisabled();
+  fireEvent.change(shared, { target: { value: "2099-06-01T20:00" } });
+  expect(apply).toBeEnabled();
+  fireEvent.click(apply);
+  for (const platform of ["Facebook Reels", "Threads", "YouTube Shorts"]) {
+    expect(within(review).getByLabelText(platform + " publish time (IST)")).toHaveValue(
+      "2099-06-01T20:00",
     );
-    fireEvent.change(within(review).getByLabelText(platform + " publish time (IST)"), {
-      target: { value: "2099-06-01T" + hour + ":00" },
-    });
   }
+  fireEvent.click(within(review).getByRole("checkbox", { name: "Instagram Reels" }));
+  const instagramSchedule = within(review).getByRole("checkbox", {
+    name: "Schedule Instagram Reels for later",
+  });
+  expect(instagramSchedule).not.toBeChecked();
+  fireEvent.click(instagramSchedule);
+  fireEvent.change(within(review).getByLabelText("Instagram Reels publish time (IST)"), {
+    target: { value: "2099-06-01T18:00" },
+  });
   expect(
     within(review).getByText(/Doomsday pre-sales #Avengers.*https:\/\/r.example.test\/doomsday/s),
   ).toBeVisible();
@@ -307,6 +315,16 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
   });
   const send = within(review).getByRole("button", { name: "Approve selected and save schedule" });
   expect(send).toBeDisabled();
+  fireEvent.click(approval);
+  expect(send).toBeEnabled();
+  fireEvent.change(within(review).getByLabelText("YouTube Shorts publish time (IST)"), {
+    target: { value: "2099-06-01T21:00" },
+  });
+  expect(within(review).getByLabelText("Threads publish time (IST)")).toHaveValue(
+    "2099-06-01T20:00",
+  );
+  expect(send).toBeDisabled();
+  expect(fetch.mock.calls.filter(([path]) => path.endsWith("/approve"))).toHaveLength(0);
   fireEvent.click(approval);
   fireEvent.click(send);
   const postLinks = await screen.findAllByRole("link", { name: "View post" });
