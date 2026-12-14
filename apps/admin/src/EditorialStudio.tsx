@@ -11,7 +11,8 @@ import { PublishOnReelCast } from "./PublishOnReelCast";
 import {
   appendLink,
   destinations,
-  instagramScheduleUtc,
+  scheduleUtc,
+  schedulablePlatforms,
   platformAccount,
   platformDraft,
   platforms,
@@ -368,16 +369,18 @@ function CreateVideo({
   );
 }
 
-function InstagramScheduleTime({
+function PublishScheduleTime({
+  platform,
   value,
   onChange,
 }: {
+  platform: Platform;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
     <label className="grid gap-1">
-      Instagram publish time (IST)
+      {platforms[platform]} publish time (IST)
       <Input
         type="datetime-local"
         value={value}
@@ -407,6 +410,7 @@ function PlatformPreview({
   const draft = platformDraft(job, platform, edit);
   const media = job.eligibility?.[platform];
   const account = platformAccount(job, platform);
+  const scheduledAt = edit.scheduleTime === undefined ? null : scheduleUtc(edit.scheduleTime);
   return (
     <article className="min-w-0 space-y-3 rounded-lg border p-3">
       <label className="flex items-center gap-2 font-semibold">
@@ -509,28 +513,32 @@ function PlatformPreview({
               </p>
             )}
           </div>
-          {platform === "instagram" && (
+          {schedulablePlatforms.has(platform) && (
             <div className="space-y-2">
               <label className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={edit.instagramTime !== undefined}
+                  checked={edit.scheduleTime !== undefined}
                   onChange={(event) =>
-                    update({ instagramTime: event.target.checked ? "" : undefined })
+                    update({ scheduleTime: event.target.checked ? "" : undefined })
                   }
                 />
-                Schedule Instagram for later
+                Schedule {platforms[platform]} for later
               </label>
-              {edit.instagramTime !== undefined && (
+              {edit.scheduleTime !== undefined && (
                 <>
-                  <InstagramScheduleTime
-                    value={edit.instagramTime}
-                    onChange={(instagramTime) => update({ instagramTime })}
+                  <PublishScheduleTime
+                    platform={platform}
+                    value={edit.scheduleTime}
+                    onChange={(scheduleTime) => update({ scheduleTime })}
                   />
-                  {instagramScheduleUtc(edit.instagramTime) && (
+                  {scheduledAt ? (
                     <p className="text-xs text-muted-foreground">
-                      Publishing starts at {dateText(instagramScheduleUtc(edit.instagramTime)!)}{" "}
-                      IST.
+                      Delivery starts at {dateText(scheduledAt)} IST.
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Choose a future time in India Standard Time.
                     </p>
                   )}
                 </>
@@ -570,7 +578,7 @@ function DeliveryPanel({
   const [confirmed, setConfirmed] = useState(false);
   const [schedule, setSchedule] = useState(false);
   const [time, setTime] = useState("");
-  const scheduleUtc = instagramScheduleUtc(time);
+  const scheduledAt = scheduleUtc(time);
   const missingLink = delivery?.status === "sent" && !delivery.postUrl;
   const terminal =
     !delivery ||
@@ -623,19 +631,19 @@ function DeliveryPanel({
         </div>
       )}
       {schedule &&
-        platform === "instagram" &&
+        schedulablePlatforms.has(platform) &&
         (delivery?.status === "scheduled" || delivery?.retryable) && (
           <div className="space-y-2 rounded-md bg-muted/30 p-2">
-            <InstagramScheduleTime value={time} onChange={setTime} />
+            <PublishScheduleTime platform={platform} value={time} onChange={setTime} />
             <Button
               size="sm"
-              disabled={!played || busy || !scheduleUtc}
+              disabled={!played || busy || !scheduledAt}
               onClick={() => {
-                if (scheduleUtc)
+                if (scheduledAt)
                   run(
                     platform,
                     delivery.status === "scheduled" ? "schedule" : "retry-later",
-                    scheduleUtc,
+                    scheduledAt,
                   );
               }}
             >
@@ -661,7 +669,7 @@ function DeliveryPanel({
                 >
                   Retry saved copy
                 </Button>
-                {platform === "instagram" && (
+                {schedulablePlatforms.has(platform) && (
                   <Button
                     size="sm"
                     variant="outline"
@@ -852,15 +860,23 @@ function ReviewVideo({
   const known = new Set(publication.map((item) => item.destination));
   const drafts = selected
     .filter((id) => !known.has(id))
-    .map((destination) => ({
-      destination,
-      ...platformDraft(job, destination, edits[destination]),
-    }));
-  const outbound = drafts.map(({ destination, copy }) => ({ destination, copy }));
-  const hasSchedule = drafts.some(
-    ({ destination }) =>
-      destination === "instagram" && edits.instagram?.instagramTime !== undefined,
-  );
+    .map((destination) => {
+      const edit = edits[destination];
+      const draft = platformDraft(job, destination, edit);
+      const scheduleTime = schedulablePlatforms.has(destination) ? edit?.scheduleTime : undefined;
+      const scheduledAt = scheduleTime === undefined ? null : scheduleUtc(scheduleTime);
+      return {
+        destination,
+        ...draft,
+        scheduledAt,
+        valid: draft.valid && (scheduleTime === undefined || scheduledAt !== null),
+      };
+    });
+  const outbound = drafts.map(({ destination, copy, scheduledAt }) => ({
+    destination,
+    copy: { ...copy, ...(scheduledAt ? { scheduledAt } : {}) },
+  }));
+  const hasSchedule = drafts.some(({ scheduledAt }) => scheduledAt);
   const signature = JSON.stringify({ hash: archive?.sha256, url: job.shortArticleUrl, outbound });
   const canApprove = Boolean(
     archive &&
@@ -919,16 +935,16 @@ function ReviewVideo({
         },
         success:
           action === "retry-later"
-            ? "Instagram retry scheduled."
+            ? platforms[destination] + " retry scheduled."
             : platforms[destination] + " retry queued.",
       });
     else if (action === "schedule")
       change.mutate({
         request: {
           path: "/studio/" + job.id + "/schedule",
-          body: { archiveSha256, scheduledAt: value ?? null },
+          body: { ...common, scheduledAt: value ?? null },
         },
-        success: value ? "Instagram schedule updated." : "Instagram schedule cancelled.",
+        success: platforms[destination] + (value ? " schedule updated." : " schedule cancelled."),
       });
     else
       change.mutate({
@@ -1154,7 +1170,7 @@ function ReviewVideo({
                     },
                   },
                   success: hasSchedule
-                    ? "Approval saved. Review the Instagram schedule below."
+                    ? "Approval saved. Review the publishing schedules below."
                     : "Approved platforms queued. Follow the worker progress below.",
                 })
               }
@@ -1273,9 +1289,13 @@ export function EditorialStudio() {
       if (query.state.status === "error") return false;
       const job = query.state.data?.data;
       if (job?.active) return 3000;
-      const scheduled = job?.deliveries.find((delivery) => delivery.status === "scheduled");
-      return scheduled?.scheduledAt
-        ? Math.min(2_147_483_647, Math.max(5000, Date.parse(scheduled.scheduledAt) - Date.now()))
+      const due = job?.deliveries.flatMap((delivery) =>
+        delivery.status === "scheduled" && delivery.scheduledAt
+          ? [Date.parse(delivery.scheduledAt)]
+          : [],
+      );
+      return due?.length
+        ? Math.min(2_147_483_647, Math.max(5000, Math.min(...due) - Date.now()))
         : false;
     },
     queryFn: ({ signal }) =>

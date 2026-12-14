@@ -13,6 +13,12 @@ export const platforms = {
 } as const;
 export type Platform = keyof typeof platforms;
 export const destinations = Object.keys(platforms) as Platform[];
+export const schedulablePlatforms = new Set<Platform>([
+  "instagram",
+  "facebook",
+  "threads",
+  "youtube",
+]);
 type Upload = "threads" | "discord" | "slack" | "mastodon" | "bluesky";
 type YoutubeDraft = { title: string; description: string; tags: string[]; categoryId: "1" | "24" };
 export type Eligibility = {
@@ -72,10 +78,10 @@ export type StudioEdit = {
   title?: string;
   audience?: string;
   categoryId?: "1" | "24";
-  instagramTime?: string;
+  scheduleTime?: string;
 };
 
-export function instagramScheduleUtc(value: string) {
+export function scheduleUtc(value: string) {
   if (!value) return null;
   const timestamp = Date.parse(value + ":00+05:30");
   return Number.isFinite(timestamp) && timestamp > Date.now()
@@ -166,20 +172,14 @@ export function platformDraft(job: StudioJob, platform: Platform, edit: StudioEd
     const text = edit.text ?? job.socialMetadata?.drafts?.[platform]?.text ?? job.title;
     const preview = appendLink(text.trim(), url);
     const reel = job.metaReels?.find((account) => account.destination === platform);
-    const wantsSchedule = platform === "instagram" && edit.instagramTime !== undefined;
-    const scheduledAt = wantsSchedule ? instagramScheduleUtc(edit.instagramTime ?? "") : null;
     return {
       text,
       preview,
       size: preview.length,
       max: 2200,
-      valid: Boolean(text.trim() && preview.length <= 2200 && (!wantsSchedule || scheduledAt)),
+      valid: Boolean(text.trim() && preview.length <= 2200),
       blocked,
-      copy: {
-        accountId: reel?.accountId,
-        text: text.trim(),
-        ...(scheduledAt ? { scheduledAt } : {}),
-      },
+      copy: { accountId: reel?.accountId, text: text.trim() },
     };
   }
   if (platform === "youtube") {

@@ -67,9 +67,21 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
       facebook: eligibility,
       instagram: eligibility,
       bluesky: eligibility,
+      threads: eligibility,
+      youtube: eligibility,
     },
     reelcast: null,
-    youtubeTest: null,
+    youtubeTest: {
+      enabled: true,
+      channelId: "UC" + "a".repeat(22),
+      manifestSha256: "e".repeat(64),
+      draft: {
+        title: "Doomsday pre-sales",
+        description: "Read the story",
+        tags: ["Marvel"],
+        categoryId: "24",
+      },
+    },
     socialUploads: [
       {
         destination: "bluesky",
@@ -78,6 +90,14 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
         enabled: true,
         draft: { message: "Doomsday pre-sales #Avengers", detail: "Vertical video with captions" },
         limits: { message: 300, detail: 1000 },
+      },
+      {
+        destination: "threads",
+        target: "123",
+        accountLabel: "123",
+        enabled: true,
+        draft: { message: "Doomsday on Threads", detail: "Marvel" },
+        limits: { message: 500, detail: 50 },
       },
     ],
     socialMetadata: {
@@ -168,7 +188,14 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
             destination: "telegram",
             copy: { channel: "@fixture", caption: "Doomsday pre-sales", hashtags: ["#Doomsday"] },
           },
-          { destination: "facebook", copy: { accountId: "1234", text: "Edited booking update" } },
+          {
+            destination: "facebook",
+            copy: {
+              accountId: "1234",
+              text: "Edited booking update",
+              scheduledAt: "2099-06-01T13:30:00.000Z",
+            },
+          },
           {
             destination: "bluesky",
             copy: {
@@ -185,11 +212,39 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
               scheduledAt: "2099-06-01T12:30:00.000Z",
             },
           },
+          {
+            destination: "threads",
+            copy: {
+              target: "123",
+              message: "Doomsday on Threads",
+              detail: "Marvel",
+              scheduledAt: "2099-06-01T14:30:00.000Z",
+            },
+          },
+          {
+            destination: "youtube",
+            copy: {
+              channelId: "UC" + "a".repeat(22),
+              manifestSha256: "e".repeat(64),
+              copy: {
+                title: "Doomsday pre-sales",
+                description: "Read the story",
+                tags: ["Marvel"],
+                categoryId: "24",
+                madeForKids: false,
+              },
+              scheduledAt: "2099-06-01T15:30:00.000Z",
+            },
+          },
         ],
       });
       approved = true;
       return Response.json(
-        { data: { destinations: ["telegram", "facebook", "bluesky"] } },
+        {
+          data: {
+            destinations: ["telegram", "facebook", "bluesky", "instagram", "threads", "youtube"],
+          },
+        },
         { status: 202 },
       );
     }
@@ -222,10 +277,24 @@ it("opens the Doomsday video, submits the displayed captions once and stops idle
   fireEvent.click(within(review).getByRole("checkbox", { name: "Facebook Reels" }));
   fireEvent.click(within(review).getByRole("checkbox", { name: "Bluesky" }));
   fireEvent.click(within(review).getByRole("checkbox", { name: "Instagram Reels" }));
-  fireEvent.click(within(review).getByRole("checkbox", { name: "Schedule Instagram for later" }));
-  fireEvent.change(within(review).getByLabelText("Instagram publish time (IST)"), {
-    target: { value: "2099-06-01T18:00" },
+  fireEvent.click(within(review).getByRole("checkbox", { name: "Threads" }));
+  fireEvent.click(within(review).getByRole("checkbox", { name: "YouTube Shorts" }));
+  fireEvent.change(within(review).getByLabelText("YouTube audience"), {
+    target: { value: "general" },
   });
+  for (const [platform, hour] of [
+    ["Instagram Reels", 18],
+    ["Facebook Reels", 19],
+    ["Threads", 20],
+    ["YouTube Shorts", 21],
+  ]) {
+    fireEvent.click(
+      within(review).getByRole("checkbox", { name: "Schedule " + platform + " for later" }),
+    );
+    fireEvent.change(within(review).getByLabelText(platform + " publish time (IST)"), {
+      target: { value: "2099-06-01T" + hour + ":00" },
+    });
+  }
   expect(
     within(review).getByText(/Doomsday pre-sales #Avengers.*https:\/\/r.example.test\/doomsday/s),
   ).toBeVisible();
