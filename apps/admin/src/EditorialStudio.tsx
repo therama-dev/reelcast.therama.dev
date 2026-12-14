@@ -35,6 +35,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAdminSession } from "./AdminSession";
 import { PublishOnReelCast } from "./PublishOnReelCast";
+import { XComposerLink } from "./XComposerLink";
 import { api } from "./queries";
 import {
   CreateVideoForm,
@@ -1300,7 +1301,15 @@ function ReviewVideo({
                   Download verified MP4
                 </a>
               </Button>
+              <XComposerLink
+                title={job.title}
+                articleId={job.articleUrl ? job.articleId : undefined}
+                video
+              />
             </div>
+            <p className="text-xs text-muted-foreground">
+              To post on X, download the MP4, attach it in the X composer, then click Post there.
+            </p>
 
             {transcript.data && (
               <Tabs defaultValue="transcript" className="rounded-lg border bg-muted/20 p-3 text-xs">

@@ -208,6 +208,7 @@ export type ShortUrlResult = {
   shortUrl: string;
   longUrl: string;
   shortened: boolean;
+  platformUrls?: Partial<Record<string, string>>;
 };
 
 /** Resolve (or create) the shortened r.therama.dev share URL for an article, falling back to the canonical URL. */
@@ -217,7 +218,7 @@ export const getAnnouncementShortUrl = createServerFn({ method: "GET" })
     const fallbackUrl = `https://reelcast.therama.dev/article/${data.id}`;
     try {
       const result = await apiGet<ShortUrlResult>(
-        `/api/v1/announcements/${encodeURIComponent(data.id)}/short-url`,
+        `/api/v1/announcements/${encodeURIComponent(data.id)}/short-url?share=menu`,
       );
       if (typeof result?.shortUrl === "string" && /^https?:\/\//i.test(result.shortUrl)) {
         return result;

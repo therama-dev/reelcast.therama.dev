@@ -270,6 +270,16 @@ it("applies a shared schedule, approves an individual override and stops idle st
   const version = await screen.findByRole("button", { name: /Review saved video/ });
   fireEvent.click(version);
   await screen.findByText("Verified and ready to publish", { exact: false });
+  const composer = screen.getByRole("link", { name: "Open X composer" });
+  const intent = new URL(composer.getAttribute("href")!, "https://admin.example.test");
+  expect(intent.pathname).toBe("/api/v2/editorial/articles/" + articleId + "/x-compose");
+  expect(intent.searchParams.get("text")).toBe(title);
+  expect(intent.searchParams.get("format")).toBe("video");
+  expect(intent.searchParams.has("url")).toBe(false);
+  expect(composer).toHaveAttribute("target", "_blank");
+  expect(screen.getByRole("link", { name: "Download verified MP4" })).toHaveAttribute(
+    "href", base + "/studio/" + jobId + "/download",
+  );
   const review = screen.getByRole("region", { name: "Social platform previews" });
   expect(screen.getByRole("tab", { name: /Queue & History/ })).toBeVisible();
   fireEvent.click(within(review).getByRole("checkbox", { name: "Telegram" }));

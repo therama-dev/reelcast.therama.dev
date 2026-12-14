@@ -155,6 +155,14 @@ it("finds an article and features, pins, and removes it with the admin session",
 
   fireEvent.change(await screen.findByRole("searchbox", { name: "Find an article" }), { target: { value: "searchable" } });
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  const composer = await screen.findByRole("link", { name: "Open X composer" });
+  const intent = new URL(composer.getAttribute("href")!, "https://admin.example.test");
+  expect(intent.pathname).toBe("/api/v2/editorial/articles/" + article.id + "/x-compose");
+  expect(intent.searchParams.get("text")).toBe(article.title);
+  expect(intent.searchParams.has("url")).toBe(false);
+  expect(screen.getByRole("link", { name: "Download article image" })).toHaveAttribute(
+    "href", "/api/v2/editorial/articles/" + article.id + "/share-image",
+  );
   fireEvent.click(await screen.findByRole("button", { name: /^Feature$/ }));
   expect(await screen.findByText(/Featured manually/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: /^Pin$/ }));
@@ -206,10 +214,14 @@ it("previews selected sections and destinations, then publishes the saved revisi
 
   expect(await screen.findByText("Sections · Articles, OTT & Streaming, Theatrical")).toBeVisible();
   expect(screen.getByText("bluesky caption preview")).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Open X composer" })).toBeNull();
   expect(saved).toMatchObject({ templateId: "article", sections: ["ott", "theatrical"], destinations: ["bluesky"] });
   fireEvent.click(screen.getByRole("button", { name: "Publish on ReelCast and queue 1 destination" }));
 
   expect(await screen.findByRole("link", { name: "Open published article" })).toHaveAttribute("href", articleUrl);
+  expect(screen.getByRole("link", { name: "Open X composer" })).toHaveAttribute(
+    "href", "/api/v2/editorial/articles/" + id + "/x-compose?text=Template+publication",
+  );
   expect(await screen.findByRole("link", { name: "bluesky · pending" })).toHaveAttribute("href", "/v2/publishing/deliveries/72");
   expect(fetch).toHaveBeenCalledWith(base + "/" + id + "/publish", {
     method: "POST", headers: { "content-type": "application/json", "x-csrf-token": "admin-csrf" },

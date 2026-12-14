@@ -20,50 +20,61 @@ export interface SharePlatformLink {
   href: string;
 }
 
-export function buildShareLinks(title: string, url: string): SharePlatformLink[] {
-  const headlineAndUrl = `${title}\n${url}`;
+export function buildShareLinks(
+  title: string,
+  articleUrl: string,
+  platformUrls: Partial<Record<SharePlatformLink["id"], string>> = {},
+): SharePlatformLink[] {
+  const urlFor = (platform: SharePlatformLink["id"]) => {
+    if (platformUrls[platform]) return platformUrls[platform];
+    const url = new URL(articleUrl);
+    url.searchParams.set("utm_source", platform);
+    url.searchParams.set("utm_medium", "social");
+    url.searchParams.set("utm_campaign", "article_share");
+    return url.href;
+  };
   return [
     {
       id: "whatsapp",
       label: "WhatsApp",
       brand: "whatsapp",
-      href: `https://wa.me/?text=${encodeURIComponent(headlineAndUrl)}`,
+      href: `https://wa.me/?text=${encodeURIComponent(`${title}\n${urlFor("whatsapp")}`)}`,
     },
     {
       id: "telegram",
       label: "Telegram",
       brand: "telegram",
-      href: `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(title)}`,
+      href: `https://t.me/share/url?url=${encodeURIComponent(urlFor("telegram"))}&text=${encodeURIComponent(title)}`,
     },
     {
       id: "x",
       label: "X",
       brand: "twitter",
-      href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(url)}`,
+      href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(urlFor("x"))}`,
     },
     {
       id: "facebook",
       label: "Facebook",
       brand: "facebook",
-      href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}&quote=${encodeURIComponent(title)}`,
+      href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(urlFor("facebook"))}&quote=${encodeURIComponent(title)}`,
     },
     {
       id: "threads",
       label: "Threads",
       brand: "threads",
-      href: `https://www.threads.net/intent/post?text=${encodeURIComponent(headlineAndUrl)}`,
+      href: `https://www.threads.net/intent/post?text=${encodeURIComponent(`${title}\n${urlFor("threads")}`)}`,
     },
     {
       id: "bluesky",
       label: "Bluesky",
       brand: "bluesky",
-      href: `https://bsky.app/intent/compose?text=${encodeURIComponent(`${title} ${url}`)}`,
+      href: `https://bsky.app/intent/compose?text=${encodeURIComponent(`${title} ${urlFor("bluesky")}`)}`,
     },
     {
       id: "reddit",
       label: "Reddit",
       brand: "reddit",
-      href: `https://www.reddit.com/submit?url=${encodeURIComponent(url)}&title=${encodeURIComponent(title)}`,
+      href: `https://www.reddit.com/submit?url=${encodeURIComponent(urlFor("reddit"))}&title=${encodeURIComponent(title)}`,
     },
   ];
 }
@@ -106,10 +117,11 @@ interface ArticleShareMenuProps {
 }
 
 export function ArticleShareMenu({ articleId, title, summary }: ArticleShareMenuProps) {
+  const [open, setOpen] = useState(false);
   const fallbackUrl = `https://reelcast.therama.dev/article/${articleId}`;
-  const { data: shortResult, isPending } = useQuery(announcementShortUrlQuery(articleId));
+  const { data: shortResult, isPending } = useQuery({ ...announcementShortUrlQuery(articleId), enabled: open });
   const shareUrl = shortResult?.shortUrl || (isPending ? null : fallbackUrl);
-  const shareLinks = shareUrl ? buildShareLinks(title, shareUrl) : [];
+  const shareLinks = shareUrl ? buildShareLinks(title, fallbackUrl, shortResult?.platformUrls) : [];
 
   const [feedback, setFeedback] = useState<string | null>(null);
   const [canNativeShare, setCanNativeShare] = useState(false);
@@ -157,7 +169,7 @@ export function ArticleShareMenu({ articleId, title, summary }: ArticleShareMenu
         </span>
       )}
 
-      <DropdownMenu>
+      <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="outline" size="sm" aria-label="Share article">
             <Share2 className="size-3.5" />

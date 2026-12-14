@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAdminSession } from "./AdminSession";
 import { api } from "./queries";
+import { XComposerLink } from "./XComposerLink";
 
 type Placement = "automatic" | "featured" | "pinned" | "removed";
 type Article = {
@@ -127,7 +128,8 @@ export function FeaturedPlacement() {
                 {article.source} · {placementLabel(article)}{article.featurePlus ? " · FeaturePlus" : ""}{article.ready ? "" : " · Awaiting publication"}
               </p>
             </div>
-            <div className="flex flex-wrap gap-1.5" aria-label={"Placement for " + article.title} role="group">
+            <div className="flex flex-wrap gap-1.5" aria-label={"Actions for " + article.title} role="group">
+              {article.ready && <XComposerLink title={article.title} articleId={article.id} downloadImage />}
               {(article.featurePlusEligible || article.featurePlus) && (
                 <Button size="sm" variant="outline" disabled={writePending} onClick={() => {
                   placement.reset();

@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { AdminLink } from "./AdminLink";
 import { useAdminSession } from "./AdminSession";
 import { api } from "./queries";
+import { XComposerLink } from "./XComposerLink";
 
 const route = getRouteApi("/v2/editorial/publishing");
 const path = "v2/editorial/drafts";
@@ -308,7 +309,10 @@ export function TemplatePublishing() {
                     <p role="status">Published on ReelCast{deliveries.data?.data?.importSource?.socialPending
                       ? ". Social delivery is waiting for article enrichment."
                       : draft.destinations.length > 0 ? ". Check social deliveries below." : "."}</p>
-                    <a href={draft.articleUrl} target="_blank" rel="noreferrer" className="text-primary underline">Open published article</a>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <a href={draft.articleUrl} target="_blank" rel="noreferrer" className="text-primary underline">Open published article</a>
+                      <XComposerLink title={draft.title} articleId={draft.articleId} downloadImage />
+                    </div>
                     {deliveries.isError && <p role="alert" className="text-sm text-destructive">{deliveries.error.message}</p>}
                     {deliveries.data?.deliveries?.map((delivery) => (
                       <p key={delivery.id} className="text-sm">

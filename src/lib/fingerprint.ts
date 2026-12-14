@@ -132,6 +132,7 @@ export async function trackPageView(pathname: string, searchStr = ""): Promise<v
       utmSource: params.get("utm_source"),
       utmMedium: params.get("utm_medium"),
       utmCampaign: params.get("utm_campaign"),
+      utmContent: params.get("utm_content"),
       language: navigator.language || null,
       screenWidth: window.screen?.width ?? null,
       screenHeight: window.screen?.height ?? null,

@@ -21,6 +21,7 @@ import {
   Newspaper,
   PenLine,
   Rss,
+  Send,
   Star,
   Users,
   Video,
@@ -73,6 +74,11 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
   const featured = (
     <AdminLink to="/v2/editorial/featured" activeOptions={{ exact: true }} className={navLink}>
       <Star aria-hidden="true" className="size-4" /> Featured
+    </AdminLink>
+  );
+  const autoPost = (
+    <AdminLink to="/v2/editorial/auto-post" activeOptions={{ exact: true }} className={navLink}>
+      <Send aria-hidden="true" className="size-4" /> Auto-Post
     </AdminLink>
   );
   const audience = (
@@ -207,6 +213,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
         {mobile ? <SheetClose asChild>{studio}</SheetClose> : studio}
         {mobile ? <SheetClose asChild>{homepage}</SheetClose> : homepage}
         {mobile ? <SheetClose asChild>{featured}</SheetClose> : featured}
+        {mobile ? <SheetClose asChild>{autoPost}</SheetClose> : autoPost}
       </div>
       <div className="mt-3">
         <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">Analytics</p>

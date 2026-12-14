@@ -24,7 +24,9 @@ export const Route = createFileRoute("/article/$id")({
     const title = article ? `${article.title} — Reelcast` : "Article — Reelcast";
     const description =
       article?.ai.summary || "Entertainment news & OTT release updates on Reelcast.";
-    const ogImage = article?.image_url || "https://reelcast.therama.dev/fb_poster_v1.png";
+    const ogImage = article?.image_url
+      ? `https://ott-api.therama.dev/api/v1/announcements/${article.id}/share-image.jpg`
+      : "https://reelcast.therama.dev/fb_poster_v1.png";
     return {
       meta: [
         { title },
