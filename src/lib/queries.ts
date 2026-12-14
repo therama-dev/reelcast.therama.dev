@@ -6,8 +6,10 @@ import {
   getAnnouncementShortUrl,
   getAnnouncementTotals,
   getBoxOfficeChart,
+  getCinemaIpMovie,
   getCities,
   getComingSoon,
+  getIndiaBoxOfficeChart,
   getNowShowing,
   getRelatedAnnouncements,
   searchAnnouncements,
@@ -143,4 +145,19 @@ export const boxOfficeChartQuery = (market: BoxOfficeMarket = "domestic", limit 
     queryKey: ["box-office-chart", market, limit],
     queryFn: () => getBoxOfficeChart({ data: { market, limit } }),
     staleTime: (q) => (q.state.data?.error ? 0 : 1000 * 60 * 30),
+  });
+
+export const indiaBoxOfficeChartQuery = (days = 7, limit = 10) =>
+  queryOptions({
+    queryKey: ["india-box-office-chart", days, limit],
+    queryFn: () => getIndiaBoxOfficeChart({ data: { days, limit } }),
+    staleTime: (q) => (q.state.data?.error || !q.state.data?.data ? 0 : 1000 * 60 * 15),
+  });
+
+export const cinemaIpMovieQuery = (cpid: number | null) =>
+  queryOptions({
+    queryKey: ["cinemaip-movie", cpid],
+    queryFn: () => getCinemaIpMovie({ data: { cpid: cpid! } }),
+    enabled: cpid != null && cpid > 0,
+    staleTime: 1000 * 60 * 60,
   });

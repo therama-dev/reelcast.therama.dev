@@ -17,6 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { ArticleImage } from "@/components/ArticleImage";
 import { BoxOfficeWidget } from "@/components/BoxOfficeWidget";
+import { IndiaBoxOfficeWidgets } from "@/components/IndiaBoxOfficeWidgets";
 import { domainOf, SourceFavicon } from "@/components/NewsCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -503,7 +504,10 @@ export function NewsTileFeed({
       </div>
 
       {topic === "box_office" ? (
-        <BoxOfficeWidget />
+        <div className="space-y-6">
+          <IndiaBoxOfficeWidgets />
+          <BoxOfficeWidget />
+        </div>
       ) : (
         <>
           {error && (

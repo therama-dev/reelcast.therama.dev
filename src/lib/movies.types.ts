@@ -184,3 +184,61 @@ export type BoxOfficeChart = {
   updatedAt: string;
   entries: BoxOfficeEntry[];
 };
+
+export type CinemaIpWindowStats = {
+  shows: number;
+  theatres: number;
+  tickets_sold: number;
+  seats: number;
+  occupancy_pct: number;
+  gross_revenue: number;
+  net_revenue: number;
+};
+
+export type CinemaIpDailyPoint = CinemaIpWindowStats & {
+  date: string;
+};
+
+export type CinemaIpChartMovie = {
+  rank: number;
+  cpid: number;
+  title: string;
+  release_date: string | null;
+  window: CinemaIpWindowStats;
+  daily: CinemaIpDailyPoint[];
+};
+
+export type CinemaIpChart = {
+  region: string;
+  currency: string;
+  days: number;
+  as_of: string;
+  window_start: string;
+  count: number;
+  movies: CinemaIpChartMovie[];
+};
+
+export type CinemaIpCredit = {
+  person_id: number;
+  name: string;
+  role: string;
+  role_type: string;
+  character_name: string | null;
+  is_lead: boolean;
+};
+
+export type CinemaIpMovieDetail = {
+  cpid: number;
+  title: string;
+  release_date: string | null;
+  languages: string[];
+  genres: string[];
+  runtime_minutes: number | null;
+  certification: string | null;
+  synopsis: string | null;
+  in_theatres: boolean;
+  in_ott: boolean;
+  youtube_trailer_ids: string[];
+  youtube_teaser_ids: string[];
+  credits: CinemaIpCredit[];
+};

@@ -7,6 +7,8 @@ import type {
   ActorProfile,
   Announcement,
   BoxOfficeChart,
+  CinemaIpChart,
+  CinemaIpMovieDetail,
   City,
   Film,
   ListResult,
@@ -355,5 +357,41 @@ export const getBoxOfficeChart = createServerFn({ method: "GET" })
     } catch (e) {
       console.error(e);
       return { data: null, error: "Box Office Mojo chart is unavailable right now." };
+    }
+  });
+
+export const getIndiaBoxOfficeChart = createServerFn({ method: "GET" })
+  .inputValidator((d) =>
+    z
+      .object({
+        days: z.number().int().min(1).max(30).default(7),
+        limit: z.number().int().min(1).max(25).default(10),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }): Promise<{ data: CinemaIpChart | null; error?: string }> => {
+    try {
+      const params = new URLSearchParams({
+        days: String(data.days),
+        limit: String(data.limit),
+      });
+      const r = await apiGet<{ data: CinemaIpChart | null }>(`/api/v1/box-office/india?${params}`);
+      return { data: r.data };
+    } catch (e) {
+      console.error(e);
+      return { data: null, error: "India box office data is unavailable right now." };
+    }
+  });
+
+export const getCinemaIpMovie = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ cpid: z.number().int().positive() }).parse(d))
+  .handler(async ({ data }): Promise<CinemaIpMovieDetail | null> => {
+    try {
+      const r = await apiGet<{ data: CinemaIpMovieDetail }>(
+        `/api/v1/box-office/india/movies/${data.cpid}`,
+      );
+      return r.data;
+    } catch {
+      return null;
     }
   });

@@ -235,6 +235,7 @@ describe("NewsTileFeed", () => {
       />,
     );
 
+    expect(screen.getByRole("region", { name: "India Box Office Chart" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Box Office Chart" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Refresh stories" })).not.toBeInTheDocument();
     expect(screen.queryByText("Articles are unavailable right now.")).not.toBeInTheDocument();

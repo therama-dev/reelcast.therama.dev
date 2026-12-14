@@ -20,6 +20,7 @@ import {
   announcementsQuery,
   boxOfficeChartQuery,
   featuredSpotlightQuery,
+  indiaBoxOfficeChartQuery,
   announcementTotalsQuery,
   NEWS_DEFAULT_PER_PAGE,
   NEWS_PER_PAGE,
@@ -87,7 +88,11 @@ export const Route = createFileRoute("/")({
   loader: async ({ context, deps }) => {
     if (deps.view === "tile") {
       if (deps.topic === "box_office") {
-        return context.queryClient.ensureQueryData(boxOfficeChartQuery("domestic", 10));
+        await Promise.all([
+          context.queryClient.ensureQueryData(indiaBoxOfficeChartQuery(7, 10)),
+          context.queryClient.ensureQueryData(boxOfficeChartQuery("domestic", 10)),
+        ]);
+        return;
       }
       const homepage = deps.topic ? null : await context.queryClient
         .ensureQueryData({ ...homepageQuery(), revalidateIfStale: true }).catch(() => null);
