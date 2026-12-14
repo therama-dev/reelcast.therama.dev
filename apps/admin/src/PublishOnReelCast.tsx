@@ -15,9 +15,17 @@ const statusLabels = {
   withdrawn: "Unpublished from ReelCast",
   failed: "Playback could not be prepared",
 };
-type Publication = { requestId: string; status: keyof typeof statusLabels; lastError: string | null };
+type Publication = {
+  requestId: string;
+  status: keyof typeof statusLabels;
+  lastError: string | null;
+};
 export type ReelCastPublishing = {
-  title: string; summary: string | null; articleUrl: string; activeJobId: string | null; enabled: boolean;
+  title: string;
+  summary: string | null;
+  articleUrl: string;
+  activeJobId: string | null;
+  enabled: boolean;
   publication: Publication | null;
 };
 export function publishingInProgress(site?: ReelCastPublishing | null) {
@@ -61,11 +69,12 @@ export function PublishOnReelCast({
     retry: false,
   });
   const action = useMutation({
-    mutationFn: async ({ path, body }: { path: string; body?: object }) => api<{ data: Publication }>(endpoint + path, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-csrf-token": csrf },
-      body: body ? JSON.stringify(body) : undefined,
-    }),
+    mutationFn: async ({ path, body }: { path: string; body?: object }) =>
+      api<{ data: Publication }>(endpoint + path, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-csrf-token": csrf },
+        body: body ? JSON.stringify(body) : undefined,
+      }),
     onSuccess: async () => {
       setConfirmed(false);
       setRemoveConfirmed(false);
@@ -81,34 +90,67 @@ export function PublishOnReelCast({
   const canPreview = Boolean(manifestSha256 && !active && !isLive && duration > 0);
   const ready = site.enabled && canPreview;
   const player = transcript.data && (
-    <ArticleVideoPlayer media={{
-      videoUrl: "/api/" + endpoint + "preview/video",
-      captionsUrl: "/api/" + endpoint + "preview/captions.vtt",
-      transcript: transcript.data.data,
-      language: "en",
-    }} videoRef={video} onPlaying={() => setPlayed(true)} />
+    <ArticleVideoPlayer
+      media={{
+        videoUrl: "/api/" + endpoint + "preview/video",
+        captionsUrl: "/api/" + endpoint + "preview/captions.vtt",
+        transcript: transcript.data.data,
+        language: "en",
+      }}
+      videoRef={video}
+      onPlaying={() => setPlayed(true)}
+    />
   );
 
   return (
     <section aria-label="Publish on ReelCast" className="space-y-3 rounded-lg border p-3 text-sm">
       <h4 className="font-semibold">Publish on ReelCast</h4>
-      {publication && <p role="status" className="font-medium">{statusLabels[publication.status]}</p>}
-      {publication?.lastError && <p role="alert" className="text-destructive">{publication.lastError}</p>}
-      {action.isError && <p role="alert" className="text-destructive">{action.error.message}</p>}
-      {isLive && <div className="flex flex-wrap items-center gap-2">
-        <a className="underline" href={site.articleUrl}
-          target="_blank" rel="noreferrer">View article video</a>
-        <Button size="sm" variant="outline" onClick={() => setRemoveConfirmed(true)}>Unpublish</Button>
-      </div>}
-      {isLive && removeConfirmed && <div className="space-y-2 rounded-md border p-3">
-        <p>Remove the video from the article?</p>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="destructive" disabled={action.isPending}
-            onClick={() => action.mutate({ path: publication.requestId + "/unpublish" })}>Confirm unpublish</Button>
-          <Button size="sm" variant="outline" onClick={() => setRemoveConfirmed(false)}>Cancel</Button>
+      {publication && (
+        <p role="status" className="font-medium">
+          {statusLabels[publication.status]}
+        </p>
+      )}
+      {publication?.lastError && (
+        <p role="alert" className="text-destructive">
+          {publication.lastError}
+        </p>
+      )}
+      {action.isError && (
+        <p role="alert" className="text-destructive">
+          {action.error.message}
+        </p>
+      )}
+      {isLive && (
+        <div className="flex flex-wrap items-center gap-2">
+          <a className="underline" href={site.articleUrl} target="_blank" rel="noreferrer">
+            View article video
+          </a>
+          <Button size="sm" variant="outline" onClick={() => setRemoveConfirmed(true)}>
+            Unpublish
+          </Button>
         </div>
-      </div>}
-      {!site.enabled && !isLive && <p className="text-muted-foreground">ReelCast publishing is paused.</p>}
+      )}
+      {isLive && removeConfirmed && (
+        <div className="space-y-2 rounded-md border p-3">
+          <p>Remove the video from the article?</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={action.isPending}
+              onClick={() => action.mutate({ path: publication.requestId + "/unpublish" })}
+            >
+              Confirm unpublish
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setRemoveConfirmed(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {!site.enabled && !isLive && (
+        <p className="text-muted-foreground">ReelCast publishing is paused.</p>
+      )}
       {ready && (
         <div className="space-y-3 border-t pt-3">
           {site.activeJobId && (
@@ -155,7 +197,9 @@ export function PublishOnReelCast({
                   <h5 className="font-display text-xl font-bold">{site.title}</h5>
                   {placement === "after-title" && player}
                   {site.summary && (
-                    <p className="my-2 max-h-40 overflow-auto whitespace-pre-line">{site.summary}</p>
+                    <p className="my-2 max-h-40 overflow-auto whitespace-pre-line">
+                      {site.summary}
+                    </p>
                   )}
                   {placement === "after-summary" && player}
                   <div className="flex flex-wrap items-center gap-2 pt-1">

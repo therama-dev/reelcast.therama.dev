@@ -1,6 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { ArrowUpRight, CheckCircle2, Clock, LoaderCircle, RotateCcw, AlertTriangle } from "lucide-react";
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  LoaderCircle,
+  RotateCcw,
+  AlertTriangle,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -177,7 +184,10 @@ function dotColor(delivery?: Delivery) {
 function jobBadge(row: History["data"][number]) {
   if (row.archiveStatus === "verified") {
     return (
-      <Badge variant="secondary" className="gap-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+      <Badge
+        variant="secondary"
+        className="gap-1 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+      >
         <CheckCircle2 className="size-3" aria-hidden="true" />
         Verified
       </Badge>
@@ -260,7 +270,10 @@ export function VideoHistory({
 
   return (
     <div className="space-y-4">
-      <form onSubmit={apply} className="flex flex-wrap items-end gap-2 rounded-lg border bg-muted/20 p-3">
+      <form
+        onSubmit={apply}
+        className="flex flex-wrap items-end gap-2 rounded-lg border bg-muted/20 p-3"
+      >
         <label className="grid min-w-[12rem] flex-1 gap-1 text-xs font-medium">
           Article
           <Input
@@ -307,7 +320,12 @@ export function VideoHistory({
         </label>
         <label className="grid gap-1 text-xs font-medium">
           From
-          <Input name="from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+          <Input
+            name="from"
+            type="date"
+            value={from}
+            onChange={(event) => setFrom(event.target.value)}
+          />
         </label>
         <label className="grid gap-1 text-xs font-medium">
           To

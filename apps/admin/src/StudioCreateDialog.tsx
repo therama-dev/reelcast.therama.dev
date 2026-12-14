@@ -15,7 +15,14 @@ import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { api } from "./queries";
 import { canAbortGeneration } from "./studio-platforms";
-import { dateText, ProgressIcon, selectClass, studioKey, videoBase, type History } from "./StudioHistory";
+import {
+  dateText,
+  ProgressIcon,
+  selectClass,
+  studioKey,
+  videoBase,
+  type History,
+} from "./StudioHistory";
 
 export type Article = {
   articleId: string;
@@ -67,9 +74,7 @@ export function ImageDropzone({
       return;
     }
     const invalid =
-      !/\.(avif|png|jpe?g|webp)$/i.test(file.name) ||
-      file.size === 0 ||
-      file.size > 20_000_000;
+      !/\.(avif|png|jpe?g|webp)$/i.test(file.name) || file.size === 0 || file.size > 20_000_000;
     if (invalid) {
       setError("Choose a JPEG, PNG, WebP or AVIF up to 20 MB.");
       onChange(undefined);
@@ -86,7 +91,9 @@ export function ImageDropzone({
     <div className="space-y-1.5">
       <label
         className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
-          dragging ? "border-primary bg-primary/5" : "border-border hover:border-primary/50 hover:bg-muted/30"
+          dragging
+            ? "border-primary bg-primary/5"
+            : "border-border hover:border-primary/50 hover:bg-muted/30"
         } ${compact ? "p-3" : "p-4"} text-center text-sm`}
         onDragOver={(event) => {
           event.preventDefault();
@@ -102,7 +109,11 @@ export function ImageDropzone({
         <span className="sr-only">Custom image</span>
         {preview ? (
           <div className="flex w-full items-center gap-3 text-left">
-            <img src={preview} alt="Custom upload preview" className="size-12 rounded object-cover" />
+            <img
+              src={preview}
+              alt="Custom upload preview"
+              className="size-12 rounded object-cover"
+            />
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{fileName}</p>
               <p className="text-xs text-muted-foreground">Click or drop to replace</p>
@@ -123,7 +134,9 @@ export function ImageDropzone({
         ) : (
           <div className="flex flex-col items-center gap-1 text-muted-foreground">
             <ImagePlus className="size-5" aria-hidden="true" />
-            <span className="font-medium text-foreground">Drop custom image or click to upload</span>
+            <span className="font-medium text-foreground">
+              Drop custom image or click to upload
+            </span>
             <span className="text-xs">JPEG, PNG, WebP or AVIF · up to 20 MB</span>
           </div>
         )}

@@ -274,7 +274,10 @@ function DeliveryStatusBadge({ delivery }: { delivery?: Delivery }) {
   }
   if (delivery.status === "sent" || delivery.status === "manual") {
     return (
-      <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+      <Badge
+        variant="secondary"
+        className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+      >
         {delivery.status === "manual" ? "Manual" : "Published"}
       </Badge>
     );
@@ -378,21 +381,15 @@ function UnifiedDestinationCard({
       : uploadPages[platform];
 
   const checkboxLabel =
-    platform === "instagram"
-      ? `${platforms[platform]} · Publish now`
-      : platforms[platform];
+    platform === "instagram" ? `${platforms[platform]} · Publish now` : platforms[platform];
 
   return (
     <article
       aria-label={
-        isStarted || manual
-          ? `${platforms[platform]} delivery`
-          : `${platforms[platform]} preview`
+        isStarted || manual ? `${platforms[platform]} delivery` : `${platforms[platform]} preview`
       }
       className={`rounded-xl border transition-colors ${
-        selected
-          ? "border-primary bg-primary/[0.03] ring-1 ring-primary/40"
-          : "bg-card"
+        selected ? "border-primary bg-primary/[0.03] ring-1 ring-primary/40" : "bg-card"
       }`}
     >
       {/* Compact Header Row */}
@@ -417,7 +414,10 @@ function UnifiedDestinationCard({
                 </Badge>
               )}
               {!isStarted && edit.scheduleTime && canSchedule && (
-                <Badge variant="secondary" className="gap-1 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                <Badge
+                  variant="secondary"
+                  className="gap-1 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                >
                   <CalendarClock className="size-3" aria-hidden="true" />
                   {edit.scheduleTime.replace("T", " ")} IST
                 </Badge>
@@ -538,7 +538,9 @@ function UnifiedDestinationCard({
 
               {(platform === "telegram" || platform === "youtube") && (
                 <label className="grid gap-1 text-xs font-medium">
-                  {platform === "telegram" ? "Telegram hashtags (one per line)" : "YouTube tags (one per line)"}
+                  {platform === "telegram"
+                    ? "Telegram hashtags (one per line)"
+                    : "YouTube tags (one per line)"}
                   <Textarea
                     rows={2}
                     value={draft.tags ?? ""}
@@ -611,7 +613,9 @@ function UnifiedDestinationCard({
                             ? "bg-amber-500"
                             : "bg-emerald-500"
                       }`}
-                      style={{ width: `${Math.min(100, Math.round((draft.size / draft.max) * 100))}%` }}
+                      style={{
+                        width: `${Math.min(100, Math.round((draft.size / draft.max) * 100))}%`,
+                      }}
                     />
                   </div>
                 )}
@@ -843,7 +847,8 @@ function UnifiedDestinationCard({
                           target="_blank"
                           rel="noreferrer"
                         >
-                          Open {platforms[platform]} <ExternalLink className="size-3" aria-hidden="true" />
+                          Open {platforms[platform]}{" "}
+                          <ExternalLink className="size-3" aria-hidden="true" />
                         </a>
                         <button
                           type="button"
@@ -885,7 +890,9 @@ function UnifiedDestinationCard({
                   </label>
                   <Button
                     size="sm"
-                    disabled={!played || busy || !confirmed || !manualUrl.trim() || !job.shortArticleUrl}
+                    disabled={
+                      !played || busy || !confirmed || !manualUrl.trim() || !job.shortArticleUrl
+                    }
                     onClick={() => onRunDeliveryAction(platform, "manual", manualUrl.trim())}
                   >
                     Record manual post
@@ -1018,9 +1025,7 @@ function ReviewVideo({
     )
     .map(({ destination }) => platforms[destination]);
 
-  const batchDestinations = selected.filter(
-    (id) => !known.has(id) && schedulablePlatforms.has(id),
-  );
+  const batchDestinations = selected.filter((id) => !known.has(id) && schedulablePlatforms.has(id));
   const readyPlatforms = destinations.filter(
     (id) => !known.has(id) && !platformDraft(job, id, edits[id]).blocked,
   );
@@ -1103,10 +1108,7 @@ function ReviewVideo({
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       {/* LEFT COLUMN: Pipeline + Unified Player + Transcript */}
-      <section
-        aria-label="Video review"
-        className="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
-      >
+      <section aria-label="Video review" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
         <div className="space-y-1">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <h2 className="text-lg font-semibold leading-snug">{job.title}</h2>
@@ -1970,11 +1972,7 @@ export function EditorialStudio() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <h2 className="text-base font-semibold">Recent Studio videos</h2>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setStudioTab("history")}
-                    >
+                    <Button size="sm" variant="ghost" onClick={() => setStudioTab("history")}>
                       View all
                     </Button>
                   </div>
@@ -2017,7 +2015,10 @@ export function EditorialStudio() {
         </TabsContent>
 
         <TabsContent value="coverage">
-          <section aria-label="Article posting coverage" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+          <section
+            aria-label="Article posting coverage"
+            className="space-y-4 rounded-xl border bg-card p-4 sm:p-5"
+          >
             <ArticlePostingHistory />
           </section>
         </TabsContent>

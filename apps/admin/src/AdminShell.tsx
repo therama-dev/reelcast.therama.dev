@@ -1,5 +1,30 @@
 import { Outlet } from "@tanstack/react-router";
-import { Activity, Search, Gauge, ScrollText, ListChecks, ArrowRight, BarChart3, ChartNoAxesCombined, CircuitBoard, Clapperboard, History, House, LayoutDashboard, LogOut, Menu, GitCompare, MessagesSquare, Network, Newspaper, PenLine, Rss, Star, Users, Video } from "lucide-react";
+import {
+  Activity,
+  Search,
+  Gauge,
+  ScrollText,
+  ListChecks,
+  ArrowRight,
+  BarChart3,
+  ChartNoAxesCombined,
+  CircuitBoard,
+  Clapperboard,
+  History,
+  House,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  GitCompare,
+  MessagesSquare,
+  Network,
+  Newspaper,
+  PenLine,
+  Rss,
+  Star,
+  Users,
+  Video,
+} from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -7,7 +32,8 @@ import { AdminLink } from "./AdminLink";
 import { useAdminSession } from "./AdminSession";
 import { FailedDeliveries } from "./FailedDeliveries";
 
-const navLink = "flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-secondary aria-[current=page]:text-secondary-foreground";
+const navLink =
+  "flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-secondary aria-[current=page]:text-secondary-foreground";
 
 function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
   const overview = (
@@ -21,7 +47,11 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
     </AdminLink>
   );
   const imports = (
-    <AdminLink to="/v2/editorial/imports" activeOptions={{ exact: true, includeSearch: false }} className={navLink}>
+    <AdminLink
+      to="/v2/editorial/imports"
+      activeOptions={{ exact: true, includeSearch: false }}
+      className={navLink}
+    >
       <Search aria-hidden="true" className="size-4" /> Import Articles
     </AdminLink>
   );
@@ -46,27 +76,47 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
     </AdminLink>
   );
   const audience = (
-    <AdminLink to="/v2/analytics/audience" activeOptions={{ exact: true, includeSearch: false }} className={navLink}>
+    <AdminLink
+      to="/v2/analytics/audience"
+      activeOptions={{ exact: true, includeSearch: false }}
+      className={navLink}
+    >
       <ChartNoAxesCombined aria-hidden="true" className="size-4" /> Audience
     </AdminLink>
   );
   const content = (
-    <AdminLink to="/v2/analytics/content" activeOptions={{ exact: true, includeSearch: false }} className={navLink}>
+    <AdminLink
+      to="/v2/analytics/content"
+      activeOptions={{ exact: true, includeSearch: false }}
+      className={navLink}
+    >
       <Newspaper aria-hidden="true" className="size-4" /> Content &amp; Reach
     </AdminLink>
   );
   const social = (
-    <AdminLink to="/v2/analytics/social" activeOptions={{ exact: true, includeSearch: false }} className={navLink}>
+    <AdminLink
+      to="/v2/analytics/social"
+      activeOptions={{ exact: true, includeSearch: false }}
+      className={navLink}
+    >
       <MessagesSquare aria-hidden="true" className="size-4" /> Social
     </AdminLink>
   );
   const socialPerformance = (
-    <AdminLink to="/v2/analytics/social/performance" activeOptions={{ exact: true, includeSearch: false }} className={navLink}>
+    <AdminLink
+      to="/v2/analytics/social/performance"
+      activeOptions={{ exact: true, includeSearch: false }}
+      className={navLink}
+    >
       <ChartNoAxesCombined aria-hidden="true" className="size-4" /> Post performance
     </AdminLink>
   );
   const operations = (
-    <AdminLink to="/v2/operations" activeOptions={{ exact: true, includeSearch: false }} className={navLink}>
+    <AdminLink
+      to="/v2/operations"
+      activeOptions={{ exact: true, includeSearch: false }}
+      className={navLink}
+    >
       <Activity aria-hidden="true" className="size-4" /> Run &amp; delivery history
     </AdminLink>
   );
@@ -76,27 +126,47 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
     </AdminLink>
   );
   const sources = (
-    <AdminLink to="/v2/operations/sources" activeOptions={{ includeSearch: false }} className={navLink}>
+    <AdminLink
+      to="/v2/operations/sources"
+      activeOptions={{ includeSearch: false }}
+      className={navLink}
+    >
       <Rss aria-hidden="true" className="size-4" /> Sources &amp; RSS
     </AdminLink>
   );
   const aiReliability = (
-    <AdminLink to="/v2/operations/ai-reliability" activeOptions={{ includeSearch: false }} className={navLink}>
+    <AdminLink
+      to="/v2/operations/ai-reliability"
+      activeOptions={{ includeSearch: false }}
+      className={navLink}
+    >
       <CircuitBoard aria-hidden="true" className="size-4" /> AI Reliability
     </AdminLink>
   );
   const tmdbMatching = (
-    <AdminLink to="/v2/operations/tmdb-matching" activeOptions={{ includeSearch: false }} className={navLink}>
+    <AdminLink
+      to="/v2/operations/tmdb-matching"
+      activeOptions={{ includeSearch: false }}
+      className={navLink}
+    >
       <GitCompare aria-hidden="true" className="size-4" /> TMDB Matching
     </AdminLink>
   );
   const actorReview = (
-    <AdminLink to="/v2/operations/actor-review" activeOptions={{ includeSearch: false }} className={navLink}>
+    <AdminLink
+      to="/v2/operations/actor-review"
+      activeOptions={{ includeSearch: false }}
+      className={navLink}
+    >
       <Users aria-hidden="true" className="size-4" /> Actor Review
     </AdminLink>
   );
   const catalogCoverage = (
-    <AdminLink to="/v2/catalog/coverage" activeOptions={{ includeSearch: false }} className={navLink}>
+    <AdminLink
+      to="/v2/catalog/coverage"
+      activeOptions={{ includeSearch: false }}
+      className={navLink}
+    >
       <ListChecks aria-hidden="true" className="size-4 shrink-0" /> Ratings &amp; Catalog Coverage
     </AdminLink>
   );
@@ -177,30 +247,54 @@ export function AdminShell() {
 
   return (
     <div className="min-h-dvh">
-      <a href="#admin-content" className="sr-only z-50 rounded-md bg-background p-3 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
+      <a
+        href="#admin-content"
+        className="sr-only z-50 rounded-md bg-background p-3 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+      >
         Skip to content
       </a>
       <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b bg-background/80 px-3 backdrop-blur sm:gap-4 sm:px-5">
         <Sheet>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="shrink-0 md:hidden" aria-label="Open navigation">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="shrink-0 md:hidden"
+              aria-label="Open navigation"
+            >
               <Menu aria-hidden="true" className="size-5" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" aria-describedby={undefined} className="flex w-64 flex-col gap-5 overflow-y-auto p-4">
+          <SheetContent
+            side="left"
+            aria-describedby={undefined}
+            className="flex w-64 flex-col gap-5 overflow-y-auto p-4"
+          >
             <SheetTitle className="font-display">Reelcast Admin</SheetTitle>
             <AdminNavigation mobile />
           </SheetContent>
         </Sheet>
-        <AdminLink to="/v2" className="flex min-w-0 items-center gap-2" aria-label="Reelcast Admin overview">
+        <AdminLink
+          to="/v2"
+          className="flex min-w-0 items-center gap-2"
+          aria-label="Reelcast Admin overview"
+        >
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-primary text-primary-foreground">
             <Clapperboard aria-hidden="true" className="size-5" />
           </span>
-          <span className="truncate font-display text-lg font-bold tracking-tight sm:text-xl">Reelcast Admin</span>
+          <span className="truncate font-display text-lg font-bold tracking-tight sm:text-xl">
+            Reelcast Admin
+          </span>
         </AdminLink>
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <ThemeToggle />
-          <Button variant="ghost" size="sm" onClick={() => void signOut()} aria-label="Sign out" title="Sign out">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void signOut()}
+            aria-label="Sign out"
+            title="Sign out"
+          >
             <LogOut aria-hidden="true" className="size-4" />
             <span className="hidden sm:inline">Sign out</span>
           </Button>
@@ -224,19 +318,29 @@ export function Overview() {
       <h1 className="font-display text-3xl font-semibold sm:text-4xl">Overview</h1>
       <FailedDeliveries />
       <div className="grid gap-3 lg:grid-cols-2">
-        <AdminLink to="/v2/system/connectivity" className="flex items-center gap-4 rounded-xl border bg-card p-5 hover:border-primary/60">
+        <AdminLink
+          to="/v2/system/connectivity"
+          className="flex items-center gap-4 rounded-xl border bg-card p-5 hover:border-primary/60"
+        >
           <Network aria-hidden="true" className="size-5 shrink-0 text-primary" />
           <span className="flex-1">
             <span className="block font-semibold">Connectivity</span>
-            <span className="text-sm text-muted-foreground">Check service health, feed polls, and gateway evidence.</span>
+            <span className="text-sm text-muted-foreground">
+              Check service health, feed polls, and gateway evidence.
+            </span>
           </span>
           <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         </AdminLink>
-        <AdminLink to="/legacy" className="flex items-center gap-4 rounded-xl border bg-card p-5 hover:border-primary/60">
+        <AdminLink
+          to="/legacy"
+          className="flex items-center gap-4 rounded-xl border bg-card p-5 hover:border-primary/60"
+        >
           <History aria-hidden="true" className="size-5 shrink-0 text-primary" />
           <span className="flex-1">
             <span className="block font-semibold">Legacy admin</span>
-            <span className="text-sm text-muted-foreground">Open operations, editorial, and analytics.</span>
+            <span className="text-sm text-muted-foreground">
+              Open operations, editorial, and analytics.
+            </span>
           </span>
           <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         </AdminLink>

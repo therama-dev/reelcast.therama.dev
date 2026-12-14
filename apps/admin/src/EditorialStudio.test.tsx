@@ -317,7 +317,8 @@ it("applies a shared schedule, approves an individual override and stops idle st
   expect(instagramNow).not.toBeChecked();
   const handoff = await screen.findByRole("article", { name: "Instagram Reels delivery" });
   expect(
-    within(handoff).getAllByText(/Reviewed Instagram copy.*https:\/\/r.example.test\/doomsday/s).length,
+    within(handoff).getAllByText(/Reviewed Instagram copy.*https:\/\/r.example.test\/doomsday/s)
+      .length,
   ).toBeGreaterThanOrEqual(1);
   const instagramApproval = within(handoff).getByRole("checkbox", { name: /Instagram scheduling/ });
   expect(instagramApproval).toBeDisabled();
