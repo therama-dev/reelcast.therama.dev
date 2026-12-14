@@ -108,7 +108,7 @@ export function ApiInsights() {
 
   const { data, isPending, isFetching, error, refetch } = useQuery({
     queryKey: ["admin", "api-insights", days],
-    queryFn: () => api<ApiInsightsData>(`/api/v2/system/api-insights?days=${days}`),
+    queryFn: () => api<ApiInsightsData>(`v2/system/api-insights?days=${days}`),
   });
 
   const filteredPublic = useMemo(() => {
