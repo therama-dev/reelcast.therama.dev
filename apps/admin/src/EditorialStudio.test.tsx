@@ -167,9 +167,9 @@ it("applies a shared schedule, approves an individual override and stops idle st
                   lastError: null,
                 },
                 {
-                  destination: "instagram",
+                  destination: "threads",
                   status: "scheduled",
-                  scheduledAt: "2099-06-01T12:30:00.000Z",
+                  scheduledAt: "2099-06-01T14:30:00.000Z",
                   attemptCount: null,
                   updatedAt: null,
                   lastError: null,
@@ -228,21 +228,13 @@ it("applies a shared schedule, approves an individual override and stops idle st
               scheduledAt: "2099-06-01T15:30:00.000Z",
             },
           },
-          {
-            destination: "instagram",
-            copy: {
-              accountId: "2345",
-              text: "Film update",
-              scheduledAt: "2099-06-01T12:30:00.000Z",
-            },
-          },
         ],
       });
       approved = true;
       return Response.json(
         {
           data: {
-            destinations: ["telegram", "facebook", "bluesky", "instagram", "threads", "youtube"],
+            destinations: ["telegram", "facebook", "bluesky", "threads", "youtube"],
           },
         },
         { status: 202 },
@@ -294,21 +286,39 @@ it("applies a shared schedule, approves an individual override and stops idle st
       "2099-06-01T20:00",
     );
   }
-  fireEvent.click(within(review).getByRole("checkbox", { name: "Instagram Reels" }));
-  const instagramSchedule = within(review).getByRole("checkbox", {
-    name: "Schedule Instagram Reels for later",
+  const instagramNow = within(review).getByRole("checkbox", {
+    name: /Instagram Reels.*Publish now/,
   });
-  expect(instagramSchedule).not.toBeChecked();
-  fireEvent.click(instagramSchedule);
-  fireEvent.change(within(review).getByLabelText("Instagram Reels publish time (IST)"), {
-    target: { value: "2099-06-01T18:00" },
+  fireEvent.click(instagramNow);
+  fireEvent.change(within(review).getByLabelText("Instagram Reels caption or description"), {
+    target: { value: "Reviewed Instagram copy" },
   });
+  expect(within(review).queryByLabelText("Instagram Reels publish time (IST)")).toBeNull();
+  expect(
+    within(review).getByRole("button", { name: "Apply to 3 selected platforms" }),
+  ).toBeVisible();
+  fireEvent.click(within(review).getByRole("button", { name: "Schedule in Meta Business Suite" }));
+  expect(instagramNow).not.toBeChecked();
+  const handoff = await screen.findByRole("article", { name: "Instagram Reels delivery" });
+  expect(
+    within(handoff).getByText(/Reviewed Instagram copy.*https:\/\/r.example.test\/doomsday/s),
+  ).toBeVisible();
+  const instagramApproval = within(handoff).getByRole("checkbox", { name: /Instagram scheduling/ });
+  expect(instagramApproval).toBeDisabled();
+  expect(within(handoff).queryByRole("link", { name: "Open Meta Business Suite" })).toBeNull();
   expect(
     within(review).getByText(/Doomsday pre-sales #Avengers.*https:\/\/r.example.test\/doomsday/s),
   ).toBeVisible();
   const approval = within(review).getByRole("checkbox", { name: /I reviewed the video/ });
   expect(approval).toBeDisabled();
   fireEvent.playing(screen.getByLabelText("Saved video preview"));
+  fireEvent.click(instagramApproval);
+  expect(within(handoff).getByRole("link", { name: "Open Meta Business Suite" })).toHaveAttribute(
+    "href",
+    "https://business.facebook.com/latest/planner",
+  );
+  expect(within(handoff).getByRole("link", { name: "Download verified MP4" })).toBeVisible();
+  expect(fetch.mock.calls.filter(([path]) => path.endsWith("/approve"))).toHaveLength(0);
   fireEvent.click(approval);
   fireEvent.change(within(review).getByLabelText("Facebook Reels caption or description"), {
     target: { value: "Edited booking update" },

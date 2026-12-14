@@ -428,6 +428,7 @@ function PlatformPreview({
   selected,
   toggle,
   disabled,
+  openInstagramSchedule,
 }: {
   job: StudioJob;
   platform: Platform;
@@ -436,6 +437,7 @@ function PlatformPreview({
   selected: boolean;
   toggle: () => void;
   disabled: boolean;
+  openInstagramSchedule?: () => void;
 }) {
   const draft = platformDraft(job, platform, edit);
   const media = job.eligibility?.[platform];
@@ -451,6 +453,7 @@ function PlatformPreview({
           onChange={toggle}
         />
         {platforms[platform]}
+        {platform === "instagram" && " · Publish now"}
       </label>
       <p className="break-all text-xs text-muted-foreground">{account.label}</p>
       {media && (
@@ -459,6 +462,17 @@ function PlatformPreview({
         </p>
       )}
       {draft.blocked && <p className="text-sm text-muted-foreground">{draft.blocked}</p>}
+      {openInstagramSchedule && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={disabled}
+          onClick={openInstagramSchedule}
+        >
+          Schedule in Meta Business Suite
+        </Button>
+      )}
       {selected && (
         <fieldset disabled={disabled} className="min-w-0 space-y-2 text-sm">
           {"title" in draft && (
@@ -586,6 +600,77 @@ function PlatformPreview({
   );
 }
 
+function InstagramScheduleHandoff({
+  job,
+  copy,
+  played,
+}: {
+  job: StudioJob;
+  copy: string;
+  played: boolean;
+}) {
+  const [approvedCopy, setApprovedCopy] = useState("");
+  const shortLink = job.shortArticleUrl;
+  const ready = Boolean(
+    played &&
+    shortLink &&
+    copy.trim() !== shortLink &&
+    copy.split(/\s+/).includes(shortLink) &&
+    copy.length <= 2200,
+  );
+  const approved = ready && approvedCopy === copy;
+  return (
+    <div className="space-y-2">
+      <p>Upload the MP4 in Meta Business Suite and choose the Instagram publish time there.</p>
+      <p className="whitespace-pre-wrap break-words">{copy}</p>
+      {!ready && (
+        <p className="text-xs text-muted-foreground">
+          Play the saved video and check the caption and ReelCast link.
+        </p>
+      )}
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          disabled={!ready}
+          checked={approved}
+          onChange={(event) => setApprovedCopy(event.target.checked ? copy : "")}
+        />
+        I reviewed the video and approve this caption for Instagram scheduling.
+      </label>
+      {approved && (
+        <div className="flex flex-wrap gap-3">
+          <a className="underline" href={"/api/" + videoBase + "/studio/" + job.id + "/download"}>
+            Download verified MP4
+          </a>
+          <button
+            type="button"
+            className="underline"
+            onClick={() =>
+              void navigator.clipboard
+                .writeText(copy)
+                .then(() => toast.success("Instagram caption copied."))
+                .catch(() => toast.error("Could not copy the Instagram caption."))
+            }
+          >
+            Copy Instagram caption
+          </button>
+          <a
+            className="underline"
+            href="https://business.facebook.com/latest/planner"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open Meta Business Suite
+          </a>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Record the Instagram post link here once the Reel is live.
+      </p>
+    </div>
+  );
+}
+
 function DeliveryPanel({
   job,
   delivery,
@@ -593,15 +678,19 @@ function DeliveryPanel({
   played,
   run,
   busy,
+  initiallyOpen = false,
+  draftEdit,
 }: {
   job: StudioJob;
   delivery?: Delivery;
   platform: Platform;
   played: boolean;
   busy: boolean;
+  initiallyOpen?: boolean;
+  draftEdit?: StudioEdit;
   run: (destination: Platform, action: DeliveryAction, value?: string) => void;
 }) {
-  const [manual, setManual] = useState(false);
+  const [manual, setManual] = useState(initiallyOpen);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const [url, setUrl] = useState("");
@@ -614,7 +703,8 @@ function DeliveryPanel({
     !delivery ||
     ["failed", "unconfirmed", "private", "cancelled"].includes(delivery.status) ||
     missingLink;
-  const postCopy = platformDraft(job, platform).preview;
+  const postCopy = platformDraft(job, platform, draftEdit).preview;
+  const nativeInstagram = platform === "instagram" && (!delivery || delivery.retryable);
   const accountUrl =
     platform === "mastodon" && platformAccount(job, platform).label.startsWith("https://")
       ? platformAccount(job, platform).label
@@ -642,6 +732,11 @@ function DeliveryPanel({
       ) : null}
       {delivery?.status === "scheduled" && (
         <div className="flex flex-wrap gap-2">
+          {platform === "instagram" && (
+            <p className="w-full text-xs text-muted-foreground">
+              Previously scheduled through ReelCast.
+            </p>
+          )}
           <Button
             size="sm"
             variant="outline"
@@ -650,14 +745,16 @@ function DeliveryPanel({
           >
             Cancel schedule
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!played || busy}
-            onClick={() => setSchedule(!schedule)}
-          >
-            Change time
-          </Button>
+          {schedulablePlatforms.has(platform) && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!played || busy}
+              onClick={() => setSchedule(!schedule)}
+            >
+              Change time
+            </Button>
+          )}
         </div>
       )}
       {schedule &&
@@ -749,7 +846,11 @@ function DeliveryPanel({
                 setConfirmed(false);
               }}
             >
-              {missingLink ? "Record post link" : "Manual upload / record link"}
+              {nativeInstagram
+                ? "Schedule in Meta Business Suite"
+                : missingLink
+                  ? "Record post link"
+                  : "Manual upload / record link"}
             </Button>
           </div>
           {editing && (
@@ -786,44 +887,44 @@ function DeliveryPanel({
           )}
           {manual && (
             <div className="space-y-2 rounded-md bg-muted/30 p-2">
-              <p>
-                {missingLink
-                  ? "Find the existing post in the destination account and record its direct link."
-                  : "Check for an existing post before uploading the verified MP4. Record the direct post link here."}
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <a
-                  href={"/api/" + videoBase + "/studio/" + job.id + "/download"}
-                  className="underline"
-                >
-                  Download MP4
-                </a>
-                <a href={accountUrl} className="underline" target="_blank" rel="noreferrer">
-                  Open {platforms[platform]}
-                </a>
-                {platform === "instagram" && (
-                  <a
-                    href="https://business.facebook.com/latest/planner"
-                    className="underline"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Schedule in Meta Business Suite
-                  </a>
-                )}
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() =>
-                    void navigator.clipboard
-                      .writeText(delivery?.copy ?? postCopy)
-                      .then(() => toast.success("Post copy copied."))
-                      .catch(() => toast.error("Could not copy the post text."))
-                  }
-                >
-                  Copy post text
-                </button>
-              </div>
+              {nativeInstagram ? (
+                <InstagramScheduleHandoff
+                  job={job}
+                  copy={appendLink(delivery?.copy ?? postCopy, job.shortArticleUrl ?? "")}
+                  played={played}
+                />
+              ) : (
+                <>
+                  <p>
+                    {missingLink
+                      ? "Find the existing post in the destination account and record its direct link."
+                      : "Check for an existing post before uploading the verified MP4. Record the direct post link here."}
+                  </p>
+                  <div className="flex flex-wrap gap-3">
+                    <a
+                      href={"/api/" + videoBase + "/studio/" + job.id + "/download"}
+                      className="underline"
+                    >
+                      Download MP4
+                    </a>
+                    <a href={accountUrl} className="underline" target="_blank" rel="noreferrer">
+                      Open {platforms[platform]}
+                    </a>
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() =>
+                        void navigator.clipboard
+                          .writeText(delivery?.copy ?? postCopy)
+                          .then(() => toast.success("Post copy copied."))
+                          .catch(() => toast.error("Could not copy the post text."))
+                      }
+                    >
+                      Copy post text
+                    </button>
+                  </div>
+                </>
+              )}
               <label className="grid gap-1">
                 Direct post URL
                 <Input
@@ -889,6 +990,7 @@ function ReviewVideo({
   const [confirmed, setConfirmed] = useState("");
   const [retryImage, setRetryImage] = useState<File>();
   const [manualPlatform, setManualPlatform] = useState<Platform | "">("");
+  const [openInstagramHandoff, setOpenInstagramHandoff] = useState(false);
   const archive = job.archiveAssets?.video;
   const transcript = useQuery({
     queryKey: [...studioKey, "transcript", job.id, job.archiveAssets?.manifest?.sha256],
@@ -1188,6 +1290,17 @@ function ReviewVideo({
                     edit={edits[platform] ?? {}}
                     selected={selected.includes(platform)}
                     disabled={change.isPending || !status}
+                    openInstagramSchedule={
+                      platform === "instagram"
+                        ? () => {
+                            setSelected((current) => current.filter((id) => id !== "instagram"));
+                            setConfirmed("");
+                            setManualPlatform("instagram");
+                            setOpenInstagramHandoff(true);
+                            targetPanel.current?.scrollIntoView?.({ block: "start" });
+                          }
+                        : undefined
+                    }
                     toggle={() => {
                       setSelected((current) =>
                         current.includes(platform)
@@ -1336,7 +1449,10 @@ function ReviewVideo({
                 <select
                   className={selectClass}
                   value={manualPlatform}
-                  onChange={(event) => setManualPlatform(event.target.value as Platform | "")}
+                  onChange={(event) => {
+                    setOpenInstagramHandoff(false);
+                    setManualPlatform(event.target.value as Platform | "");
+                  }}
                 >
                   <option value="">Choose a platform</option>
                   {destinations
@@ -1351,12 +1467,14 @@ function ReviewVideo({
             )}
             {manualPlatform && !known.has(manualPlatform) && (
               <DeliveryPanel
-                key={manualPlatform}
+                key={manualPlatform + ":" + openInstagramHandoff}
                 job={job}
                 platform={manualPlatform}
                 played={played}
                 run={run}
                 busy={change.isPending}
+                initiallyOpen={openInstagramHandoff}
+                draftEdit={edits[manualPlatform]}
               />
             )}
           </section>

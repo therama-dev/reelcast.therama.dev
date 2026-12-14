@@ -13,12 +13,7 @@ export const platforms = {
 } as const;
 export type Platform = keyof typeof platforms;
 export const destinations = Object.keys(platforms) as Platform[];
-export const schedulablePlatforms = new Set<Platform>([
-  "instagram",
-  "facebook",
-  "threads",
-  "youtube",
-]);
+export const schedulablePlatforms = new Set<Platform>(["facebook", "threads", "youtube"]);
 type Upload = "threads" | "discord" | "slack" | "mastodon" | "bluesky";
 type YoutubeDraft = { title: string; description: string; tags: string[]; categoryId: "1" | "24" };
 export type Eligibility = {
