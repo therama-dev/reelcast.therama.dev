@@ -1031,17 +1031,29 @@ function ReviewVideo({
   );
 
   const signature = JSON.stringify(outbound);
+  const invalidDrafts = drafts.filter(({ draft }) => Boolean(draft.blocked) || !draft.valid);
+  const invalidSchedules = drafts.filter(
+    ({ destination, edit }) =>
+      Boolean(edit.scheduleTime) &&
+      schedulablePlatforms.has(destination) &&
+      !scheduleUtc(edit.scheduleTime ?? ""),
+  );
   const canApprove =
     played &&
     Boolean(archive && job.shortArticleUrl && drafts.length) &&
-    drafts.every(
-      ({ destination, edit, draft }) =>
-        !draft.blocked &&
-        draft.valid &&
-        (!edit.scheduleTime ||
-          !schedulablePlatforms.has(destination) ||
-          Boolean(scheduleUtc(edit.scheduleTime))),
-    );
+    invalidDrafts.length === 0 &&
+    invalidSchedules.length === 0;
+  const approveBlocker = !played
+    ? "Play the saved video on the left to unlock approval."
+    : !job.shortArticleUrl
+      ? "The ReelCast short link is unavailable."
+      : invalidDrafts.length > 0
+        ? "Fix copy or required fields on: " +
+          invalidDrafts.map(({ destination }) => platforms[destination]).join(", ")
+        : invalidSchedules.length > 0
+          ? "Choose a future IST publish time for: " +
+            invalidSchedules.map(({ destination }) => platforms[destination]).join(", ")
+          : null;
 
   const runDeliveryAction = (destination: Platform, action: DeliveryAction, value?: string) => {
     if (!archive) return;
@@ -1623,6 +1635,14 @@ function ReviewVideo({
             {/* Sticky Bottom Dispatch Bar */}
             {drafts.length > 0 && (
               <div className="sticky bottom-3 space-y-2.5 rounded-xl border bg-background/95 p-3.5 shadow-lg backdrop-blur">
+                {approveBlocker && (
+                  <p
+                    role="status"
+                    className="text-xs font-medium text-amber-600 dark:text-amber-400"
+                  >
+                    {approveBlocker}
+                  </p>
+                )}
                 {hasSchedule && immediateDestinations.length > 0 && (
                   <p className="text-xs text-muted-foreground">
                     After approval, {new Intl.ListFormat("en-IN").format(immediateDestinations)}{" "}
