@@ -1,0 +1,35 @@
+name: Reelcast tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [unit, e2e]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Run both Vitest suites
+        if: matrix.suite == 'unit'
+        run: npm test -- --reporter=default --reporter=junit --outputFile.junit=reports/unit.xml
+      - name: Build both apps and run Chromium
+        if: matrix.suite == 'e2e'
+        run: |
+          npx playwright install --with-deps chromium
+          npm run build:e2e
+          npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.suite }}-reports-${{ github.run_attempt }}
+          path: reports/
+          retention-days: 14
+          if-no-files-found: error

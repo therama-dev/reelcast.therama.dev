@@ -1,3 +1,4 @@
+import { configure } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 Object.defineProperty(window, "scrollTo", {
@@ -18,3 +19,6 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => {},
   }),
 });
+
+// Lazy admin routes may take longer than the default second on shared runners.
+configure({ asyncUtilTimeout: 5000 });

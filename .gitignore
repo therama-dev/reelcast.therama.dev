@@ -29,3 +29,7 @@ apps/admin/dist/
 .env*
 !.env.example
 .vercel
+
+/reports/
+/test-results/
+/.pnpm-store/

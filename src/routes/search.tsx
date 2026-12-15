@@ -3,12 +3,12 @@ import { ArrowLeft } from "lucide-react";
 import { NewsCard } from "@/components/NewsCard";
 import { announcementSearchQuery } from "@/lib/queries";
 
-type SearchParams = { q?: string };
+type SearchParams = { q?: string | undefined };
 
 export const Route = createFileRoute("/search")({
   validateSearch: (search: Record<string, unknown>): SearchParams => {
     const query = typeof search["q"] === "string" ? search["q"].trim().slice(0, 120) : "";
-    return query ? { q: query } : {};
+    return { q: query || undefined };
   },
   loaderDeps: ({ search }) => ({ query: search.q ?? "" }),
   loader: ({ context, deps }) =>
