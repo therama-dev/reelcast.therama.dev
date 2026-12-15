@@ -1,4 +1,4 @@
-import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, type ErrorComponentProps } from "@tanstack/react-router";
 import { useQuery, useSuspenseInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
 import {
   ChevronLeft,
@@ -18,9 +18,7 @@ import { ARTICLE_TAGS, type ArticleStatus, type ArticleTag } from "@/lib/movies.
 import {
   announcementsInfiniteQuery,
   announcementsQuery,
-  boxOfficeChartQuery,
   featuredSpotlightQuery,
-  indiaBoxOfficeChartQuery,
   announcementTotalsQuery,
   NEWS_DEFAULT_PER_PAGE,
   NEWS_PER_PAGE,
@@ -78,6 +76,11 @@ export const Route = createFileRoute("/")({
         : {}),
     };
   },
+  beforeLoad: ({ search }) => {
+    if (search.topic === "box_office") {
+      throw redirect({ to: "/box-office" });
+    }
+  },
   loaderDeps: ({ search }) => ({
     view: search.view ?? "tile",
     tab: search.tab ?? "published",
@@ -87,13 +90,6 @@ export const Route = createFileRoute("/")({
   }),
   loader: async ({ context, deps }) => {
     if (deps.view === "tile") {
-      if (deps.topic === "box_office") {
-        await Promise.all([
-          context.queryClient.ensureQueryData(indiaBoxOfficeChartQuery(25)),
-          context.queryClient.ensureQueryData(boxOfficeChartQuery("domestic", 10)),
-        ]);
-        return;
-      }
       const homepage = deps.topic ? null : await context.queryClient
         .ensureQueryData({ ...homepageQuery(), revalidateIfStale: true }).catch(() => null);
       if (homepage && !homepage.sections.some((section) => !section.hidden && section.kind === "articles")) return;
@@ -169,43 +165,12 @@ function ManagedHomepage() {
   );
 }
 
-function LegacyArticlesPage({ view, topic }: { view: HomeView; topic?: ArticleTag }) {
-  const isBoxOffice = view === "tile" && topic === "box_office";
+function LegacyArticlesPage({ view }: { view: HomeView; topic?: ArticleTag }) {
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
-      <ArticlesHeading
-        view={view}
-        showViewTabs={!isBoxOffice}
-        {...(isBoxOffice && {
-          eyebrow: "Collections & charts",
-          title: "Box Office",
-          subtitle: "Daily Indian theatrical collections and global weekend box office charts.",
-        })}
-      />
-      {isBoxOffice ? <BoxOfficeSection /> : view === "tile" ? <TileViewSection /> : <ListViewSection />}
+      <ArticlesHeading view={view} />
+      {view === "tile" ? <TileViewSection /> : <ListViewSection />}
     </main>
-  );
-}
-
-function BoxOfficeSection() {
-  const navigate = Route.useNavigate();
-  return (
-    <NewsTileFeed
-      stories={[]}
-      topic="box_office"
-      onTopicChange={(nextTopic) => {
-        void navigate({
-          to: "/",
-          search: nextTopic === "all" ? {} : { topic: nextTopic },
-        });
-      }}
-      isRefetching={false}
-      onRefresh={() => {}}
-      refreshNote=""
-      hasNextPage={false}
-      isFetchingNextPage={false}
-      onLoadMore={() => {}}
-    />
   );
 }
 

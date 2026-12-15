@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as BoxOfficeRouteImport } from './routes/box-office'
 import { Route as CalendarRouteImport } from './routes/calendar'
 import { Route as LinksRouteImport } from './routes/links'
 import { Route as NewsRouteImport } from './routes/news'
@@ -34,6 +35,11 @@ const IndexRoute = IndexRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BoxOfficeRoute = BoxOfficeRouteImport.update({
+  id: '/box-office',
+  path: '/box-office',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CalendarRoute = CalendarRouteImport.update({
@@ -110,6 +116,7 @@ const ApiDigestsSignupRoute = ApiDigestsSignupRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/box-office': typeof BoxOfficeRoute
   '/calendar': typeof CalendarRoute
   '/links': typeof LinksRoute
   '/news': typeof NewsRoute
@@ -128,6 +135,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/box-office': typeof BoxOfficeRoute
   '/calendar': typeof CalendarRoute
   '/links': typeof LinksRoute
   '/news': typeof NewsRoute
@@ -147,6 +155,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/box-office': typeof BoxOfficeRoute
   '/calendar': typeof CalendarRoute
   '/links': typeof LinksRoute
   '/news': typeof NewsRoute
@@ -167,6 +176,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/box-office'
     | '/calendar'
     | '/links'
     | '/news'
@@ -185,6 +195,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
+    | '/box-office'
     | '/calendar'
     | '/links'
     | '/news'
@@ -203,6 +214,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/about'
+    | '/box-office'
     | '/calendar'
     | '/links'
     | '/news'
@@ -222,6 +234,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  BoxOfficeRoute: typeof BoxOfficeRoute
   CalendarRoute: typeof CalendarRoute
   LinksRoute: typeof LinksRoute
   NewsRoute: typeof NewsRoute
@@ -252,6 +265,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/box-office': {
+      id: '/box-office'
+      path: '/box-office'
+      fullPath: '/box-office'
+      preLoaderRoute: typeof BoxOfficeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/calendar': {
@@ -358,6 +378,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  BoxOfficeRoute: BoxOfficeRoute,
   CalendarRoute: CalendarRoute,
   LinksRoute: LinksRoute,
   NewsRoute: NewsRoute,

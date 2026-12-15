@@ -16,8 +16,6 @@ import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { ArticleImage } from "@/components/ArticleImage";
-import { BoxOfficeWidget } from "@/components/BoxOfficeWidget";
-import { IndiaBoxOfficeWidgets } from "@/components/IndiaBoxOfficeWidgets";
 import { domainOf, SourceFavicon } from "@/components/NewsCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,13 +28,12 @@ import {
 import { isFeaturedArticle, type Announcement } from "@/lib/movies.types";
 import { cn } from "@/lib/utils";
 
-export type TileTopic = "all" | "featured" | "media" | "box_office";
+export type TileTopic = "all" | "featured" | "media";
 
 export const TILE_TOPICS: { value: TileTopic; label: string }[] = [
   { value: "all", label: "All stories" },
   { value: "featured", label: "Featured" },
   { value: "media", label: "Trailers, Teasers & Posters" },
-  { value: "box_office", label: "Box Office" },
 ];
 
 export function filterTileStories(stories: Announcement[], topic: TileTopic): Announcement[] {
@@ -44,11 +41,6 @@ export function filterTileStories(stories: Announcement[], topic: TileTopic): An
   const analysed = stories.filter((s) => s.ai.status === "done");
   if (topic === "all") return analysed;
   if (topic === "featured") return analysed.filter(isFeaturedArticle);
-  if (topic === "box_office") {
-    return analysed.filter(
-      (s) => s.editorial_sections?.includes("box_office") || s.ai.category === "box_office",
-    );
-  }
   return analysed.filter((s) =>
     s.media_kind === "trailer" || s.media_kind === "teaser" ||
     s.media_kind === "poster" || s.media_kind === "motion_poster",
@@ -523,34 +515,26 @@ export function NewsTileFeed({
           })}
         </div>
 
-        {topic !== "box_office" && (
-          <div className="flex items-center gap-3">
-            {refreshNote && (
-              <span role="status" className="text-xs text-muted-foreground">
-                {refreshNote}
-              </span>
-            )}
-            <Button
-              type="button"
-              size="sm"
-              onClick={onRefresh}
-              disabled={isRefetching}
-              className="rounded-full bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
-            >
-              <RefreshCw className={cn("size-3.5", isRefetching && "motion-safe:animate-spin")} />
-              {isRefetching ? "Refreshing…" : "Refresh stories"}
-            </Button>
-          </div>
-        )}
+        <div className="flex items-center gap-3">
+          {refreshNote && (
+            <span role="status" className="text-xs text-muted-foreground">
+              {refreshNote}
+            </span>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            onClick={onRefresh}
+            disabled={isRefetching}
+            className="rounded-full bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm hover:bg-blue-700"
+          >
+            <RefreshCw className={cn("size-3.5", isRefetching && "motion-safe:animate-spin")} />
+            {isRefetching ? "Refreshing…" : "Refresh stories"}
+          </Button>
+        </div>
       </div>
 
-      {topic === "box_office" ? (
-        <div className="space-y-6">
-          <IndiaBoxOfficeWidgets />
-          <BoxOfficeWidget />
-        </div>
-      ) : (
-        <>
+      <>
           {error && (
             <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">
               {error}
@@ -595,8 +579,7 @@ export function NewsTileFeed({
               </Button>
             </div>
           )}
-        </>
-      )}
+      </>
     </div>
   );
 }
