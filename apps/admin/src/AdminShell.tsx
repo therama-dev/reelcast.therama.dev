@@ -203,6 +203,11 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
       <Database aria-hidden="true" className="size-4 shrink-0" /> DB Insights
     </AdminLink>
   );
+  const qualityHub = (
+    <AdminLink to="/v2/system/quality" activeOptions={{ exact: true }} className={navLink}>
+      <ListChecks aria-hidden="true" className="size-4 shrink-0" /> Quality Hub
+    </AdminLink>
+  );
   const subscriptions = (
     <AdminLink to="/v2/system/subscriptions" activeOptions={{ exact: true }} className={navLink}>
       <Mail aria-hidden="true" className="size-4 shrink-0" /> Subscriptions
@@ -253,6 +258,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
         {mobile ? <SheetClose asChild>{diagnostics}</SheetClose> : diagnostics}
         {mobile ? <SheetClose asChild>{apiInsights}</SheetClose> : apiInsights}
         {mobile ? <SheetClose asChild>{dbInsights}</SheetClose> : dbInsights}
+        {mobile ? <SheetClose asChild>{qualityHub}</SheetClose> : qualityHub}
         {mobile ? <SheetClose asChild>{subscriptions}</SheetClose> : subscriptions}
         {mobile ? <SheetClose asChild>{adminAudit}</SheetClose> : adminAudit}
       </div>

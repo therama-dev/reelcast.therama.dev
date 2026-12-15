@@ -237,6 +237,12 @@ const apiInsights = createRoute({
   component: lazyRouteComponent(() => import("./ApiInsights"), "ApiInsights"),
 });
 
+const qualityHub = createRoute({
+  getParentRoute: () => v2,
+  path: "system/quality",
+  component: lazyRouteComponent(() => import("./QualityHub"), "QualityHub"),
+});
+
 const dbInsights = createRoute({
   getParentRoute: () => v2,
   path: "system/db-insights",
@@ -249,7 +255,7 @@ const subscriptions = createRoute({
   component: lazyRouteComponent(() => import("./Subscriptions"), "Subscriptions"),
 });
 
-const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, connectivity, deliveryRoute, featured, autoPost, publishing, articleImports, videos, studio, homepage, audienceRoute, contentRoute, socialRoute, socialPerformanceRoute, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit, apiInsights, dbInsights, subscriptions])]);
+const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, connectivity, deliveryRoute, featured, autoPost, publishing, articleImports, videos, studio, homepage, audienceRoute, contentRoute, socialRoute, socialPerformanceRoute, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit, apiInsights, dbInsights, qualityHub, subscriptions])]);
 
 export function createAdminRouter(history?: RouterHistory) {
   return createRouter({ routeTree, ...(history && { history }), scrollRestoration: true });

@@ -19,7 +19,7 @@ jobs:
       - run: npm ci
       - name: Run both Vitest suites
         if: matrix.suite == 'unit'
-        run: npm test -- --reporter=default --reporter=junit --outputFile.junit=reports/unit.xml
+        run: npm test -- --reporter=default --reporter=junit --outputFile.junit=reports/unit.xml --coverage --coverage.reporter=lcovonly --coverage.reportsDirectory=reports/coverage
       - name: Build both apps and run Chromium
         if: matrix.suite == 'e2e'
         run: |
@@ -31,5 +31,5 @@ jobs:
         with:
           name: ${{ matrix.suite }}-reports-${{ github.run_attempt }}
           path: reports/
-          retention-days: 14
+          retention-days: 30
           if-no-files-found: error

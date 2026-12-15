@@ -24,6 +24,7 @@ const paths = [
   "/v2/system/audit",
   "/v2/system/api-insights",
   "/v2/system/db-insights",
+  "/v2/system/quality",
   "/v2/system/subscriptions",
 ];
 const session = { authenticated: true, csrf: "fixture" };
@@ -93,3 +94,58 @@ for (const path of ["/v2/analytics/social", "/v2/analytics/content", "/v2/analyt
     });
   }
 }
+
+test("Quality Hub tracks both repositories and protects ticket changes", async ({ page }) => {
+  const repositories = ["therama-dev/ott-ingest", "therama-dev/reelcast.therama.dev"];
+  const states = ["Open", "Investigating", "Closed"];
+  const ticket = {
+    id: "8",
+    name: "Catalog contract",
+    state: "Open",
+    priority: "High",
+    suite: "unit",
+    history: [],
+    failures: [],
+    occurrences: 1,
+    streak: 0,
+    branch: "master",
+    owner_name: "",
+  };
+  await page.route("**/api/**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/session") return route.fulfill({ json: session });
+    if (url.pathname.endsWith("/tickets/8")) return route.fulfill({ json: { ok: true } });
+    if (!url.pathname.endsWith("/quality")) return route.fulfill({ status: 503, json: {} });
+    const repo = url.searchParams.get("repo") || repositories[0];
+    return route.fulfill({
+      json: {
+        repo,
+        repositories,
+        settings: { configured: true },
+        states,
+        trend: [],
+        tickets: repo === repositories[1] ? [ticket] : [],
+        coverage: [],
+        tests: [],
+        runs: [],
+        pushes: [],
+      },
+    });
+  });
+  await page.goto("/v2/system/quality");
+  await expect(page.getByRole("heading", { name: "Quality Hub" })).toBeVisible();
+  await page.getByLabel("Repository", { exact: true }).selectOption(repositories[1]);
+  await page.getByRole("button", { name: "Failure tickets", exact: true }).click();
+  await page.getByText("OTT-0008", { exact: true }).click();
+  await page.getByLabel("Status", { exact: true }).selectOption("Investigating");
+  await page.getByLabel("Investigation note").fill("Reproduced in CI");
+  const sent = page.waitForRequest("**/api/v2/system/quality/tickets/8");
+  await page.getByRole("button", { name: "Save ticket" }).click();
+  const request = await sent;
+  expect(request.headers()["x-csrf-token"]).toBe("fixture");
+  expect(request.postDataJSON()).toMatchObject({
+    state: "Investigating",
+    comment: "Reproduced in CI",
+  });
+  await expect(page.getByText("Ticket saved")).toBeVisible();
+});
