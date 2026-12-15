@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { filterTileStories, NewsTileFeed, selectFeaturedSpotlight } from "@/components/NewsTileFeed";
+import { FeaturedCarousel, filterTileStories, NewsTileFeed, selectFeaturedSpotlight } from "@/components/NewsTileFeed";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import type { Announcement } from "@/lib/movies.types";
 
@@ -242,6 +242,36 @@ describe("NewsTileFeed", () => {
     expect(screen.queryByRole("region", { name: "Top stories" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Top Engaging News" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Load more stories" })).not.toBeInTheDocument();
+  });
+
+  it("renders spotlight images with object-contain and advances every 1500ms", () => {
+    vi.useFakeTimers();
+    try {
+      const stories = [
+        makeAnnouncement("s1", "Spotlight One", { image_url: "https://example.com/1.jpg" }),
+        makeAnnouncement("s2", "Spotlight Two", { image_url: "https://example.com/2.jpg" }),
+        makeAnnouncement("s3", "Spotlight Three", { image_url: "https://example.com/3.jpg" }),
+      ];
+
+      renderWithQuery(<FeaturedCarousel stories={stories} />);
+
+      const firstImg = screen.getByRole("img", { name: "Spotlight One" });
+      expect(firstImg).toHaveClass("object-contain");
+      expect(screen.getByText("1 / 3")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1500);
+      });
+      expect(screen.getByText("2 / 3")).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: "Spotlight Two" })).toHaveClass("object-contain");
+
+      act(() => {
+        vi.advanceTimersByTime(1500);
+      });
+      expect(screen.getByText("3 / 3")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

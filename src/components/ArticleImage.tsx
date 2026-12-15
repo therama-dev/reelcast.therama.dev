@@ -22,6 +22,7 @@ export function ArticleImage({
   className,
   priority = false,
   fit = "cover",
+  blurBackdrop = false,
 }: {
   src: string | null | undefined;
   fallbackSrc?: string | null | undefined;
@@ -31,6 +32,7 @@ export function ArticleImage({
   className?: string;
   priority?: boolean;
   fit?: "cover" | "contain";
+  blurBackdrop?: boolean;
 }) {
   const primaryUrl = resolveImageUrl(src, sourceUrl);
   const secondaryUrl = resolveImageUrl(fallbackSrc, sourceUrl);
@@ -54,7 +56,8 @@ export function ArticleImage({
   }, [activeUrl, primaryFailed, primaryUrl]);
 
   const frameClass = cn(
-    "flex shrink-0 items-center justify-center overflow-hidden rounded-md bg-linear-to-br from-secondary to-muted",
+    "relative flex shrink-0 items-center justify-center overflow-hidden rounded-md",
+    blurBackdrop ? "bg-neutral-950" : "bg-linear-to-br from-secondary to-muted",
     className,
   );
 
@@ -68,6 +71,17 @@ export function ArticleImage({
 
   return (
     <div className={frameClass}>
+      {blurBackdrop && (
+        <img
+          src={activeUrl}
+          alt=""
+          aria-hidden="true"
+          loading={priority ? "eager" : "lazy"}
+          decoding="async"
+          referrerPolicy="strict-origin-when-cross-origin"
+          className="pointer-events-none absolute inset-0 size-full scale-110 object-cover opacity-40 blur-2xl"
+        />
+      )}
       <img
         ref={imageRef}
         src={activeUrl}
@@ -79,7 +93,11 @@ export function ArticleImage({
           if (!primaryFailed && primaryUrl && activeUrl === primaryUrl) setPrimaryFailed(true);
           else setSecondaryFailed(true);
         }}
-        className={cn("size-full", fit === "contain" ? "object-contain" : "object-cover", imageSource === "tmdb_person" && "object-top")}
+        className={cn(
+          "relative z-0 size-full",
+          fit === "contain" ? "object-contain" : "object-cover",
+          imageSource === "tmdb_person" && "object-top",
+        )}
       />
     </div>
   );

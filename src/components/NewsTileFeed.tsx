@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { format, formatDistanceToNowStrict, isValid, parseISO } from "date-fns";
 import {
   ArrowDown,
@@ -141,8 +141,17 @@ export function selectFeaturedSpotlight(stories: Announcement[]): Announcement[]
 
 export function FeaturedCarousel({ stories, preview = false }: { stories: Announcement[]; preview?: boolean }) {
   const [index, setIndex] = useState(0);
+  const currentIndex = stories.length > 0 ? index % stories.length : 0;
+
+  useEffect(() => {
+    if (stories.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setIndex((i) => (i + 1) % stories.length);
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [stories.length, currentIndex]);
+
   if (stories.length === 0) return null;
-  const currentIndex = index % stories.length;
   const story = stories[currentIndex]!;
 
   const frameClass = "absolute inset-0 block focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -156,6 +165,8 @@ export function FeaturedCarousel({ stories, preview = false }: { stories: Announ
           sourceUrl={story.source_url}
           title={story.title}
           priority
+          fit="contain"
+          blurBackdrop
           className="h-full w-full rounded-none transition-transform duration-500 motion-safe:group-hover:scale-[1.02]"
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/15" />
