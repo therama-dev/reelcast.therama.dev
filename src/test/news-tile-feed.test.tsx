@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FeaturedCarousel, filterTileStories, NewsTileFeed, selectFeaturedSpotlight } from "@/components/NewsTileFeed";
 import { ThemeProvider, useTheme } from "@/lib/theme";
@@ -244,7 +244,7 @@ describe("NewsTileFeed", () => {
     expect(screen.queryByRole("button", { name: "Load more stories" })).not.toBeInTheDocument();
   });
 
-  it("renders spotlight images with object-contain and advances every 4000ms", () => {
+  it("renders spotlight images with object-contain, advances every 4000ms, and pauses on hover", () => {
     vi.useFakeTimers();
     try {
       const stories = [
@@ -255,16 +255,29 @@ describe("NewsTileFeed", () => {
 
       renderWithQuery(<FeaturedCarousel stories={stories} />);
 
+      const carousel = screen.getByRole("region", { name: "News spotlight" });
       const firstImg = screen.getByRole("img", { name: "Spotlight One" });
       expect(firstImg).toHaveClass("object-contain");
       expect(screen.getByText("1 / 3")).toBeInTheDocument();
 
       act(() => {
-        vi.advanceTimersByTime(4000);
+        vi.advanceTimersByTime(3999);
+      });
+      expect(screen.getByText("1 / 3")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
       });
       expect(screen.getByText("2 / 3")).toBeInTheDocument();
       expect(screen.getByRole("img", { name: "Spotlight Two" })).toHaveClass("object-contain");
 
+      fireEvent.mouseEnter(carousel);
+      act(() => {
+        vi.advanceTimersByTime(8000);
+      });
+      expect(screen.getByText("2 / 3")).toBeInTheDocument();
+
+      fireEvent.mouseLeave(carousel);
       act(() => {
         vi.advanceTimersByTime(4000);
       });
@@ -272,6 +285,41 @@ describe("NewsTileFeed", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("keeps Top Engaging News distinct from Top stories when duplicate_count is 0", () => {
+    const stories = [
+      makeAnnouncement("a1", "Top Story 1"),
+      makeAnnouncement("a2", "Top Story 2"),
+      makeAnnouncement("a3", "Top Story 3"),
+      makeAnnouncement("a4", "Engaging Trailer Story", { media_kind: "trailer" }),
+      makeAnnouncement("a5", "Engaging Featured Story", { featured: true }),
+      makeAnnouncement("a6", "Engaging Covered Story", { duplicate_count: 4 }),
+    ];
+
+    renderWithQuery(
+      <NewsTileFeed
+        stories={stories}
+        isRefetching={false}
+        onRefresh={vi.fn()}
+        refreshNote=""
+        hasNextPage={false}
+        isFetchingNextPage={false}
+        onLoadMore={vi.fn()}
+      />,
+    );
+
+    const topRegion = screen.getByRole("region", { name: "Top stories" });
+    const engagingRegion = screen.getByRole("region", { name: "Top Engaging News" });
+
+    expect(within(topRegion).getByText("Top Story 1")).toBeInTheDocument();
+    expect(within(topRegion).getByText("Top Story 2")).toBeInTheDocument();
+    expect(within(topRegion).getByText("Top Story 3")).toBeInTheDocument();
+
+    expect(within(engagingRegion).getByText("Engaging Covered Story")).toBeInTheDocument();
+    expect(within(engagingRegion).getByText("Engaging Trailer Story")).toBeInTheDocument();
+    expect(within(engagingRegion).getByText("Engaging Featured Story")).toBeInTheDocument();
+    expect(within(engagingRegion).queryByText("Top Story 1")).not.toBeInTheDocument();
   });
 });
 

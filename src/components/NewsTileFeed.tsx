@@ -139,17 +139,20 @@ export function selectFeaturedSpotlight(stories: Announcement[]): Announcement[]
   }).slice(0, 7);
 }
 
+const CAROUSEL_INTERVAL_MS = 4000;
+
 export function FeaturedCarousel({ stories, preview = false }: { stories: Announcement[]; preview?: boolean }) {
   const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
   const currentIndex = stories.length > 0 ? index % stories.length : 0;
 
   useEffect(() => {
-    if (stories.length <= 1) return;
-    const timer = window.setInterval(() => {
+    if (stories.length <= 1 || paused) return;
+    const timer = window.setTimeout(() => {
       setIndex((i) => (i + 1) % stories.length);
-    }, 4000);
-    return () => window.clearInterval(timer);
-  }, [stories.length, currentIndex]);
+    }, CAROUSEL_INTERVAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [stories.length, currentIndex, paused]);
 
   if (stories.length === 0) return null;
   const story = stories[currentIndex]!;
@@ -198,6 +201,10 @@ export function FeaturedCarousel({ stories, preview = false }: { stories: Announ
     <section
       aria-label={stories.every(isFeaturedArticle) ? "Featured stories" : "News spotlight"}
       aria-roledescription="carousel"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
       className="group overflow-hidden rounded-xl border bg-card sm:col-span-2"
     >
       <div className="relative min-h-[300px] overflow-hidden sm:min-h-[340px]">
@@ -307,6 +314,18 @@ export function TileCard({ item }: { item: Announcement }) {
   );
 }
 
+function engagementScore(story: Announcement): number {
+  return (
+    story.duplicate_count * 100 +
+    (story.media_kind ? 20 : 0) +
+    (story.editorial ? 15 : 0) +
+    (isFeaturedArticle(story) ? 10 : 0) +
+    Math.min(story.ai.titles.length, 3) * 3 +
+    Math.min(story.ai.actors?.length ?? 0, 3) * 2 +
+    (story.image_url ? 1 : 0)
+  );
+}
+
 export function StoryWidget({
   stories,
   variant,
@@ -321,7 +340,18 @@ export function StoryWidget({
 
   const ordered = useMemo(() => {
     if (isEngaging) {
-      return [...stories].sort((a, b) => b.duplicate_count - a.duplicate_count);
+      const topIds = new Set(stories.slice(0, 3).map((s) => s.id));
+      return [...stories].sort((a, b) => {
+        const aHasDupes = a.duplicate_count > 0;
+        const bHasDupes = b.duplicate_count > 0;
+        if (aHasDupes !== bHasDupes) return aHasDupes ? -1 : 1;
+        if (!aHasDupes && !bHasDupes) {
+          const aInTop = topIds.has(a.id);
+          const bInTop = topIds.has(b.id);
+          if (aInTop !== bInTop) return aInTop ? 1 : -1;
+        }
+        return engagementScore(b) - engagementScore(a);
+      });
     }
     return oldestFirst ? [...stories].reverse() : stories;
   }, [stories, isEngaging, oldestFirst]);
