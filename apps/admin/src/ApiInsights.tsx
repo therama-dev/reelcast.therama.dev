@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { Globe, Lock, Sparkles, Trophy } from "lucide-react";
+import { AlertTriangle, Globe, Lock, ShieldCheck, Sparkles, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { historyTime } from "./operations-types";
@@ -65,10 +65,26 @@ interface ApiInsightsData {
     privateErrors: number;
     cacheHits: number;
   }>;
+  originBreakdown?: Array<{
+    origin: string;
+    trust: string;
+    requests: number;
+    errors: number;
+    publicRequests: number;
+    privateRequests: number;
+  }>;
+  suspiciousOrigins?: Array<{
+    origin: string;
+    method: string;
+    route: string;
+    requests: number;
+    errors: number;
+  }>;
   publicEndpoints: Array<{
     method: string;
     route: string;
     domain: string;
+    origins?: Array<{ origin: string; trust?: string; requests: number }>;
     requests: number;
     errors: number;
     cacheHitRate: number;
@@ -79,6 +95,7 @@ interface ApiInsightsData {
     route: string;
     surface: string;
     domain: string;
+    origins?: Array<{ origin: string; trust?: string; requests: number }>;
     requests: number;
     errors: number;
     avgMs: number;
@@ -101,8 +118,16 @@ const WINDOWS: Array<{ value: WindowOption; label: string }> = [
   { value: "all", label: "All" },
 ];
 
+function originBadgeClass(origin: string, trust?: string): string {
+  if (trust === "suspicious") return "border-destructive/50 bg-destructive/10 text-destructive";
+  if (origin === "adminrc") return "border-[var(--chart-3)]/40 bg-[var(--chart-3)]/10 text-[var(--chart-3)]";
+  if (origin === "reelcast") return "border-[var(--chart-1)]/40 bg-[var(--chart-1)]/10 text-[var(--chart-1)]";
+  return "border-border bg-muted/40 text-muted-foreground";
+}
+
 export function ApiInsights() {
   const [days, setDays] = useState<WindowOption>("30");
+  const [originFilter, setOriginFilter] = useState<string>("all");
   const [publicSearch, setPublicSearch] = useState("");
   const [privateSearch, setPrivateSearch] = useState("");
 
@@ -114,18 +139,34 @@ export function ApiInsights() {
   const filteredPublic = useMemo(() => {
     if (!data) return [];
     const q = publicSearch.trim().toLowerCase();
-    return q
-      ? data.publicEndpoints.filter((e) => e.route.toLowerCase().includes(q) || e.domain.toLowerCase().includes(q))
-      : data.publicEndpoints;
-  }, [data, publicSearch]);
+    return data.publicEndpoints.filter((e) => {
+      if (originFilter !== "all" && !(e.origins ?? []).some((o) => o.origin === originFilter)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        e.route.toLowerCase().includes(q) ||
+        e.domain.toLowerCase().includes(q) ||
+        (e.origins ?? []).some((o) => o.origin.toLowerCase().includes(q))
+      );
+    });
+  }, [data, originFilter, publicSearch]);
 
   const filteredPrivate = useMemo(() => {
     if (!data) return [];
     const q = privateSearch.trim().toLowerCase();
-    return q
-      ? data.privateEndpoints.filter((e) => e.route.toLowerCase().includes(q) || e.domain.toLowerCase().includes(q))
-      : data.privateEndpoints;
-  }, [data, privateSearch]);
+    return data.privateEndpoints.filter((e) => {
+      if (originFilter !== "all" && !(e.origins ?? []).some((o) => o.origin === originFilter)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        e.route.toLowerCase().includes(q) ||
+        e.domain.toLowerCase().includes(q) ||
+        (e.origins ?? []).some((o) => o.origin.toLowerCase().includes(q))
+      );
+    });
+  }, [data, originFilter, privateSearch]);
 
   return (
     <div className="space-y-6">
@@ -379,6 +420,104 @@ export function ApiInsights() {
             )}
           </section>
 
+          {/* Traffic by Origin */}
+          {data.originBreakdown?.length ? (
+            <section className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
+                    Traffic by Origin ({data.window})
+                    {data.suspiciousOrigins?.length ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                        <AlertTriangle aria-hidden="true" className="size-3" />
+                        {count.format(data.suspiciousOrigins.length)} suspicious
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                        <ShieldCheck aria-hidden="true" className="size-3" />
+                        No suspicious origins
+                      </span>
+                    )}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Verified HMAC callers, allowlisted browser origins, direct/SSR calls, and flagged suspicious origins. Click to filter below.
+                  </p>
+                </div>
+                {originFilter !== "all" ? (
+                  <Button variant="ghost" size="sm" onClick={() => setOriginFilter("all")}>
+                    Clear filter
+                  </Button>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOriginFilter("all")}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                    originFilter === "all"
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "bg-background text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  All origins ({count.format(data.summary.totalRequests)})
+                </button>
+                {data.originBreakdown.map((o) => {
+                  const active = originFilter === o.origin;
+                  return (
+                    <button
+                      key={`${o.origin}:${o.trust}`}
+                      type="button"
+                      onClick={() => setOriginFilter(active ? "all" : o.origin)}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                        active
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : `${originBadgeClass(o.origin, o.trust)} hover:opacity-80`
+                      }`}
+                    >
+                      <span className="font-mono font-semibold">{o.origin}</span>
+                      <span className="ml-1 text-[10px] opacity-75">[{o.trust}]</span>
+                      <span className="ml-1.5 opacity-80">· {count.format(o.requests)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {data.suspiciousOrigins?.length ? (
+                <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold text-destructive">
+                    <AlertTriangle aria-hidden="true" className="size-3.5" />
+                    Suspicious / Unverified Origins ({data.window})
+                  </h3>
+                  <div className="mt-2 max-h-48 overflow-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-destructive/20 text-muted-foreground">
+                          <th className="py-1 pr-2">Origin</th>
+                          <th className="py-1 pr-2">Endpoint</th>
+                          <th className="py-1 pr-2 text-right">Requests</th>
+                          <th className="py-1 text-right">Errors</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-destructive/10">
+                        {data.suspiciousOrigins.map((s) => (
+                          <tr key={`${s.origin}:${s.method}:${s.route}`}>
+                            <td className="py-1.5 pr-2 font-mono font-semibold text-destructive">{s.origin}</td>
+                            <td className="py-1.5 pr-2 font-mono">
+                              <span className="mr-1 text-muted-foreground">{s.method}</span>
+                              {s.route}
+                            </td>
+                            <td className="py-1.5 pr-2 text-right font-medium">{count.format(s.requests)}</td>
+                            <td className="py-1.5 text-right text-muted-foreground">{count.format(s.errors)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+
           {/* Separate Endpoint Breakdowns: Public vs Private Admin */}
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Public-Facing APIs */}
@@ -386,14 +525,14 @@ export function ApiInsights() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-display text-lg font-semibold">Public-Facing APIs</h2>
                 <span className="rounded-full border bg-muted/50 px-2.5 py-0.5 text-xs font-medium text-[var(--chart-1)]">
-                  {count.format(data.publicEndpoints.length)} endpoints · Gateway
+                  {count.format(filteredPublic.length)} endpoints · Gateway
                 </span>
               </div>
               <input
                 type="search"
                 value={publicSearch}
                 onChange={(e) => setPublicSearch(e.target.value)}
-                placeholder="Filter public routes or domains..."
+                placeholder="Filter public routes, domains, or origins..."
                 aria-label="Filter public APIs"
                 className="w-full rounded-md border bg-background px-3 py-1.5 text-sm placeholder:text-muted-foreground"
               />
@@ -415,7 +554,17 @@ export function ApiInsights() {
                             <span className="mr-1.5 text-[var(--chart-1)]">{ep.method}</span>
                             {ep.route}
                           </div>
-                          <div className="text-[11px] text-muted-foreground">{ep.domain}</div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span>{ep.domain}</span>
+                            {(ep.origins ?? []).map((o) => (
+                              <span
+                                key={`${o.origin}:${o.trust ?? ""}`}
+                                className={`rounded border px-1.5 py-0.2 font-mono text-[10px] ${originBadgeClass(o.origin, o.trust)}`}
+                              >
+                                {o.origin} · {count.format(o.requests)}
+                              </span>
+                            ))}
+                          </div>
                         </td>
                         <td className="py-2 pr-2 text-right font-medium">{count.format(ep.requests)}</td>
                         <td className="py-2 pr-2 text-right text-muted-foreground">{ep.cacheHitRate}%</td>
@@ -432,14 +581,14 @@ export function ApiInsights() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-display text-lg font-semibold">Private Admin APIs</h2>
                 <span className="rounded-full border bg-muted/50 px-2.5 py-0.5 text-xs font-medium text-[var(--chart-3)]">
-                  {count.format(data.privateEndpoints.length)} endpoints · Internal
+                  {count.format(filteredPrivate.length)} endpoints · Internal
                 </span>
               </div>
               <input
                 type="search"
                 value={privateSearch}
                 onChange={(e) => setPrivateSearch(e.target.value)}
-                placeholder="Filter private admin routes..."
+                placeholder="Filter private admin routes or origins..."
                 aria-label="Filter private admin APIs"
                 className="w-full rounded-md border bg-background px-3 py-1.5 text-sm placeholder:text-muted-foreground"
               />
@@ -461,7 +610,17 @@ export function ApiInsights() {
                             <span className="mr-1.5 text-[var(--chart-3)]">{ep.method}</span>
                             {ep.route}
                           </div>
-                          <div className="text-[11px] text-muted-foreground">{ep.domain}</div>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <span>{ep.domain}</span>
+                            {(ep.origins ?? []).map((o) => (
+                              <span
+                                key={`${o.origin}:${o.trust ?? ""}`}
+                                className={`rounded border px-1.5 py-0.2 font-mono text-[10px] ${originBadgeClass(o.origin, o.trust)}`}
+                              >
+                                {o.origin} · {count.format(o.requests)}
+                              </span>
+                            ))}
+                          </div>
                         </td>
                         <td className="py-2 pr-2 text-right font-medium">{count.format(ep.requests)}</td>
                         <td className="py-2 pr-2 text-right text-muted-foreground">{count.format(ep.errors)}</td>

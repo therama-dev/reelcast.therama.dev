@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { reelcastOriginHeaders } from "@/lib/ott-origin.server";
 
 const BASE = process.env["OTT_API_BASE_URL"]?.replace(/\/+$/, "") || "https://ott-api.therama.dev";
 
@@ -19,10 +20,12 @@ export const Route = createFileRoute("/api/digests/signup")({
           "";
 
         try {
+          const originHeaders = await reelcastOriginHeaders("POST", "/api/v1/digests/signup");
           const upstream = await fetch(`${BASE}/api/v1/digests/signup`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
+              ...originHeaders,
               ...(forwardedFor ? { "x-forwarded-for": forwardedFor } : {}),
             },
             body: JSON.stringify(body),

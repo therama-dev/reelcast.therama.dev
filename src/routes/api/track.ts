@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { reelcastOriginHeaders } from "@/lib/ott-origin.server";
 
 const BASE = process.env["OTT_API_BASE_URL"]?.replace(/\/+$/, "") || "https://ott-api.therama.dev";
 
@@ -73,8 +74,10 @@ export const Route = createFileRoute("/api/track")({
             undefined,
         );
 
+        const originHeaders = await reelcastOriginHeaders("POST", "/api/v1/analytics/visit");
         const headers: Record<string, string> = {
           "content-type": "application/json",
+          ...originHeaders,
         };
         const token = process.env["ANALYTICS_INGEST_TOKEN"]?.trim();
         if (token) headers["x-analytics-token"] = token;

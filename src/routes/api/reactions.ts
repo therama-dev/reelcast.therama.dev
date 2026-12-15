@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { reelcastOriginHeaders } from "@/lib/ott-origin.server";
 import { reactionSurface, reactionType } from "@/lib/reactions";
 
 const COOKIE = "reelcast_reaction";
@@ -54,9 +55,10 @@ async function readSession(request: Request, signingKey: CryptoKey) {
 }
 
 async function forward(secret: string, endpoint: string, payload: unknown) {
+  const originHeaders = await reelcastOriginHeaders("POST", `/api/v1/reactions/${endpoint}`);
   return fetch(`${BASE}/api/v1/reactions/${endpoint}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}`, ...originHeaders },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(6500),
   });
