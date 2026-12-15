@@ -38,7 +38,21 @@ const SORT_OPTIONS = [
   { value: "clicks", label: "Provider clicks" },
   { value: "watch_time_minutes", label: "Watch time (min)" },
   { value: "visitors", label: "ReelCast visitors" },
+  { value: "reelcast_reactions", label: "ReelCast reactions" },
 ] as const;
+
+interface ReactionCounts {
+  like: number;
+  excited: number;
+  useful: number;
+  wow: number;
+  dislike: number;
+}
+
+interface ReelcastReactionSummary extends ReactionCounts {
+  publicTotal: number;
+  total: number;
+}
 
 interface PlatformInsight {
   provider: string;
@@ -87,6 +101,33 @@ interface OverviewResponse {
       sourceAttributed: { visitors: number; pageviews: number };
     };
   };
+  reelcastReactions?: {
+    active: {
+      postsWithReactions: number;
+      publicTotal: number;
+      total: number;
+      counts: ReactionCounts;
+    };
+    period: {
+      eventsTotal: number;
+      added: number;
+      changed: number;
+      removed: number;
+      bySurface: { article: number; card: number };
+      counts: ReactionCounts;
+    };
+    topPosts: Array<{
+      articleId: string;
+      title: string;
+      articleUrl: string;
+      publicTotal: number;
+      total: number;
+      periodEvents: number;
+      socialPosts: number;
+      lastReactedAt: string | null;
+      counts: ReactionCounts;
+    }>;
+  };
 }
 
 interface PostRow {
@@ -107,6 +148,7 @@ interface PostRow {
   syncError: string | null;
   lastSyncedAt: string | null;
   metrics: Record<string, { value: number; definition: string | null; observedAt: string }>;
+  reelcastReactions?: ReelcastReactionSummary | null;
   visitors: number;
   pageviews: number;
   attributionGranularity: "publication" | "source" | "unavailable";
@@ -124,6 +166,7 @@ interface ContentGroupRow {
   comments: number;
   shares: number;
   visitors: number;
+  reelcastReactions?: ReelcastReactionSummary | null;
   channels: Array<{
     id: string;
     provider: string;
@@ -158,6 +201,13 @@ interface PostDetailResponse {
     avgViews: number | null;
     medianViews: number | null;
   };
+  reelcastReactions?: {
+    counts: ReactionCounts;
+    publicTotal: number;
+    total: number;
+    bySurface: { article: number; card: number };
+    eventsTotal: number;
+  } | null;
 }
 
 function buildParams(search: Record<string, string | undefined>, extra?: Record<string, string | undefined>) {
@@ -414,7 +464,7 @@ export function SocialPostPerformance() {
 
       {overview && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
             <section className="space-y-1 rounded-xl border bg-card p-4">
               <p className="text-xs text-muted-foreground">Posts published</p>
               <p className="font-display text-2xl font-semibold tabular-nums">{number.format(overview.summary.postsPublished)}</p>
@@ -440,6 +490,17 @@ export function SocialPostPerformance() {
                 Source-level: {number.format(overview.summary.websiteTraffic.sourceAttributed.visitors)} visitors
               </p>
             </section>
+            {overview.reelcastReactions && (
+              <section className="space-y-1 rounded-xl border bg-card p-4">
+                <p className="text-xs text-muted-foreground">ReelCast reactions</p>
+                <p className="font-display text-2xl font-semibold tabular-nums">
+                  {number.format(overview.reelcastReactions.active.publicTotal)}
+                </p>
+                <p className="text-xs text-muted-foreground tabular-nums">
+                  {number.format(overview.reelcastReactions.active.postsWithReactions)} posts · {number.format(overview.reelcastReactions.period.eventsTotal)} events
+                </p>
+              </section>
+            )}
           </div>
 
           {overview.summary.reachByProvider.length > 0 && (
@@ -457,6 +518,113 @@ export function SocialPostPerformance() {
                   </div>
                 ))}
               </div>
+            </section>
+          )}
+
+          {overview.reelcastReactions && (
+            <section className="space-y-3 rounded-xl border bg-card p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-base font-semibold">ReelCast post reactions</h2>
+                  <p className="text-xs text-muted-foreground">
+                    First-party reader reactions on ReelCast articles and feed cards. Dislike counts are private to editors.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-3 text-xs text-muted-foreground tabular-nums">
+                  <span>Period events: <strong className="text-foreground">{number.format(overview.reelcastReactions.period.eventsTotal)}</strong></span>
+                  <span>Added: <strong className="text-foreground">{number.format(overview.reelcastReactions.period.added)}</strong></span>
+                  <span>Changed: <strong className="text-foreground">{number.format(overview.reelcastReactions.period.changed)}</strong></span>
+                  <span>Removed: <strong className="text-foreground">{number.format(overview.reelcastReactions.period.removed)}</strong></span>
+                  <span>Article surface: <strong className="text-foreground">{number.format(overview.reelcastReactions.period.bySurface.article)}</strong></span>
+                  <span>Card surface: <strong className="text-foreground">{number.format(overview.reelcastReactions.period.bySurface.card)}</strong></span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
+                <div className="rounded-md bg-muted/40 p-2.5">
+                  <div className="text-muted-foreground">👍 Like</div>
+                  <div className="font-display text-lg font-semibold tabular-nums">
+                    {number.format(overview.reelcastReactions.active.counts.like)}
+                  </div>
+                </div>
+                <div className="rounded-md bg-muted/40 p-2.5">
+                  <div className="text-muted-foreground">🔥 Excited</div>
+                  <div className="font-display text-lg font-semibold tabular-nums">
+                    {number.format(overview.reelcastReactions.active.counts.excited)}
+                  </div>
+                </div>
+                <div className="rounded-md bg-muted/40 p-2.5">
+                  <div className="text-muted-foreground">💡 Useful</div>
+                  <div className="font-display text-lg font-semibold tabular-nums">
+                    {number.format(overview.reelcastReactions.active.counts.useful)}
+                  </div>
+                </div>
+                <div className="rounded-md bg-muted/40 p-2.5">
+                  <div className="text-muted-foreground">😮 Wow</div>
+                  <div className="font-display text-lg font-semibold tabular-nums">
+                    {number.format(overview.reelcastReactions.active.counts.wow)}
+                  </div>
+                </div>
+                <div className="rounded-md bg-muted/40 p-2.5">
+                  <div className="text-muted-foreground">👎 Dislike (private)</div>
+                  <div className="font-display text-lg font-semibold tabular-nums">
+                    {number.format(overview.reelcastReactions.active.counts.dislike)}
+                  </div>
+                </div>
+              </div>
+
+              {overview.reelcastReactions.topPosts.length > 0 && (
+                <div className="overflow-x-auto pt-1">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b text-muted-foreground">
+                        <th className="py-1.5 pr-3 text-left">Top reacted ReelCast post</th>
+                        <th className="px-2 text-right">Public</th>
+                        <th className="px-2 text-right">👍</th>
+                        <th className="px-2 text-right">🔥</th>
+                        <th className="px-2 text-right">💡</th>
+                        <th className="px-2 text-right">😮</th>
+                        <th className="px-2 text-right">👎</th>
+                        <th className="px-2 text-right">Period events</th>
+                        <th className="px-2 text-right">Social posts</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {overview.reelcastReactions.topPosts.map((post) => (
+                        <tr key={post.articleId} className="border-b last:border-0 hover:bg-muted/40">
+                          <td className="max-w-sm truncate py-1.5 pr-3 font-medium">
+                            <button
+                              type="button"
+                              onClick={() => setFilter({ article: search.article === post.articleId ? undefined : post.articleId })}
+                              className="truncate text-left hover:underline"
+                              title="Filter performance by this article"
+                            >
+                              {post.title}
+                            </button>
+                            <a
+                              href={post.articleUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="ml-1.5 inline-flex items-center text-muted-foreground hover:text-primary"
+                              title="Open ReelCast article"
+                            >
+                              <ExternalLink className="size-3" />
+                            </a>
+                          </td>
+                          <td className="px-2 text-right font-semibold tabular-nums">{number.format(post.publicTotal)}</td>
+                          <td className="px-2 text-right tabular-nums">{number.format(post.counts.like)}</td>
+                          <td className="px-2 text-right tabular-nums">{number.format(post.counts.excited)}</td>
+                          <td className="px-2 text-right tabular-nums">{number.format(post.counts.useful)}</td>
+                          <td className="px-2 text-right tabular-nums">{number.format(post.counts.wow)}</td>
+                          <td className="px-2 text-right tabular-nums text-muted-foreground">{number.format(post.counts.dislike)}</td>
+                          <td className="px-2 text-right tabular-nums">{number.format(post.periodEvents)}</td>
+                          <td className="px-2 text-right tabular-nums">{number.format(post.socialPosts)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </section>
           )}
 
@@ -561,6 +729,8 @@ export function SocialPostPerformance() {
                     <div className="font-medium">{group.title || group.contentKey}</div>
                     <div className="text-xs text-muted-foreground">
                       {group.postCount} channels · Views {number.format(group.views)} · Likes {number.format(group.likes)} · Visits {number.format(group.visitors)}
+                      {group.reelcastReactions ? ` · ReelCast reactions ${number.format(group.reelcastReactions.publicTotal)}` : ""}
+                      {group.reelcastReactions && group.reelcastReactions.dislike > 0 ? ` (${number.format(group.reelcastReactions.dislike)} 👎)` : ""}
                     </div>
                   </div>
                   {group.articleUrl && (
@@ -597,6 +767,7 @@ export function SocialPostPerformance() {
                   <th className="px-2 text-right">Likes / Reacts</th>
                   <th className="px-2 text-right">Comments</th>
                   <th className="px-2 text-right">Shares</th>
+                  <th className="px-2 text-right">ReelCast</th>
                   <th className="px-2 text-right">Visits</th>
                 </tr>
               </thead>
@@ -625,6 +796,11 @@ export function SocialPostPerformance() {
                       <td className="px-2 text-right tabular-nums">{likes ? number.format(likes) : "—"}</td>
                       <td className="px-2 text-right tabular-nums">{comments ? number.format(comments) : "—"}</td>
                       <td className="px-2 text-right tabular-nums">{shares ? number.format(shares) : "—"}</td>
+                      <td className="px-2 text-right tabular-nums">
+                        {row.reelcastReactions && row.reelcastReactions.total > 0
+                          ? `${number.format(row.reelcastReactions.publicTotal)}${row.reelcastReactions.dislike > 0 ? ` (+${number.format(row.reelcastReactions.dislike)} 👎)` : ""}`
+                          : "—"}
+                      </td>
                       <td className="px-2 text-right tabular-nums">
                         {row.attributionGranularity === "unavailable" ? "N/A" : number.format(row.visitors)}
                       </td>
@@ -710,6 +886,45 @@ export function SocialPostPerformance() {
                     {number.format(detailQuery.data.websiteImpact.observedVisits.pageviews)} pageviews
                   </p>
                 </div>
+
+                {detailQuery.data.reelcastReactions && (
+                  <div className="rounded-md border p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-medium">ReelCast post reactions</h4>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {number.format(detailQuery.data.reelcastReactions.publicTotal)} public ·{" "}
+                        {number.format(detailQuery.data.reelcastReactions.counts.dislike)} private dislike
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-5 gap-1.5 text-center text-xs">
+                      <div className="rounded bg-muted/40 p-1.5">
+                        <div>👍</div>
+                        <div className="font-semibold tabular-nums">{number.format(detailQuery.data.reelcastReactions.counts.like)}</div>
+                      </div>
+                      <div className="rounded bg-muted/40 p-1.5">
+                        <div>🔥</div>
+                        <div className="font-semibold tabular-nums">{number.format(detailQuery.data.reelcastReactions.counts.excited)}</div>
+                      </div>
+                      <div className="rounded bg-muted/40 p-1.5">
+                        <div>💡</div>
+                        <div className="font-semibold tabular-nums">{number.format(detailQuery.data.reelcastReactions.counts.useful)}</div>
+                      </div>
+                      <div className="rounded bg-muted/40 p-1.5">
+                        <div>😮</div>
+                        <div className="font-semibold tabular-nums">{number.format(detailQuery.data.reelcastReactions.counts.wow)}</div>
+                      </div>
+                      <div className="rounded bg-muted/40 p-1.5">
+                        <div>👎</div>
+                        <div className="font-semibold tabular-nums text-muted-foreground">{number.format(detailQuery.data.reelcastReactions.counts.dislike)}</div>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      Events: {number.format(detailQuery.data.reelcastReactions.eventsTotal)} · Article surface:{" "}
+                      {number.format(detailQuery.data.reelcastReactions.bySurface.article)} · Card surface:{" "}
+                      {number.format(detailQuery.data.reelcastReactions.bySurface.card)}
+                    </p>
+                  </div>
+                )}
 
                 {detailQuery.data.ageComparison.sampleSize > 0 && (
                   <div className="rounded-md border p-3">
