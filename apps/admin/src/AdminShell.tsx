@@ -12,6 +12,7 @@ import {
   CircuitBoard,
   Clapperboard,
   Database,
+  MemoryStick,
   History,
   House,
   LayoutDashboard,
@@ -203,6 +204,11 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
       <Database aria-hidden="true" className="size-4 shrink-0" /> DB Insights
     </AdminLink>
   );
+  const redisInsights = (
+    <AdminLink to="/v2/system/redis-insights" activeOptions={{ exact: true }} className={navLink}>
+      <MemoryStick aria-hidden="true" className="size-4 shrink-0" /> Redis Insights
+    </AdminLink>
+  );
   const qualityHub = (
     <AdminLink to="/v2/system/quality" activeOptions={{ exact: true }} className={navLink}>
       <ListChecks aria-hidden="true" className="size-4 shrink-0" /> Quality Hub
@@ -258,6 +264,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
         {mobile ? <SheetClose asChild>{diagnostics}</SheetClose> : diagnostics}
         {mobile ? <SheetClose asChild>{apiInsights}</SheetClose> : apiInsights}
         {mobile ? <SheetClose asChild>{dbInsights}</SheetClose> : dbInsights}
+        {mobile ? <SheetClose asChild>{redisInsights}</SheetClose> : redisInsights}
         {mobile ? <SheetClose asChild>{qualityHub}</SheetClose> : qualityHub}
         {mobile ? <SheetClose asChild>{subscriptions}</SheetClose> : subscriptions}
         {mobile ? <SheetClose asChild>{adminAudit}</SheetClose> : adminAudit}
