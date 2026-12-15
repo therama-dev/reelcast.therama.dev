@@ -1,6 +1,17 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  LineChart,
+  Line,
+  Legend,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { CheckCircle2, ExternalLink, RefreshCw, TriangleAlert } from "lucide-react";
 import { useAdminSession } from "./AdminSession";
 import { api } from "./queries";
@@ -158,6 +169,54 @@ function TestHistory({ filters }: { filters: Record<string, string> }) {
     </details>
   );
 }
+function CoverageTrend({ reports }: { reports: Hub["coverage"] }) {
+  const suites = [...new Set(reports.map((r) => r.name.replace(/-\d+$/, "")))];
+  return (
+    <>
+      {suites.map((suite) => {
+        const points = reports
+          .filter((r) => r.name.replace(/-\d+$/, "") === suite)
+          .reverse()
+          .map((r) => {
+            const value = (kind: "lines" | "branches" | "functions") => {
+              const n = parseFloat(coverage(r.coverage, kind));
+              return Number.isFinite(n) ? n : null;
+            };
+            return {
+              date: when(r.started),
+              Lines: value("lines"),
+              Branches: value("branches"),
+              Functions: value("functions"),
+            };
+          });
+        return (
+          <div key={suite} className="mb-4">
+            <h3 className="mb-2 text-sm font-medium">{suite} · coverage (%)</h3>
+            <ResponsiveContainer width="100%" height={210}>
+              <LineChart data={points}>
+                <CartesianGrid vertical={false} strokeOpacity={0.2} />
+                <XAxis dataKey="date" fontSize={11} minTickGap={40} />
+                <YAxis width={34} domain={[0, 100]} fontSize={11} />
+                <Tooltip contentStyle={{ background: "var(--card)", color: "var(--foreground)" }} />
+                <Legend />
+                {["Lines", "Branches", "Functions"].map((key, i) => (
+                  <Line
+                    key={key}
+                    dataKey={key}
+                    stroke={["#14b8a6", "#8496ee", "#f59e0b"][i]}
+                    strokeWidth={2}
+                    isAnimationActive={false}
+                  />
+                ))}
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 function TicketCard({
   item,
   data,
@@ -182,7 +241,29 @@ function TicketCard({
       <div className="mt-4 space-y-3">
         <p className={muted}>
           First seen {when(item.first_seen)} · Last failed {when(item.last_seen)}
+          {" · "}
+          {Math.max(
+            0,
+            Math.floor(
+              (Date.parse(item.resolved || new Date().toISOString()) -
+                Date.parse(item.first_seen)) /
+                86400000,
+            ),
+          )}{" "}
+          days {item.resolved ? "to resolve" : "open"}
         </p>
+        {["unit", "services", "e2e"].includes(item.suite) && (
+          <p className={muted}>
+            Reproduce suite ·{" "}
+            <code>
+              {item.suite === "unit" && data.repo.endsWith("/reelcast.therama.dev")
+                ? "npm test"
+                : item.suite === "e2e"
+                  ? "npm run build:e2e && npm run test:e2e"
+                  : "npm run test:" + item.suite}
+            </code>
+          </p>
+        )}
         <form
           className="flex flex-wrap gap-2"
           onSubmit={(e) => {
@@ -293,7 +374,7 @@ export function QualityHub() {
       ) + " min"
     : "—";
   return (
-    <div className="min-w-0 space-y-5">
+    <main className="mx-auto min-w-0 max-w-screen-2xl space-y-5 px-4 py-6 sm:px-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight">Quality Hub</h1>
@@ -423,22 +504,38 @@ export function QualityHub() {
           <Panel title="Recent runs">
             <Runs data={data} runs={data.runs.slice(0, 5)} />
           </Panel>
-          <Panel title="Open tickets">
-            {open.length
-              ? open.slice(0, 5).map((t) => (
-                  <button
-                    key={t.id}
-                    className="block py-2 text-left underline"
-                    onClick={() => {
-                      setTab("Failure tickets");
-                      setSearch("OTT-" + t.id.padStart(4, "0"));
-                    }}
-                  >
-                    OTT-{t.id.padStart(4, "0")} · {t.name}
-                  </button>
-                ))
-              : "No open tickets."}
-          </Panel>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Panel title="Failure categories">
+              <Table
+                heads={["Category", "Tickets", "Open", "Occurrences"]}
+                rows={[...new Set(data.tickets.map((t) => t.category))].map((category) => {
+                  const items = data.tickets.filter((t) => t.category === category);
+                  return [
+                    category,
+                    items.length,
+                    open.filter((t) => t.category === category).length,
+                    items.reduce((n, t) => n + t.occurrences, 0),
+                  ];
+                })}
+              />
+            </Panel>
+            <Panel title="Open tickets">
+              {open.length
+                ? open.slice(0, 5).map((t) => (
+                    <button
+                      key={t.id}
+                      className="block py-2 text-left underline"
+                      onClick={() => {
+                        setTab("Failure tickets");
+                        setSearch("OTT-" + t.id.padStart(4, "0"));
+                      }}
+                    >
+                      OTT-{t.id.padStart(4, "0")} · {t.name}
+                    </button>
+                  ))
+                : "No open tickets."}
+            </Panel>
+          </div>
         </>
       ) : tab === "Settings" ? (
         <Panel title="Collection settings">
@@ -558,6 +655,7 @@ export function QualityHub() {
           )}
           {tab === "Coverage" && (
             <Panel title="Coverage history by suite">
+              <CoverageTrend reports={data.coverage} />
               {!data.coverage.length && "No LCOV reports in this window."}
               {data.coverage.map((c) => (
                 <details key={c.run_id + c.attempt + c.name} className="border-t py-3">
@@ -581,6 +679,6 @@ export function QualityHub() {
           )}
         </>
       )}
-    </div>
+    </main>
   );
 }

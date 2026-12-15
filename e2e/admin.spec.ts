@@ -149,3 +149,63 @@ test("Quality Hub tracks both repositories and protects ticket changes", async (
   });
   await expect(page.getByText("Ticket saved")).toBeVisible();
 });
+
+test("Quality Hub shows test history, coverage and local download links", async ({ page }) => {
+  const repo = "therama-dev/ott-ingest";
+  const run = {
+    id: "42",
+    sha: "0123456789abcdef",
+    attempt: 1,
+    status: "success",
+    started: "2026-12-15T10:00:00Z",
+    total: 2,
+    passed: 2,
+    branch: "main",
+    jobs: [],
+    artifacts: [{ id: "4321", name: "reports-unit-1", available: true }],
+  };
+  const data = {
+    repo,
+    repositories: [repo],
+    settings: { configured: true },
+    states: [],
+    trend: [],
+    tickets: [],
+    pushes: [],
+    runs: [run],
+    tests: [
+      { suite: "unit", name: "Lookup date", total: 2, failed: 1, flaky: true, ms: 20, slowest: 23 },
+    ],
+    coverage: [
+      {
+        name: "reports-unit-1",
+        run_id: "42",
+        attempt: 1,
+        started: run.started,
+        coverage: [{ file: "src/quality.ts", lines: [4, 5], branches: [2, 3], functions: [1, 2] }],
+      },
+    ],
+  };
+  await page.route("**/api/**", (route) => {
+    const url = new URL(route.request().url());
+    return route.fulfill({
+      json: url.pathname.endsWith("/session")
+        ? session
+        : url.pathname.endsWith("/history")
+          ? [{ ...run, outcome: "failed", ms: 23, evidence: "Wrong date" }]
+          : data,
+    });
+  });
+  await page.goto("/v2/system/quality");
+  await page.getByRole("button", { name: "Flaky tests", exact: true }).click();
+  await page.getByText("Lookup date").click();
+  await expect(page.getByText("Wrong date")).toBeVisible();
+  await page.getByRole("button", { name: "Coverage", exact: true }).click();
+  await page.getByText(/Lines 80.0%/).click();
+  await expect(page.getByText("src/quality.ts")).toBeVisible();
+  await page.getByRole("button", { name: "Reports", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Download ZIP" })).toHaveAttribute(
+    "href",
+    "/api/v2/system/quality/reports/4321",
+  );
+});
