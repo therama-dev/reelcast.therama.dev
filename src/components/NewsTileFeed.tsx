@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { AwardBadges } from "@/components/AwardBadges";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { ArticleImage } from "@/components/ArticleImage";
 import { domainOf, SourceFavicon } from "@/components/NewsCard";
@@ -293,6 +294,7 @@ export function TileCard({ item }: { item: Announcement }) {
           <div className="flex flex-wrap items-center gap-1.5">
             {isFeaturedArticle(item) && <FeaturedBadge />}
             {item.ai.isOtt && <Badge variant="secondary">OTT</Badge>}
+            <AwardBadges tags={item.award_tags} />
             {category && (
               <span className="capitalize text-muted-foreground">
                 {category.replace(/_/g, " ")}

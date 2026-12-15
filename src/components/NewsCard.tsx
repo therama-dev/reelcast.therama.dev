@@ -3,6 +3,7 @@ import { format, formatDistanceToNowStrict, parseISO } from "date-fns";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { AwardBadges } from "@/components/AwardBadges";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { Badge } from "@/components/ui/badge";
 import { ActorChip } from "@/components/ActorChip";
@@ -107,6 +108,7 @@ export function NewsCard({ item }: { item: Announcement }) {
           )}
           {isFeaturedArticle(item) && <FeaturedBadge />}
           {ai.isOtt && <Badge variant="secondary">OTT</Badge>}
+          <AwardBadges tags={item.award_tags} />
           {ai.category && ai.category !== "other" && (
             <Badge variant="secondary" className="capitalize">
               {ai.category.replace(/_/g, " ")}

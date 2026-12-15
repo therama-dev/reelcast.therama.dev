@@ -13,9 +13,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as BoxOfficeRouteImport } from './routes/box-office'
 import { Route as CalendarRouteImport } from './routes/calendar'
+import { Route as GoldenGlobesRouteImport } from './routes/golden-globes'
 import { Route as LinksRouteImport } from './routes/links'
 import { Route as NewsRouteImport } from './routes/news'
 import { Route as NowShowingRouteImport } from './routes/now-showing'
+import { Route as OscarsRouteImport } from './routes/oscars'
 import { Route as OttRouteImport } from './routes/ott'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SearchRouteImport } from './routes/search'
@@ -47,6 +49,11 @@ const CalendarRoute = CalendarRouteImport.update({
   path: '/calendar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GoldenGlobesRoute = GoldenGlobesRouteImport.update({
+  id: '/golden-globes',
+  path: '/golden-globes',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LinksRoute = LinksRouteImport.update({
   id: '/links',
   path: '/links',
@@ -60,6 +67,11 @@ const NewsRoute = NewsRouteImport.update({
 const NowShowingRoute = NowShowingRouteImport.update({
   id: '/now-showing',
   path: '/now-showing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OscarsRoute = OscarsRouteImport.update({
+  id: '/oscars',
+  path: '/oscars',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OttRoute = OttRouteImport.update({
@@ -118,9 +130,11 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/box-office': typeof BoxOfficeRoute
   '/calendar': typeof CalendarRoute
+  '/golden-globes': typeof GoldenGlobesRoute
   '/links': typeof LinksRoute
   '/news': typeof NewsRoute
   '/now-showing': typeof NowShowingRoute
+  '/oscars': typeof OscarsRoute
   '/ott': typeof OttRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
@@ -137,9 +151,11 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/box-office': typeof BoxOfficeRoute
   '/calendar': typeof CalendarRoute
+  '/golden-globes': typeof GoldenGlobesRoute
   '/links': typeof LinksRoute
   '/news': typeof NewsRoute
   '/now-showing': typeof NowShowingRoute
+  '/oscars': typeof OscarsRoute
   '/ott': typeof OttRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
@@ -157,9 +173,11 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/box-office': typeof BoxOfficeRoute
   '/calendar': typeof CalendarRoute
+  '/golden-globes': typeof GoldenGlobesRoute
   '/links': typeof LinksRoute
   '/news': typeof NewsRoute
   '/now-showing': typeof NowShowingRoute
+  '/oscars': typeof OscarsRoute
   '/ott': typeof OttRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
@@ -178,9 +196,11 @@ export interface FileRouteTypes {
     | '/about'
     | '/box-office'
     | '/calendar'
+    | '/golden-globes'
     | '/links'
     | '/news'
     | '/now-showing'
+    | '/oscars'
     | '/ott'
     | '/privacy'
     | '/search'
@@ -197,9 +217,11 @@ export interface FileRouteTypes {
     | '/about'
     | '/box-office'
     | '/calendar'
+    | '/golden-globes'
     | '/links'
     | '/news'
     | '/now-showing'
+    | '/oscars'
     | '/ott'
     | '/privacy'
     | '/search'
@@ -216,9 +238,11 @@ export interface FileRouteTypes {
     | '/about'
     | '/box-office'
     | '/calendar'
+    | '/golden-globes'
     | '/links'
     | '/news'
     | '/now-showing'
+    | '/oscars'
     | '/ott'
     | '/privacy'
     | '/search'
@@ -236,9 +260,11 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   BoxOfficeRoute: typeof BoxOfficeRoute
   CalendarRoute: typeof CalendarRoute
+  GoldenGlobesRoute: typeof GoldenGlobesRoute
   LinksRoute: typeof LinksRoute
   NewsRoute: typeof NewsRoute
   NowShowingRoute: typeof NowShowingRoute
+  OscarsRoute: typeof OscarsRoute
   OttRoute: typeof OttRoute
   PrivacyRoute: typeof PrivacyRoute
   SearchRoute: typeof SearchRoute
@@ -281,6 +307,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CalendarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/golden-globes': {
+      id: '/golden-globes'
+      path: '/golden-globes'
+      fullPath: '/golden-globes'
+      preLoaderRoute: typeof GoldenGlobesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/links': {
       id: '/links'
       path: '/links'
@@ -300,6 +333,13 @@ declare module '@tanstack/react-router' {
       path: '/now-showing'
       fullPath: '/now-showing'
       preLoaderRoute: typeof NowShowingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oscars': {
+      id: '/oscars'
+      path: '/oscars'
+      fullPath: '/oscars'
+      preLoaderRoute: typeof OscarsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ott': {
@@ -380,9 +420,11 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   BoxOfficeRoute: BoxOfficeRoute,
   CalendarRoute: CalendarRoute,
+  GoldenGlobesRoute: GoldenGlobesRoute,
   LinksRoute: LinksRoute,
   NewsRoute: NewsRoute,
   NowShowingRoute: NowShowingRoute,
+  OscarsRoute: OscarsRoute,
   OttRoute: OttRoute,
   PrivacyRoute: PrivacyRoute,
   SearchRoute: SearchRoute,

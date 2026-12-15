@@ -6,6 +6,7 @@ import type {
   ActorAnnouncementsResult,
   ActorProfile,
   Announcement,
+  AwardEvent,
   BoxOfficeChart,
   City,
   Film,
@@ -389,5 +390,45 @@ export const getIndiaMovieModal = createServerFn({ method: "GET" })
       return r.data;
     } catch {
       return null;
+    }
+  });
+
+const AWARD_TOPICS = ["oscars", "golden-globes"] as const;
+
+/** Nominations (or shortlists) for one awards season. */
+export const getAwardEvent = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ topic: z.enum(AWARD_TOPICS) }).parse(d))
+  .handler(async ({ data }): Promise<{ data: AwardEvent | null; error?: string }> => {
+    try {
+      const r = await apiGet<{ data: AwardEvent }>(`/api/v1/awards/${data.topic}`);
+      return { data: r.data?.categories ? r.data : null };
+    } catch (e) {
+      console.error(e);
+      return { data: null, error: "Nominations are unavailable right now. Please try again shortly." };
+    }
+  });
+
+/** Stories tagged with an awards season, newest first; `title` narrows to headlines naming it. */
+export const getAwardArticles = createServerFn({ method: "GET" })
+  .inputValidator((d) =>
+    z
+      .object({
+        topic: z.enum(AWARD_TOPICS),
+        limit: z.number().int().min(1).max(100),
+        offset: z.number().int().min(0),
+        title: z.string().trim().max(120).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data }): Promise<ListResult<Announcement>> => {
+    try {
+      const params = new URLSearchParams({
+        topic: data.topic, limit: String(data.limit), offset: String(data.offset),
+      });
+      if (data.title) params.set("q", data.title);
+      return { data: await apiGet<Announcement[]>(`/ott/announcements?${params}`) };
+    } catch (e) {
+      console.error(e);
+      return { data: [], error: "Articles are unavailable right now. Please try again shortly." };
     }
   });

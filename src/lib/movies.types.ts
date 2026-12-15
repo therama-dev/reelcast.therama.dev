@@ -105,6 +105,7 @@ export type Announcement = {
   featured?: boolean;
   featured_topics?: ("avengers-doomsday" | "ott-roundup")[];
   featured_priority?: number;
+  award_tags?: AwardTopic[];
   editorial_sections?: ("featured" | "ott" | "theatrical" | "casting" | "box_office")[];
   editorial?: {
     body: string; ctaLabel: string | null; ctaUrl: string | null;
@@ -289,4 +290,20 @@ export type IndiaMovieModalData = {
   avgTicket: number | null;
   weeks: IndiaModalWeekRow[];
   daily: IndiaModalDailyRow[];
+};
+
+export type AwardTopic = "oscars" | "golden-globes";
+
+export type AwardNominee = { name: string; work?: string; detail?: string; winner?: boolean };
+export type AwardCategory = { group: "film" | "tv" | "podcast"; name: string; nominees: AwardNominee[] };
+export type AwardEvent = {
+  slug: AwardTopic;
+  name: string;
+  edition: string;
+  stage: "shortlists" | "nominations" | "winners";
+  stageDate: string;
+  nominationsDate: string;
+  ceremonyDate: string;
+  source: { name: string; url: string };
+  categories: AwardCategory[];
 };

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowLeft, ExternalLink, Play, Sparkles } from "lucide-react";
 import { format, formatDistanceToNowStrict, isValid, parseISO } from "date-fns";
 import { ActorChip } from "@/components/ActorChip";
+import { AwardBadges } from "@/components/AwardBadges";
 import { ArticleVideoPlayer } from "@/components/ArticleVideoPlayer";
 import { ArticleImage } from "@/components/ArticleImage";
 import { ImportedArticleSource } from "@/components/ImportedArticleSource";
@@ -96,6 +97,7 @@ function ArticlePage() {
                     OTT
                   </span>
                 )}
+                <AwardBadges tags={article.award_tags} />
                 {!roundup && article.ai.category && article.ai.category !== "other" && (
                   <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium capitalize text-secondary-foreground">
                     {article.ai.category.replace(/_/g, " ")}
