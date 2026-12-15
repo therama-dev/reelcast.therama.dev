@@ -23,7 +23,7 @@ interface SubscriptionItem {
   key: string;
   name: string;
   description: string;
-  category: "scrape_report" | "outage_alert";
+  category: "scrape_report" | "outage_alert" | "quality_alert";
   enabled: boolean;
   config: Record<string, unknown>;
   sortOrder: number;
@@ -430,7 +430,7 @@ export function Subscriptions() {
                               isOutage ? "bg-destructive/15 text-destructive" : "bg-primary/15 text-primary"
                             }`}
                           >
-                            {isOutage ? "Outage Alert" : "Scrape Report"}
+                            {item.category === "quality_alert" ? "CI Alerts" : isOutage ? "Outage Alert" : "Scrape Report"}
                           </span>
                         </div>
                         <p className="text-xs text-muted-foreground">{item.description}</p>
