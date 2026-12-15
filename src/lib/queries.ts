@@ -5,6 +5,8 @@ import {
   getAnnouncementById,
   getAnnouncementShortUrl,
   getAnnouncementTotals,
+  getAwardArticles,
+  getAwardEvent,
   getBoxOfficeChart,
   getCities,
   getComingSoon,
@@ -15,7 +17,7 @@ import {
   searchAnnouncements,
 } from "./movies.functions";
 import type { ArticleStatus, ArticleTag } from "./movies.functions";
-import type { BoxOfficeMarket } from "./movies.types";
+import type { AwardTopic, BoxOfficeMarket } from "./movies.types";
 import { getPublicStats } from "./status.functions";
 import type { AnalyticsDays } from "./status.types";
 
@@ -160,4 +162,26 @@ export const indiaMovieModalQuery = (cpid: number | null) =>
     queryFn: () => getIndiaMovieModal({ data: { cpid: cpid! } }),
     enabled: cpid != null && cpid > 0,
     staleTime: 1000 * 60 * 30,
+  });
+
+export const AWARD_ARTICLES_PER_PAGE = 20;
+
+export const awardEventQuery = (topic: AwardTopic) =>
+  queryOptions({
+    queryKey: ["award-event", topic],
+    queryFn: () => getAwardEvent({ data: { topic } }),
+    staleTime: (q) => (q.state.data?.error ? 0 : STALE),
+  });
+
+export const awardArticlesQuery = (topic: AwardTopic, title?: string) =>
+  infiniteQueryOptions({
+    queryKey: ["award-articles", topic, title ?? ""],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      getAwardArticles({
+        data: { topic, limit: AWARD_ARTICLES_PER_PAGE, offset: pageParam, ...(title ? { title } : {}) },
+      }),
+    getNextPageParam: (lastPage, _allPages, lastOffset) =>
+      lastPage.data.length < AWARD_ARTICLES_PER_PAGE ? undefined : lastOffset + AWARD_ARTICLES_PER_PAGE,
+    staleTime: (q) => (q.state.data?.pages.some((p) => p.error) ? 0 : 1000 * 60 * 5),
   });

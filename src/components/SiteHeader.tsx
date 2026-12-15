@@ -3,7 +3,7 @@ import { Clapperboard, Search } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 const linkCls =
-  "rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground";
+  "shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground";
 const activeCls = "bg-secondary text-foreground";
 
 export function SiteHeader() {
@@ -39,7 +39,7 @@ export function SiteHeader() {
             />
           </div>
         </form>
-        <nav className="order-2 flex w-full items-center justify-center gap-1 overflow-x-auto md:order-none md:w-auto">
+        <nav className="order-2 flex w-full items-center justify-center-safe gap-1 overflow-x-auto md:order-none md:w-auto">
           <Link
             to="/"
             className={linkCls}
@@ -59,6 +59,12 @@ export function SiteHeader() {
           </Link>
           <Link to="/box-office" className={linkCls} activeProps={{ className: activeCls }}>
             Box Office
+          </Link>
+          <Link to="/oscars" className={linkCls} activeProps={{ className: activeCls }}>
+            Oscars
+          </Link>
+          <Link to="/golden-globes" className={linkCls} activeProps={{ className: activeCls }}>
+            Golden Globes
           </Link>
           <Link to="/stats" className={linkCls} activeProps={{ className: activeCls }}>
             Stats

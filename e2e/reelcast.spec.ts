@@ -113,3 +113,61 @@ for (const [type, title, other] of [
     await expect(dialog).toBeHidden();
   });
 }
+
+for (const [path, heading, left] of [
+  ["/oscars", "Oscars", "Shortlists"],
+  ["/golden-globes", "Golden Globes", "Nominations"],
+] as const) {
+  test(path + " shows nominations beside its stories", async ({ page, viewport }) => {
+    const narrow = (viewport?.width ?? 0) < 1024;
+    await page.goto(path);
+    await expect(page.getByLabel("Theme: light")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+    const nominations = page.getByRole("region", { name: left, exact: true });
+    const articles = page.getByRole("region", { name: "Articles", exact: true });
+    await expect(nominations).toBeVisible();
+    if (narrow) {
+      await expect(articles).toBeHidden();
+      await page.getByRole("button", { name: "Articles", exact: true }).click();
+      await expect(articles).toBeVisible();
+      await expect(nominations).toBeHidden();
+    } else {
+      const a = (await nominations.boundingBox())!;
+      const b = (await articles.boundingBox())!;
+      expect(a.y).toBe(b.y);
+      expect(a.x + a.width).toBeLessThan(b.x);
+      expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1);
+    }
+    await expect(articles.getByRole("article")).toHaveCount(20);
+    await articles.getByRole("button", { name: "Load more stories" }).click();
+    await expect(articles.getByRole("article")).toHaveCount(21);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  test(path + " filters stories by a nominee and keeps it in the address", async ({ page, viewport }) => {
+    await page.goto(path);
+    await expect(page.getByLabel("Theme: light")).toBeVisible();
+    await page.getByRole("button", { name: "Mountain Film", exact: true }).click();
+    await expect(page).toHaveURL((url) => url.searchParams.get("title") === "Mountain Film");
+    if ((viewport?.width ?? 0) < 1024) {
+      await page.getByRole("button", { name: "Articles", exact: true }).click();
+    }
+    const articles = page.getByRole("region", { name: "Articles", exact: true });
+    await expect(articles.getByRole("article")).toHaveCount(1);
+    await articles.getByRole("button", { name: "Clear" }).click();
+    await expect(page).toHaveURL((url) => !url.searchParams.has("title"));
+    await expect(articles.getByRole("article")).toHaveCount(20);
+  });
+}
+
+test("header links open both awards pages and the group filter narrows categories", async ({ page }) => {
+  await page.goto("/about");
+  await expect(page.getByLabel("Theme: light")).toBeVisible();
+  await page.getByRole("navigation").first().getByRole("link", { name: "Golden Globes" }).click();
+  await expect(page.getByRole("region", { name: "Picture" })).toBeVisible();
+  await page.getByRole("button", { name: "Television" }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("group") === "tv");
+  await expect(page.getByRole("region", { name: "Picture" })).toHaveCount(0);
+  await page.getByRole("navigation").first().getByRole("link", { name: "Oscars" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Oscars" })).toBeVisible();
+});
