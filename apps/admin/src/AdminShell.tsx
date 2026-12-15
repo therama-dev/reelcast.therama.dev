@@ -3,6 +3,7 @@ import {
   Activity,
   Search,
   Gauge,
+  Mail,
   ScrollText,
   ListChecks,
   ArrowRight,
@@ -196,6 +197,11 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
       <BarChart3 aria-hidden="true" className="size-4 shrink-0" /> API Insights
     </AdminLink>
   );
+  const subscriptions = (
+    <AdminLink to="/v2/system/subscriptions" activeOptions={{ exact: true }} className={navLink}>
+      <Mail aria-hidden="true" className="size-4 shrink-0" /> Subscriptions
+    </AdminLink>
+  );
   const legacy = (
     <AdminLink to="/legacy" className={navLink}>
       <History aria-hidden="true" className="size-4" /> Legacy admin
@@ -240,6 +246,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
         {mobile ? <SheetClose asChild>{connectivity}</SheetClose> : connectivity}
         {mobile ? <SheetClose asChild>{diagnostics}</SheetClose> : diagnostics}
         {mobile ? <SheetClose asChild>{apiInsights}</SheetClose> : apiInsights}
+        {mobile ? <SheetClose asChild>{subscriptions}</SheetClose> : subscriptions}
         {mobile ? <SheetClose asChild>{adminAudit}</SheetClose> : adminAudit}
       </div>
       <div className="mt-auto border-t pt-3">
