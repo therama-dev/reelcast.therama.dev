@@ -244,7 +244,7 @@ describe("NewsTileFeed", () => {
     expect(screen.queryByRole("button", { name: "Load more stories" })).not.toBeInTheDocument();
   });
 
-  it("renders spotlight images with object-contain and advances every 1500ms", () => {
+  it("renders spotlight images with object-contain and advances every 4000ms", () => {
     vi.useFakeTimers();
     try {
       const stories = [
@@ -260,13 +260,13 @@ describe("NewsTileFeed", () => {
       expect(screen.getByText("1 / 3")).toBeInTheDocument();
 
       act(() => {
-        vi.advanceTimersByTime(1500);
+        vi.advanceTimersByTime(4000);
       });
       expect(screen.getByText("2 / 3")).toBeInTheDocument();
       expect(screen.getByRole("img", { name: "Spotlight Two" })).toHaveClass("object-contain");
 
       act(() => {
-        vi.advanceTimersByTime(1500);
+        vi.advanceTimersByTime(4000);
       });
       expect(screen.getByText("3 / 3")).toBeInTheDocument();
     } finally {

@@ -147,7 +147,7 @@ export function FeaturedCarousel({ stories, preview = false }: { stories: Announ
     if (stories.length <= 1) return;
     const timer = window.setInterval(() => {
       setIndex((i) => (i + 1) % stories.length);
-    }, 1500);
+    }, 4000);
     return () => window.clearInterval(timer);
   }, [stories.length, currentIndex]);
 
