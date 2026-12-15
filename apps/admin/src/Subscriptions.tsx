@@ -6,11 +6,17 @@ import { historyTime } from "./operations-types";
 import { api } from "./queries";
 
 type Channel = "email" | "telegram" | "slack";
+type AdminChannel = "email" | "telegram";
 
 const CHANNELS: ReadonlyArray<{ id: Channel; label: string }> = [
   { id: "email", label: "Email" },
   { id: "telegram", label: "Telegram" },
   { id: "slack", label: "Slack" },
+];
+
+const ADMIN_CHANNELS: ReadonlyArray<{ id: AdminChannel; label: string }> = [
+  { id: "email", label: "Email" },
+  { id: "telegram", label: "Telegram" },
 ];
 
 interface SubscriptionItem {
@@ -71,7 +77,6 @@ export function Subscriptions() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [telegram, setTelegram] = useState("");
-  const [slack, setSlack] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
@@ -103,7 +108,6 @@ export function Subscriptions() {
       name: string;
       email: string;
       telegram: string;
-      slack: string;
     }) => {
       const path = vars.id
         ? `v2/system/subscriptions/admins/${encodeURIComponent(vars.id)}`
@@ -115,7 +119,6 @@ export function Subscriptions() {
           name: vars.name,
           email: vars.email,
           telegram: vars.telegram,
-          slack: vars.slack,
         }),
       });
     },
@@ -188,7 +191,6 @@ export function Subscriptions() {
     setName("");
     setEmail("");
     setTelegram("");
-    setSlack("");
   }
 
   function startEdit(admin: AdminContact) {
@@ -196,7 +198,6 @@ export function Subscriptions() {
     setName(admin.name);
     setEmail(admin.email);
     setTelegram(admin.telegram);
-    setSlack(admin.slack);
   }
 
   function handleSaveAdmin(e: React.FormEvent) {
@@ -210,7 +211,6 @@ export function Subscriptions() {
       name: name.trim(),
       email: email.trim(),
       telegram: telegram.trim(),
-      slack: slack.trim(),
     });
   }
 
@@ -312,22 +312,12 @@ export function Subscriptions() {
                   />
                 </label>
                 <label className="grid gap-1 text-xs">
-                  <span className="font-medium text-muted-foreground">Telegram Chat ID / @handle</span>
+                  <span className="font-medium text-muted-foreground">Telegram User ID</span>
                   <input
                     type="text"
                     value={telegram}
                     onChange={(e) => setTelegram(e.target.value)}
-                    placeholder="-1001982345678"
-                    className="h-9 rounded-md border bg-background px-3 text-sm"
-                  />
-                </label>
-                <label className="grid gap-1 text-xs sm:col-span-2 lg:col-span-3">
-                  <span className="font-medium text-muted-foreground">Slack Webhook URL or #channel</span>
-                  <input
-                    type="text"
-                    value={slack}
-                    onChange={(e) => setSlack(e.target.value)}
-                    placeholder="https://hooks.slack.com/services/... or #reelcast-ops"
+                    placeholder="123456789"
                     className="h-9 rounded-md border bg-background px-3 text-sm"
                   />
                 </label>
@@ -390,7 +380,7 @@ export function Subscriptions() {
                       </div>
                     </div>
                     <div className="divide-y text-xs">
-                      {CHANNELS.map((ch) => {
+                      {ADMIN_CHANNELS.map((ch) => {
                         const val = admin[ch.id];
                         return (
                           <div key={ch.id} className="flex items-center justify-between py-1">
@@ -401,6 +391,12 @@ export function Subscriptions() {
                           </div>
                         );
                       })}
+                      <div className="flex items-center justify-between py-1">
+                        <span className="text-muted-foreground">Slack (Org)</span>
+                        <span className="font-mono text-muted-foreground">
+                          {data.channelsConfigured.slack ? "Default org channel (read-only)" : "Not configured"}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -480,54 +476,80 @@ export function Subscriptions() {
                       </div>
                     </div>
 
-                    {admins.length > 0 && (
-                      <div className="divide-y border-t pt-2">
-                        {admins.map((admin) => (
-                          <div
-                            key={admin.id}
-                            className="flex flex-col justify-between gap-2 py-2 sm:flex-row sm:items-center"
-                          >
-                            <span className="text-xs font-medium">
-                              {admin.name}
-                              {!admin.active && <span className="ml-1 text-muted-foreground">(Paused)</span>}
-                            </span>
-                            <div className="flex flex-wrap gap-1.5">
-                              {CHANNELS.map((ch) => {
-                                const hasTarget = Boolean(admin[ch.id]);
-                                const checked = isAssigned(item.key, admin.id, ch.id);
-                                return (
-                                  <label
-                                    key={ch.id}
-                                    className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs ${
-                                      !hasTarget
-                                        ? "cursor-not-allowed opacity-35"
-                                        : checked
-                                          ? "cursor-pointer border-primary/50 bg-primary/10"
-                                          : "cursor-pointer opacity-75"
-                                    }`}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={checked}
-                                      disabled={!hasTarget || toggleAssignmentMutation.isPending}
-                                      onChange={(e) =>
-                                        toggleAssignmentMutation.mutate({
-                                          subscriptionKey: item.key,
-                                          adminId: admin.id,
-                                          channel: ch.id,
-                                          enabled: e.target.checked,
-                                        })
-                                      }
-                                    />
-                                    <span>{ch.label}</span>
-                                  </label>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ))}
+                    <div className="divide-y border-t pt-2">
+                      <div className="flex flex-col justify-between gap-2 py-2 sm:flex-row sm:items-center">
+                        <span className="text-xs font-medium">
+                          Org Slack Channel{" "}
+                          <span className="font-normal text-muted-foreground">(read-only · default for all)</span>
+                        </span>
+                        <label
+                          className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs ${
+                            !data.channelsConfigured.slack
+                              ? "cursor-not-allowed opacity-40"
+                              : item.config?.slackEnabled !== false
+                                ? "cursor-pointer border-primary/50 bg-primary/10"
+                                : "cursor-pointer opacity-75"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={!data.channelsConfigured.slack || toggleItemMutation.isPending}
+                            checked={data.channelsConfigured.slack && item.config?.slackEnabled !== false}
+                            onChange={(e) =>
+                              toggleItemMutation.mutate({
+                                key: item.key,
+                                config: { slackEnabled: e.target.checked },
+                              })
+                            }
+                          />
+                          <span>Slack</span>
+                        </label>
                       </div>
-                    )}
+                      {admins.map((admin) => (
+                        <div
+                          key={admin.id}
+                          className="flex flex-col justify-between gap-2 py-2 sm:flex-row sm:items-center"
+                        >
+                          <span className="text-xs font-medium">
+                            {admin.name}
+                            {!admin.active && <span className="ml-1 text-muted-foreground">(Paused)</span>}
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {ADMIN_CHANNELS.map((ch) => {
+                              const hasTarget = Boolean(admin[ch.id]);
+                              const checked = isAssigned(item.key, admin.id, ch.id);
+                              return (
+                                <label
+                                  key={ch.id}
+                                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs ${
+                                    !hasTarget
+                                      ? "cursor-not-allowed opacity-35"
+                                      : checked
+                                        ? "cursor-pointer border-primary/50 bg-primary/10"
+                                        : "cursor-pointer opacity-75"
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    disabled={!hasTarget || toggleAssignmentMutation.isPending}
+                                    onChange={(e) =>
+                                      toggleAssignmentMutation.mutate({
+                                        subscriptionKey: item.key,
+                                        adminId: admin.id,
+                                        channel: ch.id,
+                                        enabled: e.target.checked,
+                                      })
+                                    }
+                                  />
+                                  <span>{ch.label}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 );
               })}
