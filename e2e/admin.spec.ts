@@ -24,6 +24,7 @@ const paths = [
   "/v2/system/audit",
   "/v2/system/api-insights",
   "/v2/system/db-insights",
+  "/v2/system/redis-insights",
   "/v2/system/quality",
   "/v2/system/subscriptions",
 ];

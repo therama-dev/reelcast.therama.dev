@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { AdminLink } from "./AdminLink";
 import { historyTime } from "./operations-types";
 import { api } from "./queries";
 
@@ -63,6 +64,7 @@ function CachePanel({ data }: { data: DiagnosticsData["cache"] }) {
         <div><dt>Server-wide hit rate</dt><dd>{data.hitRate === null || data.keyspaceHits === 0 && data.keyspaceMisses === 0 ? "Unavailable" : data.hitRate + "%"}</dd></div>
       </dl>
       <p className="text-sm text-muted-foreground">Redis hit and miss counters include every use of this Redis instance.</p>
+      <AdminLink to="/v2/system/redis-insights" className="text-sm font-medium underline">Open Redis Insights</AdminLink>
     </section>
   );
 }
