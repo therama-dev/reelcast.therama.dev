@@ -443,4 +443,51 @@ test.describe("Originals admin", () => {
     expect(writes.length).toBeGreaterThanOrEqual(4);
     expect(writes.every((w) => w.csrf === "fixture")).toBe(true);
   });
+
+  test("write a weekly OTT guide with Claude and see what to check", async ({ page }) => {
+    const draft = {
+      id: "00000000-0000-4000-8000-000000000009", title: "This week on OTT in Telugu: 14 to 20 December, with two new titles",
+      summary: "Two Telugu titles reach streaming this week.", body: "Two titles this week.\n\n## Arriving this week\n\n### Mountain Film\n\nNetflix, 18 December. Film, in Telugu.",
+      ctaLabel: null, ctaUrl: null, originalType: "ott_weekly", origin: "claude", language: "Telugu", city: null, destinations: [],
+      revision: 1, articleId: null, hidden: false, updatedAt: "2026-12-16T10:00:00Z", publishedAt: null, mediaCount: 0, coverUrl: null,
+      checkWarnings: ["headline is 58 characters; aim for 60 to 90"], media: [],
+    };
+    let polls = 0;
+    let generated: unknown;
+    await page.route("**/api/**", async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const base = "/api/v2/editorial/originals";
+      if (url.pathname === "/api/session") return route.fulfill({ json: session });
+      if (url.pathname === base) {
+        return route.fulfill({ json: { data: polls >= 2 ? [draft] : [], enabled: true, claude: true, generateTypes: ["ott_weekly"],
+          types: ["ott_weekly"], languages: ["Telugu", "Tamil"], cities: [], destinations: [] } });
+      }
+      if (url.pathname === base + "/generate") {
+        generated = JSON.parse(request.postData()!);
+        return route.fulfill({ status: 202, json: { data: { id: "7", draftId: null, state: "queued", reason: null, tries: 0 } } });
+      }
+      if (url.pathname === base + "/jobs/7") {
+        polls += 1;
+        return route.fulfill({ json: { data: polls >= 2
+          ? { id: "7", draftId: draft.id, state: "done", reason: "1 warning(s)", tries: 1 }
+          : { id: "7", draftId: null, state: "running", reason: null, tries: 1 } } });
+      }
+      if (url.pathname === `${base}/${draft.id}`) return route.fulfill({ json: { data: draft } });
+      if (url.pathname === `${base}/${draft.id}/media`) return route.fulfill({ json: { data: [] } });
+      return route.fulfill({ status: 404, json: { error: "Not stubbed" } });
+    });
+
+    await page.goto("/v2/editorial/originals");
+    const panel = page.getByRole("region", { name: "Write with Claude" });
+    await panel.getByLabel("Week").fill("2026-12-16");
+    await expect(panel.getByText("Monday 2026-12-14 to Sunday 2026-12-20")).toBeVisible();
+    await panel.getByRole("button", { name: "Write draft" }).click();
+    await expect(panel.getByRole("status")).toHaveText("Draft ready, with 1 warning(s). Check them before publishing.");
+    expect(generated).toEqual({ originalType: "ott_weekly", language: "Telugu", from: "2026-12-14", to: "2026-12-20" });
+    await expect(page).toHaveURL(/id=00000000-0000-4000-8000-000000000009/);
+    await expect(page.getByLabel("Headline")).toHaveValue(draft.title);
+    await expect(page.getByRole("note", { name: "Things to check" })).toContainText("headline is 58 characters");
+    await expect(page.getByRole("button", { name: "Rewrite with fresh facts" })).toBeVisible();
+  });
 });
