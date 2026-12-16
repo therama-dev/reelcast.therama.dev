@@ -210,3 +210,162 @@ test("Quality Hub shows test history, coverage and local download links", async 
     "/api/v2/system/quality/reports/4321",
   );
 });
+
+test.describe("Gemini investigations", () => {
+  const base = "/v2/system/quality";
+  const repo = "therama-dev/ott-ingest";
+  const model = "gemini-3.5-flash-lite";
+  const current = {
+    id: "81",
+    ticket: "7",
+    subject: "Calendar field",
+    state: "completed",
+    branch: "main",
+    repo,
+    model,
+    created: "2026-12-16T00:00:00Z",
+    attempt: 1,
+    tries: 1,
+    sha: "abcf1920",
+    run_id: "123",
+    kind: "test",
+    input_tokens: 10,
+    output_tokens: 4,
+    cost_usd: null,
+    accurate: null,
+    analysis: {
+      summary: "Missing alias",
+      cause: "The field was renamed",
+      reasoning: "Fixture shows an empty field",
+      fix: "Alias the release column",
+      reproduce: "npm run test:services",
+      patch: "--- a/movie.ts\n+++ b/movie.ts\n+alias",
+      confidence: "High",
+      category: "Database",
+      files: [{ path: "src/movie.ts", line: 17 }],
+    },
+    evidence: {
+      text: "Error in movie.ts",
+      log: "Expected Friday",
+      hint: "Check field name",
+      command: "npm run test:services",
+      files: [],
+      similar: [],
+    },
+  };
+  const ticket = {
+    id: "7",
+    name: "Calendar field",
+    repo,
+    branch: "main",
+    priority: "High",
+    state: "Open",
+    streak: 0,
+    history: [],
+    failures: [],
+  };
+  const options = {
+    enabled: true,
+    automatic: true,
+    model,
+    dailyLimit: 30,
+    retries: 2,
+    retention: 365,
+    inputPrice: null,
+    outputPrice: null,
+    build: true,
+    test: true,
+    coverage: true,
+    flaky: true,
+    notifications: true,
+    history: true,
+  };
+  const sample = {
+    repositories: [repo],
+    models: [model],
+    configured: true,
+    options,
+    used: 2,
+    metrics: [],
+    items: [
+      current,
+      { ...current, id: "80", analysis: { ...current.analysis, summary: "Prior diagnosis" } },
+    ],
+    knowledge: [
+      {
+        ticket: "7",
+        name: "Calendar field",
+        cause: "Changed field",
+        fix: "Restored alias",
+        repo,
+        state: "Verified",
+        last_seen: current.created,
+        related: [],
+      },
+    ],
+  };
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/api/**", async (route) => {
+      const req = route.request(),
+        u = new URL(req.url());
+      if (u.pathname.endsWith("/session")) return route.fulfill({ json: session });
+      if (!u.pathname.endsWith("/quality/ai")) return route.fulfill({ status: 404, json: {} });
+      if (req.method() === "POST") return route.fulfill({ json: { ok: true } });
+      return route.fulfill({
+        json: { ...sample, ticket: u.searchParams.has("ticket") ? ticket : null },
+      });
+    });
+  });
+  test("opens a diagnosis, searches evidence, compares and exports", async ({ page }) => {
+    await page.goto(base + "/investigations");
+    await page.getByLabel("Search investigations").fill("ott-0007");
+    await page.getByRole("link", { name: "#81 · Calendar field" }).click();
+    await expect(page.getByText("Missing alias")).toBeVisible();
+    await page.getByLabel("Search evidence").fill("Friday");
+    await expect(page.getByText("Expected Friday")).toBeVisible();
+    await expect(page.getByText("Error in movie.ts")).toHaveCount(0);
+    await expect(page.getByText(/src\/movie.ts/)).toHaveAttribute("href", /movie.ts#L17$/);
+    await page.getByText("Suggested diff", { exact: false }).click();
+    const dl = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download patch" }).click();
+    expect((await dl).suggestedFilename()).toBe("suggestion-81.diff");
+    await page.getByLabel("Compare investigation").selectOption("80");
+    await expect(page.getByText("Prior diagnosis")).toBeVisible();
+  });
+  test("reviews and records a developer fix using CSRF", async ({ page }) => {
+    await page.goto(base + "/tickets/7");
+    const post = () =>
+      page.waitForRequest((r) => r.method() === "POST" && r.url().includes("/quality/ai"));
+    const feedback = post();
+    await page.getByRole("button", { name: "Accurate", exact: true }).click();
+    expect((await feedback).postDataJSON()).toMatchObject({ investigation: "81", accurate: true });
+    await page.getByLabel("Confirmed cause").fill("Renamed property");
+    await page.getByLabel("Actual fix").fill("Updated mapper");
+    const resolution = post();
+    await page.getByRole("button", { name: "Save resolution" }).click();
+    expect((await resolution).headers()["x-csrf-token"]).toBe("fixture");
+    expect((await resolution).postDataJSON()).toMatchObject({
+      action: "resolution",
+      ticket: "7",
+      fix: "Updated mapper",
+    });
+    await page.getByRole("link", { name: "Knowledge base" }).click();
+    await page.getByLabel("Find resolution").fill("Restored");
+    await expect(page.getByText("Restored alias")).toBeVisible();
+  });
+  test("limits Gemini tasks without exposing credentials", async ({ page }) => {
+    await page.goto(base + "/settings");
+    await page.getByLabel(/Daily Gemini task limit/).fill("12");
+    const save = page.waitForRequest(
+      (r) => r.method() === "POST" && r.url().includes("/quality/ai"),
+    );
+    await page.getByRole("button", { name: "Save AI settings" }).click();
+    const req = await save;
+    expect(req.postDataJSON()).toMatchObject({
+      action: "settings",
+      options: { model, dailyLimit: 12 },
+    });
+    expect(req.postDataJSON().options).not.toHaveProperty("apiKey");
+    await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  });
+});

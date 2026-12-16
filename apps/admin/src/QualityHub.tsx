@@ -1,3 +1,5 @@
+import { AiSummary, AiLink, useAi } from "./QualityAI";
+import { hubPath, type Investigation } from "./quality-ai";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import {
@@ -102,7 +104,7 @@ function RunLink({ repo, run }: { repo: string; run: Pick<Run, "id" | "sha" | "a
     </a>
   );
 }
-function Runs({ data, runs }: { data: Hub; runs: Run[] }) {
+function Runs({ data, runs, items }: { data: Hub; runs: Run[]; items?: Investigation[] }) {
   return (
     <Table
       heads={[
@@ -120,6 +122,15 @@ function Runs({ data, runs }: { data: Hub; runs: Run[] }) {
         r.branch,
         <>
           <Status value={r.status} />
+          {items
+            ?.filter((i) => i.run_id === r.id && i.attempt === r.attempt)
+            .slice(0, 3)
+            .map((i) => (
+              <div key={i.id}>
+                <AiLink item={i} />
+                <p className={muted}>{i.analysis?.summary}</p>
+              </div>
+            ))}
           {r.problem && <p className="text-amber-600">{r.problem}</p>}
         </>,
         <details>
@@ -154,12 +165,12 @@ function TestHistory({ filters }: { filters: Record<string, string> }) {
   });
   return (
     <details onToggle={(e) => setShow(e.currentTarget.open)}>
-      <summary className="cursor-pointer">{filters.name}</summary>
+      <summary className="cursor-pointer">{filters["name"]}</summary>
       {results.isError
         ? "History unavailable"
         : results.data?.map((r) => (
             <div key={r.id + "-" + r.attempt} className="my-2 rounded-lg bg-muted p-2">
-              <RunLink repo={filters.repo} run={r} /> <Status value={r.outcome} />
+              <RunLink repo={filters["repo"] ?? ""} run={r} /> <Status value={r.outcome} />
               <p>
                 {when(r.started)} · {r.ms} ms
               </p>
@@ -240,6 +251,9 @@ function TicketCard({
       </summary>
       <div className="mt-4 space-y-3">
         <p className={muted}>
+          <a className="block py-2 text-primary underline" href={hubPath + "/tickets/" + item.id}>
+            View ticket and AI analysis
+          </a>
           First seen {when(item.first_seen)} · Last failed {when(item.last_seen)}
           {" · "}
           {Math.max(
@@ -346,6 +360,8 @@ export function QualityHub() {
       }),
     onSuccess: () => query.refetch(),
   });
+  const insights = useAi({ repo: query.data?.repo || "", days, branch }, !!query.data?.repo);
+  const items = insights.data?.items || [];
   const data = query.data;
   if (!data)
     return (
@@ -424,7 +440,7 @@ export function QualityHub() {
           </button>
         </div>
       </header>
-      {(!data.settings.configured || data.sync?.error) && (
+      {(!data.settings["configured"] || data.sync?.error) && (
         <p role="alert" className="rounded-lg bg-amber-500/10 p-3">
           {data.sync?.error ||
             "GitHub collection is disabled. Configure credentials in the ingest service."}
@@ -447,6 +463,15 @@ export function QualityHub() {
           >
             {t}
           </button>
+        ))}
+        {["investigations", "knowledge", "settings"].map((slug, index) => (
+          <a
+            key={slug}
+            className="rounded-md px-3 py-2 text-sm font-medium text-primary hover:bg-muted"
+            href={hubPath + "/" + slug}
+          >
+            {["AI investigations", "Knowledge base", "AI settings"][index]}
+          </a>
         ))}
       </nav>
       {mutate.isError && <p role="alert">Could not save. Check the service and try again.</p>}
@@ -501,8 +526,9 @@ export function QualityHub() {
             First attempt success {metrics.first} · Flaky tests{" "}
             {data.tests.filter((t) => t.flaky).length} · Mean resolution time {mttr}
           </p>
+          {insights.data?.options && <AiSummary data={insights.data} compact />}
           <Panel title="Recent runs">
-            <Runs data={data} runs={data.runs.slice(0, 5)} />
+            <Runs items={items} data={data} runs={data.runs.slice(0, 5)} />
           </Panel>
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel title="Failure categories">
@@ -539,6 +565,9 @@ export function QualityHub() {
         </>
       ) : tab === "Settings" ? (
         <Panel title="Collection settings">
+          <a className="text-primary underline" href={hubPath + "/settings"}>
+            Configure Gemini analysis
+          </a>
           <p className={muted}>
             Managed by the ingest service · reconciliation every 10 minutes · two passes to verify ·
             daily and Monday summaries at 09:00 IST
@@ -550,7 +579,7 @@ export function QualityHub() {
           ))}
           <button
             className={button}
-            disabled={!data.settings.configured || mutate.isPending}
+            disabled={!data.settings["configured"] || mutate.isPending}
             onClick={() => mutate.mutate({ route: "/sync", body: { repo: data.repo } })}
           >
             Sync now
@@ -569,6 +598,7 @@ export function QualityHub() {
             <>
               <Panel title="Latest 500 runs">
                 <Runs
+                  items={items}
                   data={data}
                   runs={data.runs.filter((r) =>
                     match(r.branch, r.sha, r.actor, r.status, r.workflow),
@@ -625,13 +655,27 @@ export function QualityHub() {
                     t.failed,
                     t.ms + " ms",
                     t.slowest + " ms",
-                    t.flaky ? "Yes" : "No",
+                    <>
+                      {t.flaky ? "Yes" : "No"}{" "}
+                      {items
+                        .filter((i) => i.subject === t.name && i.suite === t.suite)
+                        .slice(0, 1)
+                        .map((i) => (
+                          <div key={i.id}>
+                            <AiLink item={i} />
+                            <p>{i.analysis?.fix}</p>
+                          </div>
+                        ))}
+                    </>,
                   ])}
               />
             </Panel>
           )}
           {tab === "Reports" && (
             <Panel title="Report archives">
+              <a className="text-primary underline" href={hubPath + "/investigations"}>
+                Open investigations to export analysis reports
+              </a>
               <Table
                 heads={["Commit", "Report", "Started", "Download"]}
                 rows={data.runs.flatMap((r) =>
@@ -656,6 +700,13 @@ export function QualityHub() {
           {tab === "Coverage" && (
             <Panel title="Coverage history by suite">
               <CoverageTrend reports={data.coverage} />
+              {items
+                .filter((i) => i.kind === "coverage")
+                .map((i) => (
+                  <p key={i.id}>
+                    <AiLink item={i} /> {i.analysis?.summary || i.subject}
+                  </p>
+                ))}
               {!data.coverage.length && "No LCOV reports in this window."}
               {data.coverage.map((c) => (
                 <details key={c.run_id + c.attempt + c.name} className="border-t py-3">
@@ -670,7 +721,7 @@ export function QualityHub() {
                       .filter((f) => match(f.file))
                       .map((f) => [
                         f.file,
-                        ...[f.lines, f.branches, f.functions].map((v) => percent(v[0], v[1])),
+                        ...[f.lines, f.branches, f.functions].map((v) => percent(v[0] ?? 0, v[1] ?? 0)),
                       ])}
                   />
                 </details>

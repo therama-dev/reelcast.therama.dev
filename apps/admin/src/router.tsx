@@ -237,6 +237,13 @@ const apiInsights = createRoute({
   component: lazyRouteComponent(() => import("./ApiInsights"), "ApiInsights"),
 });
 
+const qualityAI = lazyRouteComponent(() => import("./QualityAI"), "QualityAI");
+const investigationList = createRoute({ getParentRoute: () => v2, path: "system/quality/investigations", component: qualityAI });
+const investigationDetail = createRoute({ getParentRoute: () => v2, path: "system/quality/investigations/$id", component: qualityAI });
+const qualityTicket = createRoute({ getParentRoute: () => v2, path: "system/quality/tickets/$id", component: qualityAI });
+const knowledgeBase = createRoute({ getParentRoute: () => v2, path: "system/quality/knowledge", component: qualityAI });
+const qualitySettings = createRoute({ getParentRoute: () => v2, path: "system/quality/settings", component: qualityAI });
+
 const qualityHub = createRoute({
   getParentRoute: () => v2,
   path: "system/quality",
@@ -261,7 +268,7 @@ const subscriptions = createRoute({
   component: lazyRouteComponent(() => import("./Subscriptions"), "Subscriptions"),
 });
 
-const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, connectivity, deliveryRoute, featured, autoPost, publishing, articleImports, videos, studio, homepage, audienceRoute, contentRoute, socialRoute, socialPerformanceRoute, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit, apiInsights, dbInsights, redisInsights, qualityHub, subscriptions])]);
+const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, connectivity, deliveryRoute, featured, autoPost, publishing, articleImports, videos, studio, homepage, audienceRoute, contentRoute, socialRoute, socialPerformanceRoute, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit, apiInsights, dbInsights, redisInsights, qualityHub, investigationList, investigationDetail, qualityTicket, knowledgeBase, qualitySettings, subscriptions])]);
 
 export function createAdminRouter(history?: RouterHistory) {
   return createRouter({ routeTree, ...(history && { history }), scrollRestoration: true });

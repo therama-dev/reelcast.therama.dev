@@ -79,8 +79,8 @@ export function percent(n: number, d: number) {
 }
 export function coverage(files: Coverage[], kind: "lines" | "branches" | "functions") {
   return percent(
-    files.reduce((sum, f) => sum + f[kind][0], 0),
-    files.reduce((sum, f) => sum + f[kind][1], 0),
+    files.reduce((sum, f) => sum + (f[kind][0] ?? 0), 0),
+    files.reduce((sum, f) => sum + (f[kind][1] ?? 0), 0),
   );
 }
 export function summary(trend: Hub["trend"]) {

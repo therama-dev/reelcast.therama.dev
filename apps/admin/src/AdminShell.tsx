@@ -210,7 +210,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
     </AdminLink>
   );
   const qualityHub = (
-    <AdminLink to="/v2/system/quality" activeOptions={{ exact: true }} className={navLink}>
+    <AdminLink to="/v2/system/quality" activeOptions={{ exact: false }} className={navLink}>
       <ListChecks aria-hidden="true" className="size-4 shrink-0" /> Quality Hub
     </AdminLink>
   );
