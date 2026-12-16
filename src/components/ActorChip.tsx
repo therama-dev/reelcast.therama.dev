@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import type { AnnouncementActor } from "@/lib/movies.types";
+import { idSlug } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 
 function initialsOf(name: string): string {
@@ -58,7 +59,7 @@ export function ActorChip({ actor }: { actor: AnnouncementActor }) {
   return (
     <Link
       to="/actor/$tmdbId"
-      params={{ tmdbId: String(actor.tmdbId) }}
+      params={{ tmdbId: idSlug(actor.tmdbId, actor.name) }}
       onClick={(e) => e.stopPropagation()}
       className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 py-0.5 pl-1 pr-2 text-xs font-medium text-foreground/85 transition-colors hover:border-primary/50 hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >

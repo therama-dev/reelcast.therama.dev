@@ -1,3 +1,5 @@
+import { PathLink } from "@/components/seo/PathLink";
+import { titlePath } from "@/lib/seo";
 import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { format, isAfter, parseISO, startOfToday } from "date-fns";
@@ -166,7 +168,16 @@ function FilmCard({ film }: { film: Film }) {
         )}
       </div>
       <h3 className="mt-3 line-clamp-2 font-semibold capitalize leading-snug">
-        {film.title.toLowerCase()}
+        {film.tmdbId ? (
+          <PathLink
+            to={titlePath("movie", film.tmdbId, film.title)}
+            className="hover:text-primary hover:underline"
+          >
+            {film.title.toLowerCase()}
+          </PathLink>
+        ) : (
+          film.title.toLowerCase()
+        )}
       </h3>
       <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
         <span>{film.languages.join(", ")}</span>

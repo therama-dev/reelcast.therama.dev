@@ -19,6 +19,7 @@ import {
 import type { ArticleStatus, ArticleTag } from "./movies.functions";
 import type { AwardTopic, BoxOfficeMarket } from "./movies.types";
 import { getPublicStats } from "./status.functions";
+import { getPersonPage, getPlatformLinks, getPlatformPage, getTitlePage } from "./seo.functions";
 import type { AnalyticsDays } from "./status.types";
 
 const STALE = 1000 * 60 * 30;
@@ -184,4 +185,34 @@ export const awardArticlesQuery = (topic: AwardTopic, title?: string) =>
     getNextPageParam: (lastPage, _allPages, lastOffset) =>
       lastPage.data.length < AWARD_ARTICLES_PER_PAGE ? undefined : lastOffset + AWARD_ARTICLES_PER_PAGE,
     staleTime: (q) => (q.state.data?.pages.some((p) => p.error) ? 0 : 1000 * 60 * 5),
+  });
+
+const PAGE_STALE = 1000 * 60 * 10;
+
+export const titlePageQuery = (mediaType: "movie" | "tv", tmdbId: number) =>
+  queryOptions({
+    queryKey: ["title-page", mediaType, tmdbId],
+    queryFn: () => getTitlePage({ data: { mediaType, tmdbId } }),
+    staleTime: (q) => (q.state.data?.error ? 0 : PAGE_STALE),
+  });
+
+export const personPageQuery = (tmdbId: number) =>
+  queryOptions({
+    queryKey: ["person-page", tmdbId],
+    queryFn: () => getPersonPage({ data: { tmdbId } }),
+    staleTime: (q) => (q.state.data?.error ? 0 : PAGE_STALE),
+  });
+
+export const platformPageQuery = (slug: string) =>
+  queryOptions({
+    queryKey: ["platform-page", slug],
+    queryFn: () => getPlatformPage({ data: { slug } }),
+    staleTime: (q) => (q.state.data?.error ? 0 : PAGE_STALE),
+  });
+
+export const platformLinksQuery = () =>
+  queryOptions({
+    queryKey: ["platform-links"],
+    queryFn: () => getPlatformLinks(),
+    staleTime: STALE,
   });
