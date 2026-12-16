@@ -17,6 +17,7 @@ import { Route as GoldenGlobesRouteImport } from './routes/golden-globes'
 import { Route as LinksRouteImport } from './routes/links'
 import { Route as NewsRouteImport } from './routes/news'
 import { Route as NowShowingRouteImport } from './routes/now-showing'
+import { Route as OriginalsRouteImport } from './routes/originals'
 import { Route as OscarsRouteImport } from './routes/oscars'
 import { Route as OttRouteImport } from './routes/ott'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -72,6 +73,11 @@ const NewsRoute = NewsRouteImport.update({
 const NowShowingRoute = NowShowingRouteImport.update({
   id: '/now-showing',
   path: '/now-showing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OriginalsRoute = OriginalsRouteImport.update({
+  id: '/originals',
+  path: '/originals',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OscarsRoute = OscarsRouteImport.update({
@@ -164,6 +170,7 @@ export interface FileRoutesByFullPath {
   '/links': typeof LinksRoute
   '/news': typeof NewsRoute
   '/now-showing': typeof NowShowingRoute
+  '/originals': typeof OriginalsRoute
   '/oscars': typeof OscarsRoute
   '/ott': typeof OttRoute
   '/privacy': typeof PrivacyRoute
@@ -190,6 +197,7 @@ export interface FileRoutesByTo {
   '/links': typeof LinksRoute
   '/news': typeof NewsRoute
   '/now-showing': typeof NowShowingRoute
+  '/originals': typeof OriginalsRoute
   '/oscars': typeof OscarsRoute
   '/ott': typeof OttRoute
   '/privacy': typeof PrivacyRoute
@@ -217,6 +225,7 @@ export interface FileRoutesById {
   '/links': typeof LinksRoute
   '/news': typeof NewsRoute
   '/now-showing': typeof NowShowingRoute
+  '/originals': typeof OriginalsRoute
   '/oscars': typeof OscarsRoute
   '/ott': typeof OttRoute
   '/privacy': typeof PrivacyRoute
@@ -245,6 +254,7 @@ export interface FileRouteTypes {
     | '/links'
     | '/news'
     | '/now-showing'
+    | '/originals'
     | '/oscars'
     | '/ott'
     | '/privacy'
@@ -271,6 +281,7 @@ export interface FileRouteTypes {
     | '/links'
     | '/news'
     | '/now-showing'
+    | '/originals'
     | '/oscars'
     | '/ott'
     | '/privacy'
@@ -297,6 +308,7 @@ export interface FileRouteTypes {
     | '/links'
     | '/news'
     | '/now-showing'
+    | '/originals'
     | '/oscars'
     | '/ott'
     | '/privacy'
@@ -324,6 +336,7 @@ export interface RootRouteChildren {
   LinksRoute: typeof LinksRoute
   NewsRoute: typeof NewsRoute
   NowShowingRoute: typeof NowShowingRoute
+  OriginalsRoute: typeof OriginalsRoute
   OscarsRoute: typeof OscarsRoute
   OttRoute: typeof OttRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -398,6 +411,13 @@ declare module '@tanstack/react-router' {
       path: '/now-showing'
       fullPath: '/now-showing'
       preLoaderRoute: typeof NowShowingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/originals': {
+      id: '/originals'
+      path: '/originals'
+      fullPath: '/originals'
+      preLoaderRoute: typeof OriginalsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/oscars': {
@@ -524,6 +544,7 @@ const rootRouteChildren: RootRouteChildren = {
   LinksRoute: LinksRoute,
   NewsRoute: NewsRoute,
   NowShowingRoute: NowShowingRoute,
+  OriginalsRoute: OriginalsRoute,
   OscarsRoute: OscarsRoute,
   OttRoute: OttRoute,
   PrivacyRoute: PrivacyRoute,

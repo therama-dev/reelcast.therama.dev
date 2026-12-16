@@ -100,6 +100,15 @@ export type ActorAnnouncementsResult = {
 
 export type AnnouncementTag = "ott" | "theatrical" | "trailer" | "poster" | "casting";
 
+export type EditorialMedia = {
+  url: string;
+  alt: string;
+  width: number | null;
+  height: number | null;
+  credit: string | null;
+  cover: boolean;
+};
+
 export type Announcement = {
   id: string;
   title: string;
@@ -109,8 +118,11 @@ export type Announcement = {
   featured_priority?: number;
   award_tags?: AwardTopic[];
   editorial_sections?: ("featured" | "ott" | "theatrical" | "casting" | "box_office")[];
+  /** True for articles ReelCast wrote itself. */
+  original?: boolean;
   editorial?: {
     body: string; ctaLabel: string | null; ctaUrl: string | null;
+    media?: EditorialMedia[];
     source?: { name: string; url: string; publishedAt: string | null };
   };
   media_kind?: "trailer" | "teaser" | "motion_poster" | "poster" | null;
@@ -135,6 +147,10 @@ export type Announcement = {
     analyzedAt?: string | null;
   };
 };
+
+export function isOriginal(article: Pick<Announcement, "original">): boolean {
+  return article.original === true;
+}
 
 export function isOttRoundup(article: Announcement): boolean {
   return article.featured_topics?.includes("ott-roundup") === true;

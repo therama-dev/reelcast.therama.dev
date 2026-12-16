@@ -87,6 +87,9 @@ export const ARTICLE_STATUSES = ["done", "pending"] as const;
 export type ArticleStatus = (typeof ARTICLE_STATUSES)[number];
 export const ARTICLE_TAGS = ["media", "featured", "box_office"] as const;
 export type ArticleTag = (typeof ARTICLE_TAGS)[number];
+/** Every list the article feed can ask for, including the Originals page. */
+export const FEED_TAGS = [...ARTICLE_TAGS, "originals"] as const;
+export type FeedTag = (typeof FEED_TAGS)[number];
 
 /** done = AI analysis finished; pending = not analysed yet (queued, retrying or failed). */
 const isDone = (a: Announcement) => a.ai.status === "done";
@@ -98,7 +101,7 @@ export const getAnnouncements = createServerFn({ method: "GET" })
         limit: z.number().int().min(1).max(100),
         offset: z.number().int().min(0),
         status: z.enum(ARTICLE_STATUSES),
-        tag: z.enum(ARTICLE_TAGS).optional(),
+        tag: z.enum(FEED_TAGS).optional(),
         from: z.iso.date().optional(),
         includePinned: z.boolean().optional(),
       })

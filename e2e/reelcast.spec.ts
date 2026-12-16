@@ -172,6 +172,61 @@ test("header links open both awards pages and the group filter narrows categorie
   await expect(page.getByRole("heading", { level: 1, name: "Oscars" })).toBeVisible();
 });
 
+test.describe("ReelCast Originals", () => {
+  test("the header opens Originals and every card image carries the badge", async ({ page, isMobile }) => {
+    await page.goto("/");
+    await expect(page.getByLabel("Theme: light")).toBeVisible();
+    const nav = page.getByRole("link", { name: "Originals", exact: true });
+    if (isMobile) await nav.scrollIntoViewIfNeeded();
+    await nav.click();
+    await expect(page).toHaveURL(/\/originals$/);
+    await expect(page.getByRole("heading", { level: 1, name: "ReelCast Originals" })).toBeVisible();
+    const cards = page.getByTestId("originals-grid").getByRole("article");
+    await expect(cards).toHaveCount(2);
+    for (const card of await cards.all()) {
+      const badge = card.getByTestId("original-badge");
+      await expect(badge).toHaveText("ReelCast Original");
+      const [b, c] = [await badge.boundingBox(), await card.boundingBox()];
+      expect(b!.x - c!.x).toBeLessThan(16);
+      expect(b!.y - c!.y).toBeLessThan(16);
+    }
+    await expect(page.getByText(/featureplus/i)).toHaveCount(0);
+  });
+
+  test("filters write to the URL and survive a reload", async ({ page }) => {
+    await page.goto("/originals");
+    await expect(page.getByLabel("Theme: light")).toBeVisible();
+    await page.getByRole("button", { name: "Box office" }).click();
+    await expect(page).toHaveURL(/kind=box_office/);
+    const grid = page.getByTestId("originals-grid");
+    await expect(grid.getByRole("article")).toHaveCount(1);
+    await expect(grid).toContainText("Box office this morning");
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Box office" })).toHaveAttribute("aria-pressed", "true");
+    await expect(grid.getByRole("article")).toHaveCount(1);
+    await page.getByRole("button", { name: "All" }).click();
+    await expect(page).toHaveURL(/\/originals$/);
+    await expect(grid.getByRole("article")).toHaveCount(2);
+  });
+
+  test("an Original shows headings, a list and a carousel with the badge", async ({ page }) => {
+    await page.goto("/article/11111111-1111-4111-8111-111111111111");
+    await expect(page.getByLabel("Theme: light")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "If you pick one" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 3, name: "Also new" })).toBeVisible();
+    await expect(page.getByTestId("article-body").getByRole("listitem")).toHaveCount(2);
+    await expect(page.getByText("Dates and platforms are as reported")).toBeVisible();
+    const carousel = page.getByRole("figure");
+    await expect(carousel.getByRole("img")).toHaveAttribute("alt", "Mountain Film still");
+    await expect(carousel.getByTestId("original-badge")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Read original at/ })).toHaveCount(0);
+    await carousel.getByRole("button", { name: "Next image" }).click();
+    await expect(carousel.getByRole("img")).toHaveAttribute("alt", "Lake Series still");
+    await carousel.getByRole("button", { name: "Previous image" }).click();
+    await expect(carousel.getByRole("img")).toHaveAttribute("alt", "Mountain Film still");
+  });
+});
+
 // SEO title pages: canonical URLs, redirects, 404s, structured data and sitemaps (stub API in e2e/catalog.mjs).
 const jsonLd = async (page: import("@playwright/test").Page) =>
   Promise.all(

@@ -16,6 +16,7 @@ import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { AwardBadges } from "@/components/AwardBadges";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
+import { OriginalBadge } from "@/components/OriginalBadge";
 import { ArticleImage } from "@/components/ArticleImage";
 import { domainOf, SourceFavicon } from "@/components/NewsCard";
 import { Badge } from "@/components/ui/badge";
@@ -167,6 +168,7 @@ export function FeaturedCarousel({ stories, preview = false }: { stories: Announ
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/15" />
         <div className="absolute left-4 top-4 flex items-center gap-2">
+          {story.original && <OriginalBadge overlay={false} className="bg-amber-400 text-amber-950 shadow-sm dark:bg-amber-400 dark:text-amber-950" />}
           {isFeaturedArticle(story) && <FeaturedBadge />}
           {(!isFeaturedArticle(story) || story.media_kind) && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-white backdrop-blur-xs">
@@ -271,6 +273,7 @@ export function TileCard({ item }: { item: Announcement }) {
           title={item.title}
           className="h-full w-full rounded-none transition-transform duration-500 motion-safe:group-hover:scale-105"
         />
+        {item.original && <OriginalBadge />}
         {platform && (
           <span className="absolute bottom-2 left-2 rounded-md bg-background/90 px-2 py-0.5 text-[11px] font-semibold text-foreground shadow-xs backdrop-blur-xs">
             {platform}
