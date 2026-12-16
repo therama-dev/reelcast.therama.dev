@@ -16,7 +16,7 @@ import {
   getRelatedAnnouncements,
   searchAnnouncements,
 } from "./movies.functions";
-import type { ArticleStatus, ArticleTag } from "./movies.functions";
+import type { ArticleStatus, FeedTag } from "./movies.functions";
 import type { AwardTopic, BoxOfficeMarket } from "./movies.types";
 import { getPublicStats } from "./status.functions";
 import type { AnalyticsDays } from "./status.types";
@@ -54,7 +54,7 @@ export const announcementsQuery = (status: ArticleStatus, page: number, perPage:
 
 export const announcementsInfiniteQuery = (
   perPage = NEWS_DEFAULT_PER_PAGE,
-  tag?: ArticleTag,
+  tag?: FeedTag,
 ) =>
   infiniteQueryOptions({
     queryKey: ["announcements-infinite", "done", perPage, tag ?? "all"],

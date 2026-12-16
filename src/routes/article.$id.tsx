@@ -11,6 +11,9 @@ import { ImportedArticleSource } from "@/components/ImportedArticleSource";
 import { ArticleShareMenu } from "@/components/ArticleShareMenu";
 import { PostReactions } from "@/components/PostReactions";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
+import { OriginalBadge } from "@/components/OriginalBadge";
+import { ArticleBody } from "@/components/ArticleBody";
+import { ArticleGallery } from "@/components/ArticleGallery";
 import { NewsCard } from "@/components/NewsCard";
 import { VideoEmbedFrame } from "@/components/VideoEmbedFrame";
 import { getVideoEmbedUrl } from "@/lib/video-embed";
@@ -91,6 +94,7 @@ function ArticlePage() {
                 </span>
                 {article.published_at && <span aria-hidden="true">·</span>}
                 {article.published_at && <PublishedTime value={article.published_at} />}
+                {article.original && <OriginalBadge overlay={false} />}
                 {isFeaturedArticle(article) && <FeaturedBadge />}
                 {article.ai.isOtt && (
                   <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
@@ -119,7 +123,11 @@ function ArticlePage() {
           </header>
 
           {articleVideo?.placement === "after-title" && player}
-          <ArticleMedia key={article.id} article={article} embedUrl={embedUrl} />
+          {article.editorial?.media?.length ? (
+            <ArticleGallery media={article.editorial.media} title={article.title} original={article.original === true} />
+          ) : (
+            <ArticleMedia key={article.id} article={article} embedUrl={embedUrl} />
+          )}
           {isVideo && !embedUrl && (
             <p className="mt-2 text-sm text-muted-foreground">In-app playback is unavailable for this video.</p>
           )}
@@ -134,7 +142,7 @@ function ArticlePage() {
             )}
             {article.editorial ? (
               <div className="space-y-4">
-                <p className="whitespace-pre-wrap">{article.editorial.body}</p>
+                <ArticleBody body={article.editorial.body} />
                 {article.editorial.ctaUrl && article.editorial.ctaLabel && (
                   <a href={article.editorial.ctaUrl} className="inline-block font-medium text-primary underline">
                     {article.editorial.ctaLabel}
@@ -211,7 +219,7 @@ function ArticlePage() {
 
           {importedSource ? (
             <ImportedArticleSource source={importedSource} />
-          ) : roundup ? (
+          ) : article.original && !roundup ? null : roundup ? (
             <Link to="/ott" className="mt-8 inline-flex items-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold hover:bg-muted">
               Browse the full OTT calendar
             </Link>
@@ -251,7 +259,7 @@ export function ArticleMedia({ article, embedUrl }: { article: Announcement; emb
     return <VideoEmbedFrame src={embedUrl} title={article.title} className="mt-6" />;
   }
 
-  const artwork = (
+  const image = (
     <ArticleImage
       src={article.image_url}
       fallbackSrc={article.fallback_image_url}
@@ -263,6 +271,7 @@ export function ArticleMedia({ article, embedUrl }: { article: Announcement; emb
       className={isPoster ? "aspect-[4/3] max-h-[70dvh] w-full rounded-lg" : "aspect-video w-full rounded-lg"}
     />
   );
+  const artwork = article.original ? <div className="relative">{image}<OriginalBadge /></div> : image;
 
   return (
     <div className="mt-6">
