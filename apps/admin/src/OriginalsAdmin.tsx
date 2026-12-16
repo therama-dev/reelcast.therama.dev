@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "./AdminSession";
 import { OriginalsIdeas, type ComposeInput } from "./OriginalsIdeas";
+import { OriginalsRuns } from "./OriginalsRuns";
 import { api } from "./queries";
 
 const route = getRouteApi("/v2/editorial/originals");
@@ -466,6 +467,14 @@ export function OriginalsAdmin() {
           disabled={busy || jobActive || !data.enabled}
           job={job}
           onGenerate={(input) => void generate(input)}
+        />
+      )}
+
+      {data?.enabled && (
+        <OriginalsRuns
+          csrf={csrf}
+          disabled={busy}
+          onOpen={(draftId) => void navigate({ search: { tab, id: draftId } })}
         />
       )}
 
