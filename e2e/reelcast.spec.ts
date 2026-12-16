@@ -225,6 +225,8 @@ test.describe("ReelCast Originals", () => {
     await carousel.getByRole("button", { name: "Previous image" }).click();
     await expect(carousel.getByRole("img")).toHaveAttribute("alt", "Mountain Film still");
   });
+});
+
 // SEO title pages: canonical URLs, redirects, 404s, structured data and sitemaps (stub API in e2e/catalog.mjs).
 const jsonLd = async (page: import("@playwright/test").Page) =>
   Promise.all(
