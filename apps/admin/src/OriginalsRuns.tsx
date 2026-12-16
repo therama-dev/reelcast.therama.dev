@@ -28,6 +28,91 @@ const STATUS_LABELS: Record<Run["status"], string> = {
 
 const path = "v2/editorial/originals/runs";
 
+export const RUN_TYPE_LABELS: Record<string, string> = {
+  ott_weekly: "Weekly OTT",
+  ott_daily: "Daily OTT",
+  theatre_weekly: "Weekly theatre",
+  theatre_daily: "Daily theatre",
+  box_office_daily: "Box office",
+};
+const CITY_NAMES: Record<string, string> = { delhi: "Delhi NCR", vizag: "Visakhapatnam" };
+/** "Daily theatre, Hyderabad", "Weekly OTT, Telugu", "Box office". */
+export function runLabel(type: string, scope: string) {
+  const what = RUN_TYPE_LABELS[type] ?? type;
+  if (!scope) return what;
+  const where =
+    CITY_NAMES[scope] ??
+    scope.replace(/(^|-)(\w)/g, (_, d: string, c: string) => (d ? " " : "") + c.toUpperCase());
+  return `${what}, ${where}`;
+}
+
+export type MorningReport = {
+  day: string;
+  yesterday: {
+    day: string;
+    counts: Record<
+      "published" | "drafted" | "skipped" | "failed" | "planned" | "generating",
+      number
+    >;
+  };
+  today: Array<{ type: string; scope: string; at: string }>;
+  waitingDrafts: Array<{ id: string; title: string; type: string | null; warnings: number }>;
+  missed: number;
+  claude: { requests: number; limit: number };
+};
+
+/** The morning report in one paragraph and a short schedule, the same facts as the 07:30 email. */
+export function MorningReportCard({ onOpen }: { onOpen: (draftId: string) => void }) {
+  const report = useQuery({
+    queryKey: ["admin", "originals", "report"],
+    queryFn: () => api<{ data: MorningReport }>("v2/editorial/originals/report"),
+  });
+  if (report.isError)
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {report.error.message}
+      </p>
+    );
+  const r = report.data?.data;
+  if (!r) return null;
+  const c = r.yesterday.counts;
+  return (
+    <div
+      aria-label="Morning report"
+      className="space-y-2 rounded-lg border bg-muted/30 p-3 text-sm"
+    >
+      <p>
+        <span className="font-medium">Yesterday:</span> {c.published} published, {c.drafted} held
+        for review, {c.skipped} skipped, {c.failed} missed. Claude: {r.claude.requests} of{" "}
+        {r.claude.limit} a day.
+      </p>
+      <p>
+        <span className="font-medium">Today:</span>{" "}
+        {r.today.length
+          ? r.today.map((t) => `${t.at} ${runLabel(t.type, t.scope)}`).join(" · ")
+          : "nothing scheduled."}
+      </p>
+      {r.waitingDrafts.length > 0 && (
+        <div>
+          <span className="font-medium">Waiting for you:</span>
+          <ul className="mt-1 space-y-1">
+            {r.waitingDrafts.map((d) => (
+              <li key={d.id} className="flex items-center gap-2">
+                <button type="button" className="text-left underline" onClick={() => onOpen(d.id)}>
+                  {d.title}
+                </button>
+                <span className="text-xs text-muted-foreground">
+                  {d.warnings} warning{d.warnings === 1 ? "" : "s"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** "Mon 4 Jan, 09:00" in India time. */
 export function runTime(iso: string) {
   return new Intl.DateTimeFormat("en-IN", {
@@ -94,6 +179,7 @@ export function OriginalsRuns({
           {all ? "Show missed only" : "Show all runs"}
         </Button>
       </div>
+      {runs.data?.auto && <MorningReportCard onOpen={onOpen} />}
       {runs.isError && (
         <p role="alert" className="text-sm text-destructive">
           {runs.error.message}
@@ -117,7 +203,9 @@ export function OriginalsRuns({
               aria-label={`${run.scope} ${run.periodKey}`}
               className="flex flex-wrap items-center gap-3 p-3 text-sm"
             >
-              <span className="w-28 shrink-0 font-medium capitalize">{run.scope}</span>
+              <span className="w-44 shrink-0 font-medium">
+                {runLabel(run.originalType, run.scope)}
+              </span>
               <span className="w-36 shrink-0 text-muted-foreground">
                 {runTime(run.scheduledFor)}
               </span>
