@@ -1,5 +1,5 @@
-import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { POLL_FILM_TMDB } from "@/lib/poll-films";
 import { getPoll, percent, pollImagePath, polls } from "@/lib/polls";
 
 describe("Oscar shortlist polls", () => {
@@ -34,10 +34,17 @@ describe("Oscar shortlist polls", () => {
     });
   });
 
-  it("has a share image for the index and every poll", () => {
-    for (const slug of ["index", ...polls.map((p) => p.slug)]) {
-      expect(existsSync(`public${pollImagePath(slug)}`), slug).toBe(true);
-    }
+  it("names a generated share image in each format", () => {
+    expect(pollImagePath("sound")).toBe("/og/polls/sound.png");
+    expect(pollImagePath("sound", "post")).toBe("/og/polls/sound-post.png");
+    expect(pollImagePath("index", "story")).toBe("/og/polls/index-story.png");
+  });
+
+  it("uses every TMDB mapping and links mapped films to their posters", () => {
+    const films = new Set(polls.flatMap((p) => p.options.map((o) => o.film)));
+    for (const film of Object.keys(POLL_FILM_TMDB)) expect(films.has(film), film).toBe(true);
+    const odyssey = polls.flatMap((p) => p.options).find((o) => o.film === "The Odyssey");
+    expect(odyssey?.tmdbId).toBe(1368337);
   });
 
   it("looks polls up by slug and computes shares", () => {

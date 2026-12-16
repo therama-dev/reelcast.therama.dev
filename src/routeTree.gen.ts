@@ -45,6 +45,7 @@ import { Route as ApiDigestsPreferencesRouteImport } from './routes/api/digests/
 import { Route as ApiDigestsReasonRouteImport } from './routes/api/digests/reason'
 import { Route as ApiDigestsSignupRouteImport } from './routes/api/digests/signup'
 import { Route as ApiDigestsUnsubscribeRouteImport } from './routes/api/digests/unsubscribe'
+import { Route as OgPollsFileRouteImport } from './routes/og.polls.$file'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -226,6 +227,11 @@ const ApiDigestsUnsubscribeRoute = ApiDigestsUnsubscribeRouteImport.update({
   path: '/api/digests/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OgPollsFileRoute = OgPollsFileRouteImport.update({
+  id: '/og/polls/$file',
+  path: '/og/polls/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -264,6 +270,7 @@ export interface FileRoutesByFullPath {
   '/api/digests/reason': typeof ApiDigestsReasonRoute
   '/api/digests/signup': typeof ApiDigestsSignupRoute
   '/api/digests/unsubscribe': typeof ApiDigestsUnsubscribeRoute
+  '/og/polls/$file': typeof OgPollsFileRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -302,6 +309,7 @@ export interface FileRoutesByTo {
   '/api/digests/reason': typeof ApiDigestsReasonRoute
   '/api/digests/signup': typeof ApiDigestsSignupRoute
   '/api/digests/unsubscribe': typeof ApiDigestsUnsubscribeRoute
+  '/og/polls/$file': typeof OgPollsFileRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -341,6 +349,7 @@ export interface FileRoutesById {
   '/api/digests/reason': typeof ApiDigestsReasonRoute
   '/api/digests/signup': typeof ApiDigestsSignupRoute
   '/api/digests/unsubscribe': typeof ApiDigestsUnsubscribeRoute
+  '/og/polls/$file': typeof OgPollsFileRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -381,6 +390,7 @@ export interface FileRouteTypes {
     | '/api/digests/reason'
     | '/api/digests/signup'
     | '/api/digests/unsubscribe'
+    | '/og/polls/$file'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -419,6 +429,7 @@ export interface FileRouteTypes {
     | '/api/digests/reason'
     | '/api/digests/signup'
     | '/api/digests/unsubscribe'
+    | '/og/polls/$file'
   id:
     | '__root__'
     | '/'
@@ -457,6 +468,7 @@ export interface FileRouteTypes {
     | '/api/digests/reason'
     | '/api/digests/signup'
     | '/api/digests/unsubscribe'
+    | '/og/polls/$file'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -496,6 +508,7 @@ export interface RootRouteChildren {
   ApiDigestsReasonRoute: typeof ApiDigestsReasonRoute
   ApiDigestsSignupRoute: typeof ApiDigestsSignupRoute
   ApiDigestsUnsubscribeRoute: typeof ApiDigestsUnsubscribeRoute
+  OgPollsFileRoute: typeof OgPollsFileRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -752,6 +765,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDigestsUnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/og/polls/$file': {
+      id: '/og/polls/$file'
+      path: '/og/polls/$file'
+      fullPath: '/og/polls/$file'
+      preLoaderRoute: typeof OgPollsFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -792,6 +812,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDigestsReasonRoute: ApiDigestsReasonRoute,
   ApiDigestsSignupRoute: ApiDigestsSignupRoute,
   ApiDigestsUnsubscribeRoute: ApiDigestsUnsubscribeRoute,
+  OgPollsFileRoute: OgPollsFileRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

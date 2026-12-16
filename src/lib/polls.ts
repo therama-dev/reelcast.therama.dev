@@ -5,8 +5,16 @@
  */
 import { z } from "zod";
 import { slugify } from "@/lib/seo";
+import { POLL_FILM_TMDB } from "./poll-films";
 
-export type PollOption = { id: string; label: string; detail?: string };
+/** `film` is the film the option stands for (a song's film); `tmdbId` is null when unmatched. */
+export type PollOption = {
+  id: string;
+  label: string;
+  detail?: string;
+  film: string;
+  tmdbId: number | null;
+};
 export type Poll = {
   slug: string;
   category: string;
@@ -22,10 +30,13 @@ type RawOption = string | [label: string, detail: string];
 
 function option(raw: RawOption): PollOption {
   const [label, detail] = typeof raw === "string" ? [raw, undefined] : raw;
+  const film = detail?.startsWith("from ") ? detail.slice(5) : label;
   return {
     id: slugify(detail ? `${label} ${detail}` : label),
     label,
     ...(detail ? { detail } : {}),
+    film,
+    tmdbId: POLL_FILM_TMDB[film] ?? null,
   };
 }
 
@@ -233,7 +244,15 @@ export const polls: Poll[] = [
 const bySlug = new Map(polls.map((p) => [p.slug, p]));
 export const getPoll = (slug: string) => bySlug.get(slug) ?? null;
 export const pollPath = (slug: string) => `/polls/${slug}`;
-export const pollImagePath = (slug: string) => `/og/polls/${slug}.png`;
+/** Share images, drawn on request from the poll and its posters (see poll-image.server.tsx). */
+export type PollImageFormat = "link" | "post" | "story";
+export const POLL_IMAGE_SIZES: Record<PollImageFormat, { width: number; height: number }> = {
+  link: { width: 1200, height: 630 },
+  post: { width: 1080, height: 1350 },
+  story: { width: 1080, height: 1920 },
+};
+export const pollImagePath = (slug: string, format: PollImageFormat = "link") =>
+  `/og/polls/${slug}${format === "link" ? "" : `-${format}`}.png`;
 
 const count = z.number().int().nonnegative();
 export const pollResults = z.object({

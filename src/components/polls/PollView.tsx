@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Check, Copy, Share2, Vote } from "lucide-react";
+import { Check, Copy, Download, ImageIcon, Share2, Vote } from "lucide-react";
 import BrandIcon from "@/components/BrandIcon";
 import { buildShareLinks } from "@/components/ArticleShareMenu";
+import { Poster } from "@/components/Poster";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   POLL_EVENT,
   POLL_NOMINATIONS_DATE,
   percent,
+  pollImagePath,
   pollPath,
   pollResults,
   polls,
   type Poll,
+  type PollImageFormat,
   type PollResults,
 } from "@/lib/polls";
 import { absoluteUrl } from "@/lib/seo";
@@ -31,7 +34,9 @@ async function readJson(response: Response): Promise<PollResults> {
   return pollResults.parse(body);
 }
 
-export function PollView({ poll }: { poll: Poll }) {
+type Posters = Record<string, string | null>;
+
+export function PollView({ poll, posters = {} }: { poll: Poll; posters?: Posters }) {
   const [results, setResults] = useState<PollResults | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [selected, setSelected] = useState<string | null>(null);
@@ -109,38 +114,53 @@ export function PollView({ poll }: { poll: Poll }) {
 
       <section aria-label="Poll" className="mt-6 rounded-xl border bg-card p-3 sm:p-4">
         {showResults && results ? (
-          <PollResultsList poll={poll} results={results} />
+          <PollResultsList poll={poll} results={results} posters={posters} />
         ) : (
           <fieldset disabled={status === "voting" || status === "unavailable"}>
             <legend className="sr-only">{poll.question}</legend>
-            <ul className="grid gap-1.5">
-              {poll.options.map((option) => (
-                <li key={option.id}>
-                  <label
-                    className={cn(
-                      "flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors hover:bg-secondary",
-                      selected === option.id && "border-primary bg-secondary",
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="poll-option"
-                      value={option.id}
-                      checked={selected === option.id}
-                      onChange={() => setSelected(option.id)}
-                      className="accent-[var(--primary)]"
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold leading-snug">
-                        {option.label}
-                      </span>
-                      {option.detail && (
-                        <span className="block text-xs text-muted-foreground">{option.detail}</span>
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+              {poll.options.map((option) => {
+                const checked = selected === option.id;
+                return (
+                  <li key={option.id}>
+                    <label
+                      className={cn(
+                        "group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-lg border bg-background transition hover:border-primary/60",
+                        checked && "border-primary ring-2 ring-primary",
                       )}
-                    </span>
-                  </label>
-                </li>
-              ))}
+                    >
+                      <input
+                        type="radio"
+                        name="poll-option"
+                        value={option.id}
+                        checked={checked}
+                        onChange={() => setSelected(option.id)}
+                        className="sr-only"
+                      />
+                      <Poster
+                        src={posters[option.id]}
+                        title={option.film}
+                        className="aspect-[2/3] w-full"
+                      />
+                      {checked && (
+                        <span className="absolute right-1.5 top-1.5 inline-flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow">
+                          <Check className="size-4" aria-hidden="true" />
+                        </span>
+                      )}
+                      <span className="min-w-0 p-2">
+                        <span className="line-clamp-2 block text-xs font-semibold leading-snug sm:text-sm">
+                          {option.label}
+                        </span>
+                        {option.detail && (
+                          <span className="line-clamp-1 block text-[11px] text-muted-foreground sm:text-xs">
+                            {option.detail}
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
             </ul>
           </fieldset>
         )}
@@ -176,6 +196,7 @@ export function PollView({ poll }: { poll: Poll }) {
       </section>
 
       <PollShare poll={poll} />
+      <PollImageShare poll={poll} />
 
       <section aria-label="More polls" className="mt-10">
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
@@ -199,7 +220,15 @@ export function PollView({ poll }: { poll: Poll }) {
   );
 }
 
-export function PollResultsList({ poll, results }: { poll: Poll; results: PollResults }) {
+export function PollResultsList({
+  poll,
+  results,
+  posters = {},
+}: {
+  poll: Poll;
+  results: PollResults;
+  posters?: Posters;
+}) {
   const ranked = useMemo(
     () =>
       poll.options
@@ -224,7 +253,12 @@ export function PollResultsList({ poll, results }: { poll: Poll; results: PollRe
                 style={{ width: `${share}%` }}
               />
               <span className="relative flex items-center justify-between gap-3">
-                <span className="min-w-0">
+                <Poster
+                  src={posters[option.id]}
+                  title={option.film}
+                  className="aspect-[2/3] w-9 shrink-0 rounded [&_span]:hidden [&_svg]:size-4"
+                />
+                <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5 text-sm font-semibold leading-snug">
                     {option.label}
                     {mine && (
@@ -293,6 +327,91 @@ function PollShare({ poll }: { poll: Poll }) {
           {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
           {copied ? "Copied" : "Copy link"}
         </Button>
+      </div>
+    </section>
+  );
+}
+
+const IMAGE_FORMATS: { format: PollImageFormat; label: string; hint: string }[] = [
+  { format: "post", label: "Post image", hint: "4:5, for Instagram and Facebook posts" },
+  { format: "story", label: "Story image", hint: "9:16, for Instagram and WhatsApp stories" },
+];
+
+// Instagram posts and stories don't turn links into preview cards, so readers share the poll as a
+// picture. On phones the system share sheet offers Instagram directly; elsewhere it downloads.
+function PollImageShare({ poll }: { poll: Poll }) {
+  const [busy, setBusy] = useState<PollImageFormat | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const url = absoluteUrl(pollPath(poll.slug));
+
+  async function shareImage(format: PollImageFormat) {
+    setBusy(format);
+    setError(null);
+    try {
+      const response = await fetch(pollImagePath(poll.slug, format));
+      if (!response.ok) throw new Error("image");
+      const blob = await response.blob();
+      const name = `reelcast-${poll.slug}-poll-${format}.png`;
+      const file = new File([blob], name, { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator
+          .share({ files: [file], text: `${poll.question} Vote on Reelcast: ${url}` })
+          .catch(() => undefined);
+      } else {
+        const href = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = href;
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(href), 5_000);
+      }
+    } catch {
+      setError("The image couldn't be made just now. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section aria-label="Share as an image" className="mt-6 rounded-xl border bg-card p-3 sm:p-4">
+      <div className="flex gap-4">
+        <img
+          src={pollImagePath(poll.slug, "post")}
+          alt={`${poll.question} poll image with the ${poll.category} shortlist posters`}
+          width={1080}
+          height={1350}
+          loading="lazy"
+          className="hidden w-28 shrink-0 rounded-md border sm:block"
+        />
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+            <ImageIcon className="size-4" aria-hidden="true" /> Share as an image
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            For Instagram and other apps that don't show link previews. The image shows the
+            question, the posters and the poll address.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {IMAGE_FORMATS.map(({ format, label, hint }) => (
+              <Button
+                key={format}
+                variant="outline"
+                size="sm"
+                title={hint}
+                disabled={busy !== null}
+                onClick={() => void shareImage(format)}
+              >
+                <Download className="size-4" aria-hidden="true" />
+                {busy === format ? "Preparing…" : label}
+              </Button>
+            ))}
+          </div>
+          {error && (
+            <p role="alert" className="mt-2 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
       </div>
     </section>
   );
