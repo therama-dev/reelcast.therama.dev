@@ -8,6 +8,7 @@ import {
   urlsetXml,
 } from "./seo";
 import type { SitemapEntry } from "./seo.types";
+import { pollPath, polls } from "./polls";
 
 /** The sitemaps listed in /sitemap.xml, each served at /sitemaps/{name}.xml. */
 export const SITEMAPS = ["pages", "movies", "series", "people", "platforms", "articles"] as const;
@@ -21,6 +22,7 @@ export const STATIC_PAGES = [
   "/calendar",
   "/box-office",
   "/oscars",
+  "/polls",
   "/golden-globes",
   "/stats",
   "/about",
@@ -67,7 +69,9 @@ export async function sitemapUrls(
 ): Promise<{ loc: string; lastmod?: string | null }[]> {
   switch (name) {
     case "pages":
-      return STATIC_PAGES.map((p) => ({ loc: absoluteUrl(p) }));
+      return [...STATIC_PAGES, ...polls.map((p) => pollPath(p.slug))].map((p) => ({
+        loc: absoluteUrl(p),
+      }));
     case "movies":
     case "series": {
       const mediaType = name === "movies" ? "movie" : "tv";

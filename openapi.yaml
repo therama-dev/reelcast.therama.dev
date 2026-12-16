@@ -16,6 +16,7 @@ servers:
     description: npm run dev
 tags:
   - name: Digests
+  - name: Polls
   - name: Reactions
   - name: Analytics
 
@@ -124,6 +125,46 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '404': { description: No recent unsubscribe for this link }
         '502': { $ref: '#/components/responses/Error' }
+  /api/polls:
+    get:
+      tags: [Polls]
+      summary: Vote counts for one Oscar shortlist poll
+      description: |
+        `poll` is a slug from src/lib/polls.ts. `myVote` is filled when the signed `reelcast_poll` cookie has voted.
+        Responses are `private, no-store`. Returns 503 when `POLLS_SECRET` or `POLLS_API_URL` is not configured.
+      parameters:
+        - { name: poll, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: 'Results: { poll, counts, total, myVote }' }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+    post:
+      tags: [Polls]
+      summary: Vote in an Oscar shortlist poll
+      description: |
+        Same-origin only (`Origin` must match, `Sec-Fetch-Site` same-origin), JSON only, at most 2 KB.
+        Sets the signed `reelcast_poll` cookie (HttpOnly, path /api/polls) on the first vote. One vote per browser
+        per poll; a new vote replaces the earlier one. Returns the poll's results.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [poll, option]
+              properties:
+                poll: { type: string, maxLength: 120 }
+                option: { type: string, maxLength: 120 }
+      responses:
+        '200': { description: 'Results: { poll, counts, total, myVote }' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '429': { description: Rate limited; carries Retry-After }
+        '503': { $ref: '#/components/responses/Error' }
   /api/reactions:
     post:
       tags: [Reactions]
