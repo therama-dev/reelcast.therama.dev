@@ -31,6 +31,7 @@ function fakeBackend(
   enabled = true,
   generate?: { claude: boolean; warnings: string[] },
   ideas: Record<string, unknown>[] = [],
+  runs: Record<string, unknown>[] = [],
 ) {
   const rows: Row[] = [];
   const hidden = new Set<string>();
@@ -72,6 +73,16 @@ function fakeBackend(
         destinations: ["telegram"],
         ...(generate ? { claude: generate.claude, generateTypes: ["ott_weekly"] } : {}),
       });
+    }
+    if (path.startsWith(base + "/runs?")) {
+      const all = path.endsWith("status=all");
+      return json({ data: runs.filter((r) => all || r.status === "failed"), auto: true });
+    }
+    const retry = path.match(/\/runs\/(\d+)\/retry$/);
+    if (retry) {
+      const run = runs.find((r) => r.id === retry[1])!;
+      Object.assign(run, { status: "planned", reason: null });
+      return json({ ok: true });
     }
     if (path === base + "/ideas") {
       return json({
@@ -465,6 +476,58 @@ describe("Originals admin", () => {
         to: "2026-12-20",
       }),
     );
+  });
+
+  it("lists missed automatic runs and retries one", async () => {
+    const backend = fakeBackend(
+      true,
+      undefined,
+      [],
+      [
+        {
+          id: "12",
+          originalType: "ott_weekly",
+          periodKey: "2027-01-04",
+          scope: "telugu",
+          status: "failed",
+          scheduledFor: "2027-01-04T03:30:00Z",
+          attempts: 1,
+          reason: "Missed its time (the server was busy or down). Retry to run it now.",
+          draftId: null,
+          articleId: null,
+        },
+        {
+          id: "13",
+          originalType: "ott_weekly",
+          periodKey: "2027-01-04",
+          scope: "tamil",
+          status: "published",
+          scheduledFor: "2027-01-04T04:30:00Z",
+          attempts: 1,
+          reason: null,
+          draftId: null,
+          articleId: null,
+        },
+      ],
+    );
+    renderAt("/v2/editorial/originals");
+    const section = await screen.findByRole("region", { name: "Automatic runs" });
+    const telugu = await within(section).findByRole("listitem", { name: "telugu 2027-01-04" });
+    expect(telugu).toHaveTextContent("Missed");
+    expect(telugu).toHaveTextContent("Mon, 4 Jan, 09:00");
+    expect(within(section).queryByRole("listitem", { name: "tamil 2027-01-04" })).toBeNull();
+    fireEvent.click(within(section).getByRole("button", { name: "Show all runs" }));
+    expect(
+      await within(section).findByRole("listitem", { name: "tamil 2027-01-04" }),
+    ).toHaveTextContent("Published");
+    fireEvent.click(within(section).getByRole("button", { name: "Show missed only" }));
+    const again = await within(section).findByRole("listitem", { name: "telugu 2027-01-04" });
+    fireEvent.click(within(again).getByRole("button", { name: "Retry" }));
+    expect(
+      await within(section).findByText("Queued. It runs within a minute."),
+    ).toBeInTheDocument();
+    expect(backend.calls.find((c) => c.path.endsWith("/runs/12/retry"))?.csrf).toBe("fixture");
+    expect(await within(section).findByText("Nothing missed.")).toBeInTheDocument();
   });
 
   it("says when Claude writing is off", async () => {
