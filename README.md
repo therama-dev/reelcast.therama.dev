@@ -113,3 +113,5 @@ text.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+<!-- Deploy gate test: production deploys wait for the Deploy gate check. -->
