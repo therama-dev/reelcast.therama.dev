@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "./AdminSession";
+import { OriginalsIdeas, type ComposeInput } from "./OriginalsIdeas";
 import { api } from "./queries";
 
 const route = getRouteApi("/v2/editorial/originals");
@@ -278,10 +279,21 @@ export function OriginalsAdmin() {
     }
   }
 
-  function startNew() {
+  function startNew(seed?: ComposeInput) {
     if (dirty && !window.confirm("Discard unsaved changes to this Original?")) return;
     setCurrent(null);
-    setFields({ ...blank, language: data?.languages[0] ?? null });
+    setFields(
+      seed
+        ? {
+            ...blank,
+            originalType: (data?.types.includes(seed.originalType as OriginalType)
+              ? seed.originalType
+              : "feature") as OriginalType,
+            language: seed.language,
+            title: seed.title,
+          }
+        : { ...blank, language: data?.languages[0] ?? null },
+    );
     setDirty(false);
     setMode("write");
     if (id) void navigate({ search: { tab }, ignoreBlocker: true });
@@ -417,7 +429,7 @@ export function OriginalsAdmin() {
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-7 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-semibold sm:text-4xl">Originals</h1>
-        <Button onClick={startNew} disabled={busy || !data?.enabled}>
+        <Button onClick={() => startNew()} disabled={busy || !data?.enabled}>
           New Original
         </Button>
       </div>
@@ -454,6 +466,15 @@ export function OriginalsAdmin() {
           disabled={busy || jobActive || !data.enabled}
           job={job}
           onGenerate={(input) => void generate(input)}
+        />
+      )}
+
+      {data?.enabled && (
+        <OriginalsIdeas
+          csrf={csrf}
+          disabled={busy || jobActive}
+          onGenerate={({ originalType: _type, ...input }) => void generate(input)}
+          onCompose={(seed) => startNew(seed)}
         />
       )}
 
