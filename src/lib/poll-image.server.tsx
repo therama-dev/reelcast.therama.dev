@@ -11,7 +11,7 @@ import interSemiBold from "@/assets/og/Inter-SemiBold.otf?inline";
 import interBold from "@/assets/og/Inter-Bold.otf?inline";
 import displayBold from "@/assets/og/InterDisplay-Bold.otf?inline";
 import logo from "@/assets/og/logo-128.png?inline";
-import { POLL_EVENT, POLL_IMAGE_SIZES, type Poll, type PollImageFormat } from "./polls";
+import { POLL_IMAGE_SIZES, getAward, pollPath, type Poll, type PollImageFormat } from "./polls";
 import { posterUrl, smallPoster } from "./poll-posters.server";
 
 const GOLD = "#f7b500";
@@ -69,12 +69,17 @@ export type PollCard = {
 };
 
 export function pollCard(poll: Poll): PollCard {
+  const award = getAward(poll.award)!;
+  const n = poll.options.length;
   return {
-    kicker: `${POLL_EVENT} shortlist poll · ${poll.category}`,
+    kicker: `${award.event} · ${poll.category}`,
     question: poll.question,
-    path: `/polls/${poll.slug}`,
-    cta: `Vote now: ${poll.options.length} on the shortlist`,
-    tiles: poll.options.map((o) => ({ title: o.label, tmdbId: o.tmdbId })),
+    path: pollPath(poll),
+    cta: award.mode === "winner" ? `Vote now: ${n} nominees` : `Vote now: ${n} on the shortlist`,
+    tiles: poll.options.map((o) => ({
+      title: o.film === o.label ? o.label : `${o.label} (${o.film})`,
+      tmdbId: o.tmdbId,
+    })),
   };
 }
 

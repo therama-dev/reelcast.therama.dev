@@ -1,7 +1,7 @@
-import { POLL_EVENT, getPoll, polls, type PollImageFormat } from "./polls";
+import { awards, getAward, getPoll, polls, type Award, type PollImageFormat } from "./polls";
 import type { PollCard } from "./poll-image.server";
 
-// A few widely known titles stand for the whole set on the /polls index image.
+// A few widely known titles stand for the whole set on the hub and award images.
 const INDEX_FILMS = [
   "The Odyssey",
   "Project Hail Mary",
@@ -14,27 +14,56 @@ const INDEX_FILMS = [
   "Wicked",
 ];
 
+const byFilm = () =>
+  new Map(polls.flatMap((p) => p.options.map((o) => [o.film, o.tmdbId] as const)));
+
+function tilesFor(films: string[]): PollCard["tiles"] {
+  const map = byFilm();
+  const known = films.filter((f) => map.has(f));
+  return known.map((title) => ({ title, tmdbId: map.get(title) ?? null }));
+}
+
 function indexCard(): PollCard {
-  const byFilm = new Map(polls.flatMap((p) => p.options.map((o) => [o.film, o.tmdbId] as const)));
+  const total = awards.reduce((n, a) => n + a.polls.length, 0);
   return {
-    kicker: `${POLL_EVENT} shortlists`,
-    question: "Pick your winners in 12 Oscar shortlist polls",
+    kicker: "Awards season polls",
+    question: "Predict the Golden Globes and pick the Oscar nominees",
     path: "/polls",
-    cta: "Vote now: 12 categories",
-    tiles: INDEX_FILMS.filter((f) => byFilm.has(f)).map((title) => ({
-      title,
-      tmdbId: byFilm.get(title) ?? null,
-    })),
+    cta: `Vote now: ${total} categories`,
+    tiles: tilesFor(INDEX_FILMS),
+  };
+}
+
+function awardCard(award: Award): PollCard {
+  // The films with the most nominations across the award's categories lead its image.
+  const seen = new Map<string, number>();
+  for (const poll of award.polls)
+    for (const o of poll.options) seen.set(o.film, (seen.get(o.film) ?? 0) + 1);
+  const films = [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([film]) => film);
+  const mapped = films.filter((f) => byFilm().get(f));
+  return {
+    kicker: award.event,
+    question:
+      award.mode === "winner"
+        ? `Who will win at the ${award.event}?`
+        : `Who should the ${award.name} nominate?`,
+    path: `/polls/${award.id}`,
+    cta: `Vote now: ${award.polls.length} categories`,
+    tiles: [...mapped, ...films.filter((f) => !mapped.includes(f))]
+      .slice(0, 12)
+      .map((title) => ({ title, tmdbId: byFilm().get(title) ?? null })),
   };
 }
 
 export async function pollImageResponse(file: string): Promise<Response> {
   const match = /^([a-z0-9-]+?)(?:-(post|story))?\.jpg$/.exec(file);
-  const slug = match?.[1];
+  const name = match?.[1] ?? "";
   // The renderer carries its fonts and wasm inline, so it loads only when an image is asked for.
   const { pollCard, renderPollImage } = await import("./poll-image.server");
-  const poll = slug && slug !== "index" ? getPoll(slug) : null;
-  const card = slug === "index" ? indexCard() : poll ? pollCard(poll) : null;
+  const award = getAward(name);
+  const poll = getPoll(name);
+  const card =
+    name === "index" ? indexCard() : award ? awardCard(award) : poll ? pollCard(poll) : null;
   if (!match || !card)
     return new Response("Not found", {
       status: 404,

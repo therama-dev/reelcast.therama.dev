@@ -1,13 +1,18 @@
 /**
- * Reader polls built on the 99th Oscars shortlists. Pure data and helpers, safe on the server and
- * the client. Source: the Academy's announcement of the shortlists in 12 award categories,
- * published December 15, 2026.
+ * Reader polls for awards season: the 84th Golden Globes (predict the winners) and the 99th Oscars
+ * shortlists (pick who should be nominated). Pure data and helpers, safe on the server and the
+ * client. The nominee lists live in ./awards.
  */
 import { z } from "zod";
 import { slugify } from "@/lib/seo";
+import { GOLDEN_GLOBES_84, GOLDEN_GLOBES_84_WINNERS } from "./awards/golden-globes-84";
+import { OSCARS_99 } from "./awards/oscars-99";
+import type { RawCategory, RawOption, RawSection } from "./awards/types";
 import { POLL_FILM_TMDB } from "./poll-films";
 
-/** `film` is the film the option stands for (a song's film); `tmdbId` is null when unmatched. */
+export type AwardId = "golden-globes" | "oscars";
+
+/** `film` is the film or show the option stands for (a song's film); `tmdbId` is null when unmatched. */
 export type PollOption = {
   id: string;
   label: string;
@@ -16,21 +21,42 @@ export type PollOption = {
   tmdbId: number | null;
 };
 export type Poll = {
+  /** Store key, unique across awards: "{award key}-{slug}", e.g. "gg84-best-director". */
+  id: string;
+  award: AwardId;
   slug: string;
+  section: string;
   category: string;
   question: string;
   options: PollOption[];
+  /** Option id of the announced winner, once known. */
+  winner: string | null;
+};
+export type Award = {
+  id: AwardId;
+  /** Prefix of its polls' store keys. */
+  key: "gg84" | "oscars99";
+  name: string;
+  event: string;
+  /** "winner": predict who wins. "nominee": pick who should be nominated from a shortlist. */
+  mode: "winner" | "nominee";
+  tagline: string;
+  description: string;
+  /** Voting closes at this instant (the ceremony start, or the nominations announcement). */
+  closesAt: string;
+  closesLabel: string;
+  shortDate: string;
+  sections: { name: string; polls: Poll[] }[];
+  polls: Poll[];
 };
 
-export const POLL_EVENT = "99th Oscars";
-export const POLL_SHORTLIST_DATE = "December 15, 2026";
-export const POLL_NOMINATIONS_DATE = "January 21, 2027";
-
-type RawOption = string | [label: string, detail: string];
-
-function option(raw: RawOption): PollOption {
+function option(raw: RawOption, filmFrom: "label" | "detail"): PollOption {
   const [label, detail] = typeof raw === "string" ? [raw, undefined] : raw;
-  const film = detail?.startsWith("from ") ? detail.slice(5) : label;
+  const film = detail?.startsWith("from ")
+    ? detail.slice(5)
+    : filmFrom === "detail" && detail
+      ? detail
+      : label;
   return {
     id: slugify(detail ? `${label} ${detail}` : label),
     label,
@@ -40,210 +66,103 @@ function option(raw: RawOption): PollOption {
   };
 }
 
-function poll(category: string, question: string, options: RawOption[]): Poll {
-  return { slug: slugify(category), category, question, options: options.map(option) };
+type AwardInfo = Omit<Award, "sections" | "polls">;
+
+function buildAward(
+  info: AwardInfo,
+  sections: RawSection[],
+  question: (category: string) => string,
+  winners: Readonly<Record<string, string>> = {},
+): Award {
+  const built = sections.map((section) => ({
+    name: section.name,
+    polls: section.categories.map(([category, options, film]: RawCategory): Poll => {
+      const slug = slugify(category);
+      return {
+        id: `${info.key}-${slug}`,
+        award: info.id,
+        slug,
+        section: section.name,
+        category,
+        question: question(category),
+        options: options.map((raw) => option(raw, film ?? "label")),
+        winner: winners[slug] ?? null,
+      };
+    }),
+  }));
+  return { ...info, sections: built, polls: built.flatMap((s) => s.polls) };
 }
 
-export const polls: Poll[] = [
-  poll("Animated Short Film", "Which animated short deserves the Oscar?", [
-    "Apart",
-    "Because Today Is Saturday",
-    "Danse Macabre",
-    "Daughters of the Late Colonel",
-    "18 Months",
-    "The End",
-    "Gauze",
-    "God Is Shy",
-    "Living with a Visionary",
-    "Paper Trail",
-    "Pigeons",
-    "Please",
-    "Saba",
-    "The Undying Pain of Existence",
-    "When the Sea Was Calm",
-  ]),
-  poll("Casting", "Which film has the best casting?", [
-    "Being Heumann",
-    "Clarissa",
-    "Club Kid",
-    "The Debut",
-    "Elsinore",
-    "Fjord",
-    "I Play Rocky",
-    "La Bola Negra",
-    "The Odyssey",
-    "Wild Horse Nine",
-  ]),
-  poll("Cinematography", "Which film has the best cinematography?", [
-    "All of a Sudden",
-    "The Bride!",
-    "Digger",
-    "Disclosure Day",
-    "Dune: Part Three",
-    "Fatherland",
-    "Fjord",
-    "The Further Mis-Adventures of Cliff Booth",
-    "La Bola Negra",
-    "The Odyssey",
-    "Paper Tiger",
-    "Primetime",
-    "Project Hail Mary",
-    "Queen at Sea",
-    "Rose",
-    "Werwulf",
-    "Wild Horse Nine",
-    "Wildwood",
-    "You Can See Everything",
-    "Your Mother Your Mother Your Mother",
-  ]),
-  poll("Documentary Feature Film", "Which documentary feature deserves the Oscar?", [
-    "American Doctor",
-    "Ask E. Jean",
-    "The Bend in the River",
-    "Birds of War",
-    "14th",
-    "A Fox under a Pink Moon",
-    "Musk",
-    "NAZA",
-    "Once upon a Time in Harlem",
-    "One in a Million",
-    "Rehearsals for a Revolution",
-    "Remake",
-    "Steal This Story, Please!",
-    "To Hold a Mountain",
-    "You Can See Everything",
-  ]),
-  poll("Documentary Short Film", "Which documentary short deserves the Oscar?", [
-    "Allies in Exile",
-    "The Baddest Speechwriter of All",
-    "The Boys and the Bees",
-    "A Derailment",
-    "Free Joan Little",
-    "The Hotline",
-    "Listen",
-    "A Month in Minnesota",
-    "One Last Order",
-    "An Open Field",
-    "Outposts: Nothing Here Is Yours",
-    "Some Kind of Refuge",
-    "They're Here",
-    "The Tuners",
-    "Water Cooler",
-  ]),
-  poll("International Feature Film", "Which international feature deserves the Oscar?", [
-    ["Adult Supervision", "Sweden"],
-    ["All of a Sudden", "Japan"],
-    ["Ben'Imana", "Rwanda"],
-    ["Coward", "Belgium"],
-    ["The Dreamed Adventure", "Bulgaria"],
-    ["Fatherland", "Poland"],
-    ["Filipiñana", "Philippines"],
-    ["Fjord", "Romania"],
-    ["La Bola Negra", "Spain"],
-    ["Minotaur", "France"],
-    ["Once upon a Time in the Middle East", "China"],
-    ["Possible Love", "South Korea"],
-    ["Rehearsals for a Revolution", "United Kingdom"],
-    ["Rose", "Austria"],
-    ["Woman Unknown", "Denmark"],
-  ]),
-  poll("Live Action Short Film", "Which live action short deserves the Oscar?", [
-    "Agapito",
-    "Agnès",
-    "Callback",
-    "Close Your Eyes Hind",
-    "Coyotes",
-    "The Dragon Letter",
-    "A Family Woman",
-    "Flesh Impact",
-    "For the Opponents",
-    "Getar Hero",
-    "I Will Be Alright",
-    "Jazz Infernal",
-    "Kiloran Bay",
-    "Trio",
-    "We Were Here",
-  ]),
-  poll("Makeup and Hairstyling", "Which film has the best makeup and hairstyling?", [
-    "The Bride!",
-    "Digger",
-    "Dune: Part Three",
-    "Ebenezer",
-    "Fatherland",
-    "The Further Mis-Adventures of Cliff Booth",
-    "Michael",
-    "The Odyssey",
-    "Werwulf",
-    "Wicker",
-  ]),
-  poll("Original Score", "Which film has the best original score?", [
-    "Artificial",
-    "Coyote vs. Acme",
-    "The Debut",
-    "Digger",
-    "Disclosure Day",
-    "Dune: Part Three",
-    "The Eyes of Ghana",
-    "The Invite",
-    "La Bola Negra",
-    "Obsession",
-    "The Odyssey",
-    "Project Hail Mary",
-    "Tenzing",
-    "Toy Story 5",
-    "Wicker",
-    "Wild Horse Nine",
-    "Wildwood",
-    "Wuthering Heights",
-    "You Can See Everything",
-    "Your Mother Your Mother Your Mother",
-  ]),
-  poll("Original Song", "Which song deserves the Oscar for Original Song?", [
-    ["The Saddest Song", "from Artificial"],
-    ["Your God Is Sleeping", "from Behemoth!"],
-    ["By Any Means", "from By Any Means"],
-    ["This City May Have Chewed Me Up (But It Hasn't Spit Me Out)", "from The Debut"],
-    ["Runway", "from The Devil Wears Prada 2"],
-    ["My Cross To Bear", "from Gregg Allman: The Music of My Soul"],
-    ["Draw You Out", "from The Hunger Games: Sunrise on the Reaping"],
-    ["La Nieve", "from La Bola Negra"],
-    ["What Lies With You", "from Linda Perry: Let It Die Here"],
-    ["One Right Here", "from Maserati: The Brothers"],
-    ["When I'm Home", "from The Odyssey"],
-    ["I Knew It, I Knew You", "from Toy Story 5"],
-    ["The Better Part Of Bravery", "from Wildwood"],
-    ["House", "from Wuthering Heights"],
-    ["Now I'm Listening", "from Your Mother Your Mother Your Mother"],
-  ]),
-  poll("Sound", "Which film has the best sound?", [
-    "Behemoth!",
-    "Digger",
-    "Disclosure Day",
-    "Dune: Part Three",
-    "The Further Mis-Adventures of Cliff Booth",
-    "Michael",
-    "The Odyssey",
-    "Project Hail Mary",
-    "Spider-Man: Brand New Day",
-    "Tuner",
-  ]),
-  poll("Visual Effects", "Which film has the best visual effects?", [
-    "Digger",
-    "Dune: Part Three",
-    "Godzilla Minus Zero",
-    "Heart of the Beast",
-    "The Odyssey",
-    "Project Hail Mary",
-    "The Sheep Detectives",
-    "Spider-Man: Brand New Day",
-    "Star Wars: The Mandalorian and Grogu",
-    "Wildwood",
-  ]),
-];
+export const goldenGlobes = buildAward(
+  {
+    id: "golden-globes",
+    key: "gg84",
+    name: "Golden Globes",
+    event: "84th Golden Globes",
+    mode: "winner",
+    tagline: "Predict the winners",
+    description: "Predict the winners before the ceremony.",
+    closesAt: "2027-01-11T01:00:00Z",
+    closesLabel: "Voting closes when the ceremony starts on January 10.",
+    shortDate: "Ceremony Jan 10",
+  },
+  GOLDEN_GLOBES_84,
+  (category) => `Who will win ${category}?`,
+  GOLDEN_GLOBES_84_WINNERS,
+);
 
-const bySlug = new Map(polls.map((p) => [p.slug, p]));
-export const getPoll = (slug: string) => bySlug.get(slug) ?? null;
-export const pollPath = (slug: string) => `/polls/${slug}`;
+export const oscars = buildAward(
+  {
+    id: "oscars",
+    key: "oscars99",
+    name: "Oscars",
+    event: "99th Oscars",
+    mode: "nominee",
+    tagline: "Pick the nominees",
+    description: "Pick who should make the cut from the shortlists.",
+    closesAt: "2027-01-21T13:30:00Z",
+    closesLabel: "Voting closes when nominations are announced on January 21.",
+    shortDate: "Nominations Jan 21",
+  },
+  [{ name: "99th Oscars shortlists", categories: OSCARS_99 }],
+  (category) => `Who should make the cut for ${category}?`,
+);
+
+export const awards: Award[] = [goldenGlobes, oscars];
+const awardById = new Map(awards.map((a) => [a.id, a]));
+export const getAward = (id: string) => awardById.get(id as AwardId) ?? null;
+
+/** Every poll across both awards. */
+export const polls: Poll[] = awards.flatMap((a) => a.polls);
+const byId = new Map(polls.map((p) => [p.id, p]));
+/** A poll by its store key ("gg84-best-director"). */
+export const getPoll = (id: string) => byId.get(id) ?? null;
+export const getAwardPoll = (award: string, slug: string) =>
+  getAward(award)?.polls.find((p) => p.slug === slug) ?? null;
+export const awardPath = (award: AwardId) => `/polls/${award}`;
+export const pollPath = (poll: Pick<Poll, "award" | "slug">) => `/polls/${poll.award}/${poll.slug}`;
+
+export const isClosed = (award: Pick<Award, "closesAt">, now = Date.now()) =>
+  now >= Date.parse(award.closesAt);
+
+/** "Jan 10 · 25 days to go", counted in whole days to the close. */
+export function countdown(award: Award, now = Date.now()): string {
+  const days = Math.ceil((Date.parse(award.closesAt) - now) / 86_400_000);
+  if (days <= 0) return "Voting closed";
+  return days === 1 ? "Closes tomorrow" : `${days} days to go`;
+}
+
+/** The first poll after `from` (wrapping round) that isn't in the ballot, or null. */
+export function nextUnvoted(award: Award, from: string, ballot: Record<string, string>) {
+  const list = award.polls;
+  const start = list.findIndex((p) => p.id === from);
+  for (let k = 1; k <= list.length; k++) {
+    const poll = list[(start + k) % list.length]!;
+    if (!ballot[poll.id]) return poll;
+  }
+  return null;
+}
+
 /** Share images, drawn on request from the poll and its posters (see poll-image.server.tsx). */
 export type PollImageFormat = "link" | "post" | "story";
 export const POLL_IMAGE_SIZES: Record<PollImageFormat, { width: number; height: number }> = {
@@ -251,8 +170,9 @@ export const POLL_IMAGE_SIZES: Record<PollImageFormat, { width: number; height: 
   post: { width: 1080, height: 1350 },
   story: { width: 1080, height: 1920 },
 };
-export const pollImagePath = (slug: string, format: PollImageFormat = "link") =>
-  `/og/polls/${slug}${format === "link" ? "" : `-${format}`}.jpg`;
+/** `name` is a poll id, an award id, or "index" for the hub. */
+export const pollImagePath = (name: string, format: PollImageFormat = "link") =>
+  `/og/polls/${name}${format === "link" ? "" : `-${format}`}.jpg`;
 
 const count = z.number().int().nonnegative();
 export const pollResults = z.object({
@@ -262,6 +182,13 @@ export const pollResults = z.object({
   myVote: z.string().nullable(),
 });
 export type PollResults = z.infer<typeof pollResults>;
+
+/** One award's progress for this browser: each voted poll's total and pick. */
+export const awardSummary = z.object({
+  award: z.string(),
+  polls: z.record(z.string(), z.object({ total: count, myVote: z.string().nullable() })),
+});
+export type AwardSummary = z.infer<typeof awardSummary>;
 
 /** Share of the vote as a whole percent; 0 when nobody has voted. */
 export function percent(votes: number, total: number): number {

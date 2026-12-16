@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { getPoll, pollResults } from "@/lib/polls";
+import { awardSummary, getAward, getPoll, isClosed, pollResults } from "@/lib/polls";
 
 // Votes live in a separate store (workers/polls). This route keeps its address and secret on the server,
-// gives each browser a signed, random voter cookie, and forwards only keyed hashes.
+// gives each browser a signed, random voter cookie, and forwards only keyed hashes. Votes are final:
+// a second vote in the same poll gets 409 with the first pick, and a closed poll gets 410.
 const COOKIE = "reelcast_poll";
 const COOKIE_AGE = 365 * 24 * 60 * 60;
 const headers = { "Cache-Control": "private, no-store" };
@@ -56,7 +57,9 @@ async function readVoter(request: Request, key: CryptoKey) {
   return valid ? id : null;
 }
 
-async function store(base: string, secret: string, endpoint: "results" | "vote", payload: unknown) {
+type Endpoint = "results" | "vote" | "summary";
+
+async function store(base: string, secret: string, endpoint: Endpoint, payload: unknown) {
   const upstream = await fetch(`${base}/${endpoint}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
@@ -68,22 +71,56 @@ async function store(base: string, secret: string, endpoint: "results" | "vote",
       "Retry-After": upstream.headers.get("retry-after") ?? "60",
     });
   }
+  // Already voted (409) or voting closed (410): the store sends the results with its message.
+  if (upstream.status === 409 || upstream.status === 410) {
+    const parsed = pollResults.safeParse(await upstream.json().catch(() => null));
+    if (!parsed.success) return error(502, "Voting is temporarily unavailable.");
+    const message =
+      upstream.status === 409 ? "You've already voted in this poll." : "Voting has closed.";
+    return Response.json({ error: message, ...parsed.data }, { status: upstream.status, headers });
+  }
   if (!upstream.ok) return error(503, "Voting is temporarily unavailable.");
-  const parsed = pollResults.safeParse(await upstream.json());
+  const schema = endpoint === "summary" ? awardSummary : pollResults;
+  const parsed = schema.safeParse(await upstream.json());
   if (!parsed.success) return error(502, "Voting is temporarily unavailable.");
   return parsed.data;
+}
+
+async function voterHash(request: Request, key: CryptoKey) {
+  const id = await readVoter(request, key);
+  return id ? await sign(key, `voter:${id}`) : undefined;
+}
+
+async function summary(request: Request, awardId: string) {
+  const settings = config();
+  if (!settings) return error(503, "Voting is unavailable right now.");
+  const award = getAward(awardId);
+  if (!award) return error(404, "Award not found.");
+  try {
+    const key = await hmacKey(settings.secret);
+    const voter = await voterHash(request, key);
+    const data = await store(settings.base, settings.secret, "summary", {
+      award: award.key,
+      voter,
+    });
+    return data instanceof Response ? data : Response.json(data, { headers });
+  } catch {
+    return error(503, "Voting is temporarily unavailable.");
+  }
 }
 
 async function results(request: Request) {
   const settings = config();
   if (!settings) return error(503, "Voting is unavailable right now.");
-  const poll = getPoll(new URL(request.url).searchParams.get("poll") ?? "");
+  const search = new URL(request.url).searchParams;
+  const awardId = search.get("award");
+  if (awardId !== null) return summary(request, awardId);
+  const poll = getPoll(search.get("poll") ?? "");
   if (!poll) return error(404, "Poll not found.");
   try {
     const key = await hmacKey(settings.secret);
-    const id = await readVoter(request, key);
-    const voter = id ? await sign(key, `voter:${id}`) : undefined;
-    const data = await store(settings.base, settings.secret, "results", { poll: poll.slug, voter });
+    const voter = await voterHash(request, key);
+    const data = await store(settings.base, settings.secret, "results", { poll: poll.id, voter });
     return data instanceof Response ? data : Response.json(data, { headers });
   } catch {
     return error(503, "Voting is temporarily unavailable.");
@@ -116,6 +153,7 @@ async function vote(request: Request) {
   if (!poll.options.some((option) => option.id === input.data.option)) {
     return error(400, "That choice isn't in this poll.");
   }
+  if (isClosed(getAward(poll.award)!)) return error(410, "Voting has closed.");
 
   try {
     const key = await hmacKey(settings.secret);
@@ -134,7 +172,7 @@ async function vote(request: Request) {
       : request.headers.get("cf-connecting-ip");
     const network = trustedIp ? await sign(key, `network:${trustedIp}`) : undefined;
     const data = await store(settings.base, settings.secret, "vote", {
-      poll: poll.slug,
+      poll: poll.id,
       option: input.data.option,
       voter: await sign(key, `voter:${id}`),
       network,

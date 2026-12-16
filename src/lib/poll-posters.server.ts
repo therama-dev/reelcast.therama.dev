@@ -60,10 +60,71 @@ export async function posterUrl(tmdbId: number): Promise<string | null> {
   return job;
 }
 
+// Titles with no hand-matched TMDB id (most Golden Globes nominees) are looked up by name, and
+// only an exact title match from the last two years is trusted, so a near miss shows a title card.
+const searched = new Map<string, { url: string | null; expires: number }>();
+
+function tmdbFetch(path: string, params: Record<string, string>): Promise<Response> | null {
+  const key = process.env["TMDB_API_KEY"]?.trim();
+  if (!key) return null;
+  const bearer = key.startsWith("eyJ");
+  const url = new URL(`https://api.themoviedb.org/3${path}`);
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  if (!bearer) url.searchParams.set("api_key", key);
+  return fetch(url, {
+    headers: { accept: "application/json", ...(bearer ? { authorization: `Bearer ${key}` } : {}) },
+    signal: AbortSignal.timeout(5_000),
+  });
+}
+
+const norm = (t: string) =>
+  t
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+async function searchPoster(title: string, media: "movie" | "tv"): Promise<string | null> {
+  const cacheKey = `${media}:${title}`;
+  const hit = searched.get(cacheKey);
+  if (hit && hit.expires > Date.now()) return hit.url;
+  let url: string | null = null;
+  try {
+    const res = await tmdbFetch(`/search/${media}`, { query: title, include_adult: "false" });
+    if (res?.ok) {
+      type Result = {
+        title?: string;
+        name?: string;
+        poster_path?: string | null;
+        release_date?: string;
+        first_air_date?: string;
+      };
+      const body = (await res.json()) as { results?: Result[] };
+      const wanted = norm(title);
+      const match = (body.results ?? []).find((r) => {
+        const year = Number((r.release_date ?? r.first_air_date ?? "").slice(0, 4));
+        // TV series can have started years ago (The Bear, Slow Horses), so only films are dated.
+        const recent = media === "tv" || year >= 2025;
+        return norm(r.title ?? r.name ?? "") === wanted && recent && r.poster_path;
+      });
+      url = match?.poster_path ? `https://image.tmdb.org/t/p/w500${match.poster_path}` : null;
+    }
+  } catch {
+    url = null;
+  }
+  searched.set(cacheKey, { url, expires: Date.now() + (url ? HIT_TTL_MS : MISS_TTL_MS) });
+  return url;
+}
+
 /** Poster URL per option id; null where the film has no TMDB match or no poster yet. */
 export async function pollPosters(poll: Poll): Promise<Record<string, string | null>> {
+  const media = poll.section === "Television" ? "tv" : poll.section === "Podcast" ? null : "movie";
   const entries = await Promise.all(
-    poll.options.map(async (o) => [o.id, o.tmdbId ? await posterUrl(o.tmdbId) : null] as const),
+    poll.options.map(async (o) => {
+      if (o.tmdbId) return [o.id, await posterUrl(o.tmdbId)] as const;
+      return [o.id, media ? await searchPoster(o.film, media) : null] as const;
+    }),
   );
   return Object.fromEntries(entries);
 }
