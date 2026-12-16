@@ -67,10 +67,10 @@ describe("NewsCard actor chips", () => {
     );
 
     const vijayLink = screen.getByRole("link", { name: /Vijay/i });
-    expect(vijayLink).toHaveAttribute("href", "/actor/739922");
+    expect(vijayLink).toHaveAttribute("href", "/actor/739922-vijay");
 
     const trishaLink = screen.getByRole("link", { name: /Trisha Krishnan/i });
-    expect(trishaLink).toHaveAttribute("href", "/actor/1123766");
+    expect(trishaLink).toHaveAttribute("href", "/actor/1123766-trisha-krishnan");
 
     expect(screen.queryByRole("link", { name: /Gautham Menon/i })).toBeNull();
     expect(screen.getByText("+1")).toBeInTheDocument();
