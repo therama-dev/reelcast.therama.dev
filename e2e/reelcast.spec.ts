@@ -212,3 +212,144 @@ test.describe("digest email links", () => {
     expect(posted).toBe(true);
   });
 });
+
+test.describe("ReelCast Originals", () => {
+  test("the header opens Originals and every card image carries the badge", async ({ page, isMobile }) => {
+    await page.goto("/");
+    await expect(page.getByLabel("Theme: light")).toBeVisible();
+    const nav = page.getByRole("link", { name: "Originals", exact: true });
+    if (isMobile) await nav.scrollIntoViewIfNeeded();
+    await nav.click();
+    await expect(page).toHaveURL(/\/originals$/);
+    await expect(page.getByRole("heading", { level: 1, name: "ReelCast Originals" })).toBeVisible();
+    const cards = page.getByTestId("originals-grid").getByRole("article");
+    await expect(cards).toHaveCount(2);
+    for (const card of await cards.all()) {
+      const badge = card.getByTestId("original-badge");
+      await expect(badge).toHaveText("ReelCast Original");
+      const [b, c] = [await badge.boundingBox(), await card.boundingBox()];
+      expect(b!.x - c!.x).toBeLessThan(16);
+      expect(b!.y - c!.y).toBeLessThan(16);
+    }
+    await expect(page.getByText(/featureplus/i)).toHaveCount(0);
+  });
+
+  test("filters write to the URL and survive a reload", async ({ page }) => {
+    await page.goto("/originals");
+    await expect(page.getByLabel("Theme: light")).toBeVisible();
+    await page.getByRole("button", { name: "Box office" }).click();
+    await expect(page).toHaveURL(/kind=box_office/);
+    const grid = page.getByTestId("originals-grid");
+    await expect(grid.getByRole("article")).toHaveCount(1);
+    await expect(grid).toContainText("Box office this morning");
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Box office" })).toHaveAttribute("aria-pressed", "true");
+    await expect(grid.getByRole("article")).toHaveCount(1);
+    await page.getByRole("button", { name: "All" }).click();
+    await expect(page).toHaveURL(/\/originals$/);
+    await expect(grid.getByRole("article")).toHaveCount(2);
+  });
+
+  test("an Original shows headings, a list and a carousel with the badge", async ({ page }) => {
+    await page.goto("/article/11111111-1111-4111-8111-111111111111");
+    await expect(page.getByLabel("Theme: light")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "If you pick one" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 3, name: "Also new" })).toBeVisible();
+    await expect(page.getByTestId("article-body").getByRole("listitem")).toHaveCount(2);
+    await expect(page.getByText("Dates and platforms are as reported")).toBeVisible();
+    const carousel = page.getByRole("figure");
+    await expect(carousel.getByRole("img")).toHaveAttribute("alt", "Mountain Film still");
+    await expect(carousel.getByTestId("original-badge")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Read original at/ })).toHaveCount(0);
+    await carousel.getByRole("button", { name: "Next image" }).click();
+    await expect(carousel.getByRole("img")).toHaveAttribute("alt", "Lake Series still");
+    await carousel.getByRole("button", { name: "Previous image" }).click();
+    await expect(carousel.getByRole("img")).toHaveAttribute("alt", "Mountain Film still");
+  });
+});
+
+// SEO title pages: canonical URLs, redirects, 404s, structured data and sitemaps (stub API in e2e/catalog.mjs).
+const jsonLd = async (page: import("@playwright/test").Page) =>
+  Promise.all(
+    (await page.locator('script[type="application/ld+json"]').allTextContents()).map((t) => JSON.parse(t)),
+  );
+
+test("a film page renders its facts, canonical URL and Movie structured data", async ({ page }) => {
+  const response = await page.goto("/movie/101-mountain-film");
+  expect(response?.status()).toBe(200);
+  expect(response?.headers()["cache-control"]).toContain("s-maxage=");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mountain Film (2025)");
+  await expect(page).toHaveTitle("Mountain Film (2025): Cast, Release Date & Where to Watch | Reelcast");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    "href",
+    "https://reelcast.therama.dev/movie/101-mountain-film",
+  );
+  const [movie, crumbs] = await jsonLd(page);
+  expect(movie).toMatchObject({ "@type": "Movie", name: "Mountain Film", duration: "PT2H22M" });
+  expect(movie.actor[0].url).toBe("https://reelcast.therama.dev/actor/201-asha-rao");
+  expect(crumbs["@type"]).toBe("BreadcrumbList");
+  await expect(page.getByRole("link", { name: "Aha" })).toHaveAttribute("href", "/ott/aha");
+  await page.getByRole("link", { name: /Asha Rao/ }).click();
+  await expect(page).toHaveURL(/\/actor\/201-asha-rao$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Asha Rao");
+});
+
+test("old and mistyped slugs redirect permanently to the canonical URL", async ({ request }) => {
+  for (const [from, to] of [
+    ["/movie/101", "/movie/101-mountain-film"],
+    ["/movie/101-old-name", "/movie/101-mountain-film"],
+    ["/actor/201", "/actor/201-asha-rao"],
+    ["/ott/AHA", "/ott/aha"],
+  ]) {
+    const res = await request.get(from, { maxRedirects: 0 });
+    expect(res.status(), from).toBe(301);
+    expect(new URL(res.headers()["location"]!, "http://x").pathname, from).toBe(to);
+  }
+});
+
+test("ids without a page are real 404s", async ({ request }) => {
+  for (const path of ["/movie/999-nothing", "/series/101-mountain-film", "/actor/999", "/ott/no-such-platform", "/movie/abc"]) {
+    expect((await request.get(path)).status(), path).toBe(404);
+  }
+});
+
+test("a person page links their films and carries Person structured data", async ({ page }) => {
+  await page.goto("/actor/201-asha-rao");
+  await expect(page.getByText("Born 4 March 1990 in Hyderabad, India")).toBeVisible();
+  const [person] = await jsonLd(page);
+  expect(person).toMatchObject({ "@type": "Person", name: "Asha Rao", birthDate: "1990-03-04" });
+  await page.getByRole("link", { name: /Mountain Film/ }).click();
+  await expect(page).toHaveURL(/\/movie\/101-mountain-film$/);
+});
+
+test("a platform page lists its titles and is reachable from the OTT calendar", async ({ page }) => {
+  await page.goto("/ott?view=month&date=2025-05-02");
+  await page.getByRole("navigation", { name: "New releases by platform" }).getByRole("link", { name: "Aha" }).click();
+  await expect(page).toHaveURL(/\/ott\/aha$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("New on Aha");
+  const [collection] = await jsonLd(page);
+  expect(collection.mainEntity.itemListElement[0].url).toBe("https://reelcast.therama.dev/movie/101-mountain-film");
+  await page.getByRole("link", { name: /Mountain Film/ }).click();
+  await expect(page).toHaveURL(/\/movie\/101-mountain-film$/);
+});
+
+test("the OTT calendar links a matched title to its page", async ({ page }) => {
+  await page.goto("/ott?view=day&date=2025-05-02");
+  await expect(page.getByLabel("Theme: light")).toBeVisible();
+  await page.getByRole("button", { name: /Mountain Film/ }).click();
+  await page.getByRole("link", { name: "Cast, details and where to watch →" }).click();
+  await expect(page).toHaveURL(/\/movie\/101-mountain-film$/);
+});
+
+test("sitemaps and robots.txt point crawlers at every page", async ({ request }) => {
+  const robots = await (await request.get("/robots.txt")).text();
+  expect(robots).toContain("Sitemap: https://reelcast.therama.dev/sitemap.xml");
+  const index = await request.get("/sitemap.xml");
+  expect(index.headers()["content-type"]).toContain("application/xml");
+  expect(await index.text()).toContain("<loc>https://reelcast.therama.dev/sitemaps/movies.xml</loc>");
+  const movies = await (await request.get("/sitemaps/movies.xml")).text();
+  expect(movies).toContain("<loc>https://reelcast.therama.dev/movie/101-mountain-film</loc><lastmod>2026-12-01</lastmod>");
+  expect(await (await request.get("/sitemaps/people.xml")).text()).toContain("/actor/201-asha-rao");
+  expect(await (await request.get("/sitemaps/platforms.xml")).text()).toContain("/ott/aha");
+  expect((await request.get("/sitemaps/nope.xml")).status()).toBe(404);
+});

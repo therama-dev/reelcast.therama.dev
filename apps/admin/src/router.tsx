@@ -78,6 +78,16 @@ const publishing = createRoute({
   component: lazyRouteComponent(() => import("./TemplatePublishing"), "TemplatePublishing"),
 });
 
+export const originalsRoute = createRoute({
+  getParentRoute: () => v2,
+  path: "editorial/originals",
+  validateSearch: (search: Record<string, unknown>): { tab?: "draft" | "published" | "hidden"; id?: string } => ({
+    ...(search.tab === "draft" || search.tab === "published" || search.tab === "hidden" ? { tab: search.tab } : {}),
+    ...(optionalEditorialId(search.id) ? { id: optionalEditorialId(search.id) as string } : {}),
+  }),
+  component: lazyRouteComponent(() => import("./OriginalsAdmin"), "OriginalsAdmin"),
+});
+
 const videos = createRoute({
   getParentRoute: () => v2,
   path: "editorial/videos",
@@ -273,7 +283,7 @@ const subscriptions = createRoute({
   component: lazyRouteComponent(() => import("./Subscriptions"), "Subscriptions"),
 });
 
-const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, connectivity, deliveryRoute, featured, autoPost, publishing, articleImports, videos, studio, homepage, audienceRoute, contentRoute, socialRoute, socialPerformanceRoute, digestSubscribers, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit, apiInsights, dbInsights, redisInsights, qualityHub, investigationList, investigationDetail, qualityTicket, knowledgeBase, qualitySettings, subscriptions])]);
+const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, connectivity, deliveryRoute, featured, autoPost, publishing, originalsRoute, articleImports, videos, studio, homepage, audienceRoute, contentRoute, socialRoute, socialPerformanceRoute, digestSubscribers, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit, apiInsights, dbInsights, redisInsights, qualityHub, investigationList, investigationDetail, qualityTicket, knowledgeBase, qualitySettings, subscriptions])]);
 
 export function createAdminRouter(history?: RouterHistory) {
   return createRouter({ routeTree, ...(history && { history }), scrollRestoration: true });

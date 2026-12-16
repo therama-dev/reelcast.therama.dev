@@ -48,6 +48,9 @@ export function SiteHeader() {
           >
             Articles
           </Link>
+          <Link to="/originals" className={linkCls} activeProps={{ className: activeCls }}>
+            Originals
+          </Link>
           <Link to="/now-showing" className={linkCls} activeProps={{ className: activeCls }}>
             Now showing
           </Link>

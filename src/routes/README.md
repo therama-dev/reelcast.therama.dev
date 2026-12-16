@@ -19,3 +19,15 @@ is `src/routes/__root.tsx`.
 | `__root.tsx` | app shell — wraps every page; preserve `<Outlet />` |
 
 `routeTree.gen.ts` is auto-generated. Don't edit it by hand.
+
+## SEO pages
+
+| File | URL |
+| --- | --- |
+| `movie.$id.tsx`, `series.$id.tsx` | `/movie/{tmdbId}-{slug}`, `/series/{tmdbId}-{slug}` |
+| `actor.$tmdbId.tsx` | `/actor/{tmdbId}-{slug}` (a bare id 301s to the slug) |
+| `ott_.$platform.tsx` | `/ott/{platform}`, outside the `/ott` calendar layout |
+| `sitemap[.]xml.ts`, `sitemaps.$file.ts` | `/sitemap.xml` and `/sitemaps/{name}.xml` |
+
+Sitemaps must sit at the site root, so those two server routes are the one exception to "server routes live in
+`src/routes/api/`". Head tags, JSON-LD and slugs come from `src/lib/seo.ts` and `src/lib/seo-pages.ts`.

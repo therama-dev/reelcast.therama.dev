@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { AwardBadges } from "@/components/AwardBadges";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
+import { OriginalBadge } from "@/components/OriginalBadge";
 import { Badge } from "@/components/ui/badge";
 import { ActorChip } from "@/components/ActorChip";
 import { ArticleImage } from "@/components/ArticleImage";
@@ -169,14 +170,17 @@ export function NewsCard({ item }: { item: Announcement }) {
           </ul>
         )}
       </div>
-      <ArticleImage
-        src={item.image_url}
-        fallbackSrc={item.fallback_image_url}
-        imageSource={item.image_source}
-        sourceUrl={item.source_url}
-        title={item.title}
-        className="h-20 w-24 self-center sm:h-24 sm:w-36"
-      />
+      <div className="relative self-center">
+        <ArticleImage
+          src={item.image_url}
+          fallbackSrc={item.fallback_image_url}
+          imageSource={item.image_source}
+          sourceUrl={item.source_url}
+          title={item.title}
+          className="h-20 w-24 sm:h-24 sm:w-36"
+        />
+        {item.original && <OriginalBadge className="left-1 top-1 px-1.5 text-[9px]" />}
+      </div>
       <Link
         to="/article/$id"
         params={{ id: item.id }}

@@ -17,10 +17,12 @@ import { Route as GoldenGlobesRouteImport } from './routes/golden-globes'
 import { Route as LinksRouteImport } from './routes/links'
 import { Route as NewsRouteImport } from './routes/news'
 import { Route as NowShowingRouteImport } from './routes/now-showing'
+import { Route as OriginalsRouteImport } from './routes/originals'
 import { Route as OscarsRouteImport } from './routes/oscars'
 import { Route as OttRouteImport } from './routes/ott'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ActorTmdbIdRouteImport } from './routes/actor.$tmdbId'
@@ -30,6 +32,10 @@ import { Route as ArticleIdRouteImport } from './routes/article.$id'
 import { Route as DigestConfirmRouteImport } from './routes/digest/confirm'
 import { Route as DigestPreferencesRouteImport } from './routes/digest/preferences'
 import { Route as DigestUnsubscribeRouteImport } from './routes/digest/unsubscribe'
+import { Route as MovieIdRouteImport } from './routes/movie.$id'
+import { Route as OttPlatformRouteImport } from './routes/ott_.$platform'
+import { Route as SeriesIdRouteImport } from './routes/series.$id'
+import { Route as SitemapsFileRouteImport } from './routes/sitemaps.$file'
 import { Route as ApiDigestsConfirmRouteImport } from './routes/api/digests/confirm'
 import { Route as ApiDigestsManageRouteImport } from './routes/api/digests/manage'
 import { Route as ApiDigestsPreferencesRouteImport } from './routes/api/digests/preferences'
@@ -77,6 +83,11 @@ const NowShowingRoute = NowShowingRouteImport.update({
   path: '/now-showing',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OriginalsRoute = OriginalsRouteImport.update({
+  id: '/originals',
+  path: '/originals',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OscarsRoute = OscarsRouteImport.update({
   id: '/oscars',
   path: '/oscars',
@@ -95,6 +106,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StatsRoute = StatsRouteImport.update({
@@ -142,6 +158,26 @@ const DigestUnsubscribeRoute = DigestUnsubscribeRouteImport.update({
   path: '/digest/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MovieIdRoute = MovieIdRouteImport.update({
+  id: '/movie/$id',
+  path: '/movie/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OttPlatformRoute = OttPlatformRouteImport.update({
+  id: '/ott_/$platform',
+  path: '/ott/$platform',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SeriesIdRoute = SeriesIdRouteImport.update({
+  id: '/series/$id',
+  path: '/series/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapsFileRoute = SitemapsFileRouteImport.update({
+  id: '/sitemaps/$file',
+  path: '/sitemaps/$file',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDigestsConfirmRoute = ApiDigestsConfirmRouteImport.update({
   id: '/api/digests/confirm',
   path: '/api/digests/confirm',
@@ -182,10 +218,12 @@ export interface FileRoutesByFullPath {
   '/links': typeof LinksRoute
   '/news': typeof NewsRoute
   '/now-showing': typeof NowShowingRoute
+  '/originals': typeof OriginalsRoute
   '/oscars': typeof OscarsRoute
   '/ott': typeof OttRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/stats': typeof StatsRoute
   '/terms': typeof TermsRoute
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
@@ -195,6 +233,10 @@ export interface FileRoutesByFullPath {
   '/digest/confirm': typeof DigestConfirmRoute
   '/digest/preferences': typeof DigestPreferencesRoute
   '/digest/unsubscribe': typeof DigestUnsubscribeRoute
+  '/movie/$id': typeof MovieIdRoute
+  '/ott/$platform': typeof OttPlatformRoute
+  '/series/$id': typeof SeriesIdRoute
+  '/sitemaps/$file': typeof SitemapsFileRoute
   '/api/digests/confirm': typeof ApiDigestsConfirmRoute
   '/api/digests/manage': typeof ApiDigestsManageRoute
   '/api/digests/preferences': typeof ApiDigestsPreferencesRoute
@@ -211,10 +253,12 @@ export interface FileRoutesByTo {
   '/links': typeof LinksRoute
   '/news': typeof NewsRoute
   '/now-showing': typeof NowShowingRoute
+  '/originals': typeof OriginalsRoute
   '/oscars': typeof OscarsRoute
   '/ott': typeof OttRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/stats': typeof StatsRoute
   '/terms': typeof TermsRoute
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
@@ -224,6 +268,10 @@ export interface FileRoutesByTo {
   '/digest/confirm': typeof DigestConfirmRoute
   '/digest/preferences': typeof DigestPreferencesRoute
   '/digest/unsubscribe': typeof DigestUnsubscribeRoute
+  '/movie/$id': typeof MovieIdRoute
+  '/ott/$platform': typeof OttPlatformRoute
+  '/series/$id': typeof SeriesIdRoute
+  '/sitemaps/$file': typeof SitemapsFileRoute
   '/api/digests/confirm': typeof ApiDigestsConfirmRoute
   '/api/digests/manage': typeof ApiDigestsManageRoute
   '/api/digests/preferences': typeof ApiDigestsPreferencesRoute
@@ -241,10 +289,12 @@ export interface FileRoutesById {
   '/links': typeof LinksRoute
   '/news': typeof NewsRoute
   '/now-showing': typeof NowShowingRoute
+  '/originals': typeof OriginalsRoute
   '/oscars': typeof OscarsRoute
   '/ott': typeof OttRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/stats': typeof StatsRoute
   '/terms': typeof TermsRoute
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
@@ -254,6 +304,10 @@ export interface FileRoutesById {
   '/digest/confirm': typeof DigestConfirmRoute
   '/digest/preferences': typeof DigestPreferencesRoute
   '/digest/unsubscribe': typeof DigestUnsubscribeRoute
+  '/movie/$id': typeof MovieIdRoute
+  '/ott_/$platform': typeof OttPlatformRoute
+  '/series/$id': typeof SeriesIdRoute
+  '/sitemaps/$file': typeof SitemapsFileRoute
   '/api/digests/confirm': typeof ApiDigestsConfirmRoute
   '/api/digests/manage': typeof ApiDigestsManageRoute
   '/api/digests/preferences': typeof ApiDigestsPreferencesRoute
@@ -272,10 +326,12 @@ export interface FileRouteTypes {
     | '/links'
     | '/news'
     | '/now-showing'
+    | '/originals'
     | '/oscars'
     | '/ott'
     | '/privacy'
     | '/search'
+    | '/sitemap.xml'
     | '/stats'
     | '/terms'
     | '/actor/$tmdbId'
@@ -285,6 +341,10 @@ export interface FileRouteTypes {
     | '/digest/confirm'
     | '/digest/preferences'
     | '/digest/unsubscribe'
+    | '/movie/$id'
+    | '/ott/$platform'
+    | '/series/$id'
+    | '/sitemaps/$file'
     | '/api/digests/confirm'
     | '/api/digests/manage'
     | '/api/digests/preferences'
@@ -301,10 +361,12 @@ export interface FileRouteTypes {
     | '/links'
     | '/news'
     | '/now-showing'
+    | '/originals'
     | '/oscars'
     | '/ott'
     | '/privacy'
     | '/search'
+    | '/sitemap.xml'
     | '/stats'
     | '/terms'
     | '/actor/$tmdbId'
@@ -314,6 +376,10 @@ export interface FileRouteTypes {
     | '/digest/confirm'
     | '/digest/preferences'
     | '/digest/unsubscribe'
+    | '/movie/$id'
+    | '/ott/$platform'
+    | '/series/$id'
+    | '/sitemaps/$file'
     | '/api/digests/confirm'
     | '/api/digests/manage'
     | '/api/digests/preferences'
@@ -330,10 +396,12 @@ export interface FileRouteTypes {
     | '/links'
     | '/news'
     | '/now-showing'
+    | '/originals'
     | '/oscars'
     | '/ott'
     | '/privacy'
     | '/search'
+    | '/sitemap.xml'
     | '/stats'
     | '/terms'
     | '/actor/$tmdbId'
@@ -343,6 +411,10 @@ export interface FileRouteTypes {
     | '/digest/confirm'
     | '/digest/preferences'
     | '/digest/unsubscribe'
+    | '/movie/$id'
+    | '/ott_/$platform'
+    | '/series/$id'
+    | '/sitemaps/$file'
     | '/api/digests/confirm'
     | '/api/digests/manage'
     | '/api/digests/preferences'
@@ -360,10 +432,12 @@ export interface RootRouteChildren {
   LinksRoute: typeof LinksRoute
   NewsRoute: typeof NewsRoute
   NowShowingRoute: typeof NowShowingRoute
+  OriginalsRoute: typeof OriginalsRoute
   OscarsRoute: typeof OscarsRoute
   OttRoute: typeof OttRoute
   PrivacyRoute: typeof PrivacyRoute
   SearchRoute: typeof SearchRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StatsRoute: typeof StatsRoute
   TermsRoute: typeof TermsRoute
   ActorTmdbIdRoute: typeof ActorTmdbIdRoute
@@ -373,6 +447,10 @@ export interface RootRouteChildren {
   DigestConfirmRoute: typeof DigestConfirmRoute
   DigestPreferencesRoute: typeof DigestPreferencesRoute
   DigestUnsubscribeRoute: typeof DigestUnsubscribeRoute
+  MovieIdRoute: typeof MovieIdRoute
+  OttPlatformRoute: typeof OttPlatformRoute
+  SeriesIdRoute: typeof SeriesIdRoute
+  SitemapsFileRoute: typeof SitemapsFileRoute
   ApiDigestsConfirmRoute: typeof ApiDigestsConfirmRoute
   ApiDigestsManageRoute: typeof ApiDigestsManageRoute
   ApiDigestsPreferencesRoute: typeof ApiDigestsPreferencesRoute
@@ -439,6 +517,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NowShowingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/originals': {
+      id: '/originals'
+      path: '/originals'
+      fullPath: '/originals'
+      preLoaderRoute: typeof OriginalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/oscars': {
       id: '/oscars'
       path: '/oscars'
@@ -465,6 +550,13 @@ declare module '@tanstack/react-router' {
       path: '/search'
       fullPath: '/search'
       preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/stats': {
@@ -530,6 +622,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DigestUnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/movie/$id': {
+      id: '/movie/$id'
+      path: '/movie/$id'
+      fullPath: '/movie/$id'
+      preLoaderRoute: typeof MovieIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ott_/$platform': {
+      id: '/ott_/$platform'
+      path: '/ott/$platform'
+      fullPath: '/ott/$platform'
+      preLoaderRoute: typeof OttPlatformRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/series/$id': {
+      id: '/series/$id'
+      path: '/series/$id'
+      fullPath: '/series/$id'
+      preLoaderRoute: typeof SeriesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemaps/$file': {
+      id: '/sitemaps/$file'
+      path: '/sitemaps/$file'
+      fullPath: '/sitemaps/$file'
+      preLoaderRoute: typeof SitemapsFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/digests/confirm': {
       id: '/api/digests/confirm'
       path: '/api/digests/confirm'
@@ -584,10 +704,12 @@ const rootRouteChildren: RootRouteChildren = {
   LinksRoute: LinksRoute,
   NewsRoute: NewsRoute,
   NowShowingRoute: NowShowingRoute,
+  OriginalsRoute: OriginalsRoute,
   OscarsRoute: OscarsRoute,
   OttRoute: OttRoute,
   PrivacyRoute: PrivacyRoute,
   SearchRoute: SearchRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   StatsRoute: StatsRoute,
   TermsRoute: TermsRoute,
   ActorTmdbIdRoute: ActorTmdbIdRoute,
@@ -597,6 +719,10 @@ const rootRouteChildren: RootRouteChildren = {
   DigestConfirmRoute: DigestConfirmRoute,
   DigestPreferencesRoute: DigestPreferencesRoute,
   DigestUnsubscribeRoute: DigestUnsubscribeRoute,
+  MovieIdRoute: MovieIdRoute,
+  OttPlatformRoute: OttPlatformRoute,
+  SeriesIdRoute: SeriesIdRoute,
+  SitemapsFileRoute: SitemapsFileRoute,
   ApiDigestsConfirmRoute: ApiDigestsConfirmRoute,
   ApiDigestsManageRoute: ApiDigestsManageRoute,
   ApiDigestsPreferencesRoute: ApiDigestsPreferencesRoute,

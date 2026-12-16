@@ -15,7 +15,9 @@ export const Route = createFileRoute("/search")({
     deps.query
       ? context.queryClient.ensureQueryData(announcementSearchQuery(deps.query))
       : { data: [] },
-  head: () => ({ meta: [{ title: "Search articles — Reelcast" }] }),
+  head: () => ({
+    meta: [{ title: "Search articles — Reelcast" }, { name: "robots", content: "noindex, follow" }],
+  }),
   component: SearchPage,
 });
 

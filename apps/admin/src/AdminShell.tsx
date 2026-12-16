@@ -1,6 +1,7 @@
 import { Outlet } from "@tanstack/react-router";
 import {
   Activity,
+  Sparkles,
   Search,
   Gauge,
   Mail,
@@ -48,6 +49,11 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
   const publishing = (
     <AdminLink to="/v2/editorial/publishing" activeOptions={{ exact: true }} className={navLink}>
       <PenLine aria-hidden="true" className="size-4" /> Publishing
+    </AdminLink>
+  );
+  const originals = (
+    <AdminLink to="/v2/editorial/originals" activeOptions={{ exact: true, includeSearch: false }} className={navLink}>
+      <Sparkles aria-hidden="true" className="size-4" /> Originals
     </AdminLink>
   );
   const imports = (
@@ -236,6 +242,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
       <div className="mt-3">
         <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">Editorial</p>
         {mobile ? <SheetClose asChild>{publishing}</SheetClose> : publishing}
+        {mobile ? <SheetClose asChild>{originals}</SheetClose> : originals}
         {mobile ? <SheetClose asChild>{imports}</SheetClose> : imports}
         {mobile ? <SheetClose asChild>{videos}</SheetClose> : videos}
         {mobile ? <SheetClose asChild>{studio}</SheetClose> : studio}
