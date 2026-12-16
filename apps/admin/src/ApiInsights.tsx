@@ -6,6 +6,14 @@ import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { historyTime } from "./operations-types";
 import { api } from "./queries";
+import {
+  AudienceTrend,
+  PeopleVsApi,
+  type AudienceBreakdownItem,
+  type AudienceKey,
+  type AudienceLegendItem,
+  type TrafficDay,
+} from "./ApiAudience";
 
 type WindowOption = "7" | "14" | "30" | "90" | "all";
 
@@ -70,7 +78,11 @@ interface ApiInsightsData {
     originSuspicious?: number;
     originOther?: number;
     originUnknown?: number;
+    audience?: Partial<Record<AudienceKey, number>>;
   }>;
+  audienceLegend?: AudienceLegendItem[];
+  audienceBreakdown?: AudienceBreakdownItem[];
+  trafficTrend?: TrafficDay[];
   originBreakdown?: Array<{
     origin: string;
     trust: string;
@@ -116,15 +128,6 @@ const trendChartConfig = {
   privateRequests: { label: "Private Admin APIs", color: "var(--chart-3)" },
 } satisfies ChartConfig;
 
-const originTrendChartConfig = {
-  originReelcast: { label: "reelcast", color: "var(--chart-1)" },
-  originAdminrc: { label: "adminrc", color: "var(--chart-3)" },
-  originDirect: { label: "direct", color: "var(--chart-2)" },
-  originSuspicious: { label: "suspicious", color: "var(--destructive)" },
-  originOther: { label: "other", color: "var(--chart-4)" },
-  originUnknown: { label: "unknown (legacy)", color: "var(--muted-foreground)" },
-} satisfies ChartConfig;
-
 const WINDOWS: Array<{ value: WindowOption; label: string }> = [
   { value: "7", label: "7d" },
   { value: "14", label: "14d" },
@@ -143,7 +146,6 @@ function originBadgeClass(origin: string, trust?: string): string {
 export function ApiInsights() {
   const [days, setDays] = useState<WindowOption>("30");
   const [originFilter, setOriginFilter] = useState<string>("all");
-  const [includeUnknownTrend, setIncludeUnknownTrend] = useState(false);
   const [publicSearch, setPublicSearch] = useState("");
   const [privateSearch, setPrivateSearch] = useState("");
 
@@ -227,6 +229,9 @@ export function ApiInsights() {
           <p className="text-xs text-muted-foreground">
             Checked {historyTime(data.generatedAt)} · All-time API serves: {count.format(data.summary.allTimeServed)}
           </p>
+
+          {/* API calls vs people */}
+          {data.trafficTrend?.length ? <PeopleVsApi trend={data.trafficTrend} /> : null}
 
           {/* KPI Summary Row */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -436,108 +441,10 @@ export function ApiInsights() {
             )}
           </section>
 
-          {/* Daily Origin Trend Chart */}
-          <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-display text-lg font-semibold">Daily requests by Origin (IST)</h2>
-                <p className="text-xs text-muted-foreground">
-                  Daily request volume split by verified/detected origin (`reelcast`, `adminrc`, `direct`, `suspicious`, `other`).
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden="true" className="size-2.5 rounded-sm bg-[var(--chart-1)]" />
-                    reelcast
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden="true" className="size-2.5 rounded-sm bg-[var(--chart-3)]" />
-                    adminrc
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden="true" className="size-2.5 rounded-sm bg-[var(--chart-2)]" />
-                    direct
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden="true" className="size-2.5 rounded-sm bg-[var(--destructive)]" />
-                    suspicious
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden="true" className="size-2.5 rounded-sm bg-[var(--chart-4)]" />
-                    other
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIncludeUnknownTrend((v) => !v)}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
-                    includeUnknownTrend
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "bg-background text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {includeUnknownTrend ? "Showing legacy unknown" : "Include legacy unknown"}
-                </button>
-              </div>
-            </div>
-
-            {data.dailyTrend.length ? (
-              <>
-                <ChartContainer config={originTrendChartConfig} className="aspect-auto h-64 w-full" aria-label="Daily requests by origin">
-                  <BarChart data={data.dailyTrend} margin={{ left: 0, right: 12 }}>
-                    <CartesianGrid vertical={false} />
-                    <XAxis dataKey="day" tickFormatter={(d: string) => shortDay.format(new Date(d))} minTickGap={24} />
-                    <YAxis allowDecimals={false} width={50} />
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                    <Bar dataKey="originReelcast" stackId="origin" fill="var(--color-originReelcast)" isAnimationActive={false} />
-                    <Bar dataKey="originAdminrc" stackId="origin" fill="var(--color-originAdminrc)" isAnimationActive={false} />
-                    <Bar dataKey="originDirect" stackId="origin" fill="var(--color-originDirect)" isAnimationActive={false} />
-                    <Bar dataKey="originOther" stackId="origin" fill="var(--color-originOther)" isAnimationActive={false} />
-                    <Bar dataKey="originSuspicious" stackId="origin" fill="var(--color-originSuspicious)" isAnimationActive={false} />
-                    {includeUnknownTrend ? (
-                      <Bar dataKey="originUnknown" stackId="origin" fill="var(--color-originUnknown)" isAnimationActive={false} />
-                    ) : null}
-                  </BarChart>
-                </ChartContainer>
-                <details>
-                  <summary className="cursor-pointer text-sm text-primary">View daily origin totals</summary>
-                  <div className="mt-2 max-h-64 overflow-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead>
-                        <tr className="border-b text-muted-foreground">
-                          <th className="py-1.5">Date (IST)</th>
-                          <th>reelcast</th>
-                          <th>adminrc</th>
-                          <th>direct</th>
-                          <th>suspicious</th>
-                          <th>other</th>
-                          <th>unknown</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {data.dailyTrend.map((row) => (
-                          <tr key={row.day} className="border-b">
-                            <td className="py-1.5">{row.day}</td>
-                            <td>{count.format(row.originReelcast ?? 0)}</td>
-                            <td>{count.format(row.originAdminrc ?? 0)}</td>
-                            <td>{count.format(row.originDirect ?? 0)}</td>
-                            <td>{count.format(row.originSuspicious ?? 0)}</td>
-                            <td>{count.format(row.originOther ?? 0)}</td>
-                            <td className="text-muted-foreground">{count.format(row.originUnknown ?? 0)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </details>
-              </>
-            ) : (
-              <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-                No daily origin traffic recorded yet.
-              </p>
-            )}
-          </section>
+          {/* Who the calls were for */}
+          {data.audienceLegend?.length ? (
+            <AudienceTrend days={data.dailyTrend} legend={data.audienceLegend} breakdown={data.audienceBreakdown ?? []} />
+          ) : null}
 
           {/* Traffic by Origin */}
           {data.originBreakdown?.length ? (
@@ -559,7 +466,7 @@ export function ApiInsights() {
                     )}
                   </h2>
                   <p className="text-xs text-muted-foreground">
-                    Verified HMAC callers, allowlisted browser origins, direct/SSR calls, and flagged suspicious origins. Click to filter below.
+                    Technical view of the origin header: reelcast = signed by the website server (people and crawlers), adminrc = admin app, direct = no website origin (health checks, webhooks, bots). Click to filter below.
                   </p>
                 </div>
                 {originFilter !== "all" ? (

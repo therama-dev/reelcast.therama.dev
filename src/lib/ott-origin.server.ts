@@ -1,9 +1,22 @@
+import { getRequestHeader } from "@tanstack/react-start/server";
+import { classifyClient, type ClientKind } from "./client-kind";
+
 const ORIGIN = "reelcast";
+
+/** Person or crawler, from the request this server is answering. "unknown" outside a request. */
+export function currentClientKind(): ClientKind {
+  try {
+    return classifyClient(getRequestHeader("user-agent"), getRequestHeader("accept-language") ?? null);
+  } catch {
+    return "unknown";
+  }
+}
 const encoder = new TextEncoder();
 
 /**
  * Signs `x-reelcast-origin` for Vercel/SSR server-to-server calls to ott-api.therama.dev.
  * Returns `{}` when OTT_API_ORIGIN_SECRET is unset so unsigned headers are never sent.
+ * Also sends `x-reelcast-client` (human, crawler or unknown) so API insights can tell people from crawlers.
  */
 export async function reelcastOriginHeaders(method: string, pathname: string): Promise<Record<string, string>> {
   const secret = process.env["OTT_API_ORIGIN_SECRET"]?.trim();
@@ -28,5 +41,6 @@ export async function reelcastOriginHeaders(method: string, pathname: string): P
     "x-reelcast-origin": ORIGIN,
     "x-reelcast-origin-ts": ts,
     "x-reelcast-origin-sig": sig,
+    "x-reelcast-client": currentClientKind(),
   };
 }
