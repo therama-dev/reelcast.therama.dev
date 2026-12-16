@@ -57,6 +57,8 @@ export type Film = {
   status?: "upcoming" | "released" | "dropped";
   /** Missing on older ott-api builds. */
   ratings?: FilmRatings | null;
+  /** Set for confident matches; the film then has a page at /movie/{tmdbId}-{slug}. */
+  tmdbId?: number | null;
 };
 
 export type ListResult<T> = { data: T[]; error?: string };

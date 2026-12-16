@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { Poster } from "@/components/Poster";
 import { VideoPlayerDialog } from "@/components/VideoPlayerDialog";
 import { FilmRatings } from "@/components/FilmRatings";
+import { PathLink } from "@/components/seo/PathLink";
 import type { FilmRatings as Ratings } from "@/lib/movies.types";
 import { toKey, type CalView } from "@/lib/calendar-search";
 
@@ -45,6 +46,8 @@ export type CalEvent = {
   sourceName?: string | null;
   evidence?: string | null;
   ratings?: Ratings | null;
+  /** The title's own Reelcast page, when it has one. */
+  pagePath?: string | null;
 };
 
 const toneChip: Record<CalEvent["tone"], string> = {
@@ -193,6 +196,14 @@ export function ReleaseCalendar({ events, view, date, onChange }: Props) {
                         </button>
                       }
                     />
+                  )}
+                  {selected.pagePath && (
+                    <PathLink
+                      to={selected.pagePath}
+                      className="flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
+                    >
+                      Cast, details and where to watch →
+                    </PathLink>
                   )}
                   {selected.link && (
                     <a

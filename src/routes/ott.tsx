@@ -13,6 +13,10 @@ import { parseDate, parseView, toKey, type CalView } from "@/lib/calendar-search
 import { collectLanguages, normalizeLanguage, normalizeLanguages } from "@/lib/languages";
 import { getOttReleases } from "@/lib/movies.functions";
 import { cn } from "@/lib/utils";
+import { useQuery } from "@tanstack/react-query";
+import { PlatformLinks } from "@/components/seo/PlatformPageView";
+import { platformLinksQuery } from "@/lib/queries";
+import { SITE_URL, titlePath } from "@/lib/seo";
 
 export const Route = createFileRoute("/ott")({
   validateSearch: (
@@ -30,7 +34,13 @@ export const Route = createFileRoute("/ott")({
     ...(typeof s["lang"] === "string" && s["lang"] ? { lang: s["lang"] } : {}),
     ...(s["type"] === "movies" || s["type"] === "series" ? { type: s["type"] } : {}),
   }),
-  loader: () => getOttReleases(),
+  loader: async ({ context }) => {
+    const [releases] = await Promise.all([
+      getOttReleases(),
+      context.queryClient.ensureQueryData(platformLinksQuery()),
+    ]);
+    return releases;
+  },
   head: () => ({
     meta: [
       { title: "OTT Release Calendar — Reelcast" },
@@ -48,6 +58,8 @@ export const Route = createFileRoute("/ott")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    // Every view, date and filter of the calendar is the same page to search engines.
+    links: [{ rel: "canonical", href: SITE_URL + "/ott" }],
   }),
   component: OttPage,
 });
@@ -55,6 +67,7 @@ export const Route = createFileRoute("/ott")({
 function OttPage() {
   const search = Route.useSearch();
   const result = Route.useLoaderData();
+  const { data: platformLinks = [] } = useQuery(platformLinksQuery());
   const view = search.view ?? "month";
   const date = search.date ?? "";
   const platform = search.platform ?? "";
@@ -113,6 +126,10 @@ function OttPage() {
         sourceName: source?.source ?? null,
         evidence: source?.evidence ?? null,
         ratings: release.ratings,
+        pagePath:
+          release.tmdbId && release.tmdbMatchStatus === "matched"
+            ? titlePath(release.mediaType, release.tmdbId, release.tmdbTitle ?? release.title)
+            : null,
       };
     });
 
@@ -218,6 +235,9 @@ function OttPage() {
           })
         }
       />
+      {platformLinks.length > 0 && (
+        <PlatformLinks platforms={platformLinks} heading="New releases by platform" />
+      )}
     </main>
   );
 }
