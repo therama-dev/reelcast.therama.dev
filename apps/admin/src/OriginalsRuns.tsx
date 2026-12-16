@@ -34,6 +34,8 @@ export const RUN_TYPE_LABELS: Record<string, string> = {
   theatre_weekly: "Weekly theatre",
   theatre_daily: "Daily theatre",
   box_office_daily: "Box office",
+  ott_weekly_movies: "Weekly OTT movies",
+  ott_weekly_series: "Weekly OTT series",
 };
 const CITY_NAMES: Record<string, string> = { delhi: "Delhi NCR", vizag: "Visakhapatnam" };
 /** "Daily theatre, Hyderabad", "Weekly OTT, Telugu", "Box office". */

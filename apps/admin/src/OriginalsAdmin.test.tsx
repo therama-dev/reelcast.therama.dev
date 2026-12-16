@@ -665,6 +665,21 @@ describe("Originals admin rules", () => {
       from: "2026-12-17",
       to: "2026-12-17",
     });
+    expect(
+      generateBody("ott_weekly_movies", { ...scope, language: "Korean" }, "2026-12-21"),
+    ).toEqual({
+      originalType: "ott_weekly_movies",
+      language: "Korean",
+      from: "2026-12-18",
+      to: "2026-12-24",
+    });
+    expect(generateBody("ott_weekly_series", scope, "2026-12-17")).toEqual({
+      originalType: "ott_weekly_series",
+      language: "Telugu",
+      from: "2026-12-14",
+      to: "2026-12-20",
+    });
+    expect(generateBody("ott_weekly_series", { language: "", city: "" }, "2026-12-17")).toBeNull();
     expect(generateBody("theatre_weekly", { language: "", city: "" }, "2026-12-17")).toBeNull();
     expect(generateBody("box_office_daily", scope, "")).toBeNull();
     expect(theatreWeekOf("2026-12-18")).toEqual({ from: "2026-12-18", to: "2026-12-24" });
@@ -674,6 +689,7 @@ describe("Originals admin rules", () => {
     expect(cityLabel("new-town")).toBe("New Town");
     expect(runLabel("box_office_daily", "")).toBe("Box office");
     expect(runLabel("theatre_weekly", "kochi")).toBe("Weekly theatre, Kochi");
+    expect(runLabel("ott_weekly_movies", "korean")).toBe("Weekly OTT movies, Korean");
   });
 
   it("works out the Monday to Sunday week and today in India", () => {
