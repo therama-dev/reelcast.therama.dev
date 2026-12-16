@@ -33,3 +33,13 @@ jobs:
           path: reports/
           retention-days: 30
           if-no-files-found: error
+  deploy-gate:
+    name: Deploy gate
+    needs: tests
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every test suite to pass
+        run: |
+          echo "Test suites: ${{ needs.tests.result }}"
+          test "${{ needs.tests.result }}" = "success"
