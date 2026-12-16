@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fieldHints, imageProblem } from "./OriginalsAdmin";
+import { fieldHints, imageProblem, jobMessage, todayInIndia, weekOf } from "./OriginalsAdmin";
 import { createAdminRouter } from "./router";
 
 beforeEach(() => {
@@ -27,8 +27,26 @@ type Row = Record<string, unknown> & {
 };
 
 /** A small in-memory version of the admin Originals API, enough to drive the page end to end. */
-function fakeBackend(enabled = true) {
+function fakeBackend(
+  enabled = true,
+  generate?: { claude: boolean; warnings: string[] },
+  ideas: Record<string, unknown>[] = [],
+  runs: Record<string, unknown>[] = [],
+) {
   const rows: Row[] = [];
+  const hidden = new Set<string>();
+  const jobs = new Map<
+    string,
+    {
+      id: string;
+      draftId: string | null;
+      state: string;
+      reason: string | null;
+      tries: number;
+      polls: number;
+      target: Row;
+    }
+  >();
   const calls: { method: string; path: string; body: unknown; csrf: string | null }[] = [];
   let n = 0;
   const json = (body: unknown, status = 200) =>
@@ -53,7 +71,84 @@ function fakeBackend(enabled = true) {
         languages: ["Telugu", "Tamil"],
         cities: ["mumbai", "pune"],
         destinations: ["telegram"],
+        ...(generate ? { claude: generate.claude, generateTypes: ["ott_weekly"] } : {}),
       });
+    }
+    if (path.startsWith(base + "/runs?")) {
+      const all = path.endsWith("status=all");
+      return json({ data: runs.filter((r) => all || r.status === "failed"), auto: true });
+    }
+    const retry = path.match(/\/runs\/(\d+)\/retry$/);
+    if (retry) {
+      const run = runs.find((r) => r.id === retry[1])!;
+      Object.assign(run, { status: "planned", reason: null });
+      return json({ ok: true });
+    }
+    if (path === base + "/ideas") {
+      return json({
+        data: ideas.filter((i) => !hidden.has(i.key as string)),
+        hiddenCount: hidden.size,
+      });
+    }
+    if (path === base + "/ideas/hide") {
+      hidden.add(body.key);
+      return json({ ok: true });
+    }
+    if (path === base + "/ideas/restore") {
+      hidden.clear();
+      return json({ ok: true });
+    }
+    if (path === base + "/generate" && method === "POST") {
+      const row: Row = {
+        id: `00000000-0000-4000-8000-00000000000${++n}`,
+        title: `This week on OTT in ${body.language}: ${body.from} to ${body.to}, with two titles`,
+        summary: "Two titles reach streaming this week.",
+        body: "Two titles this week.\n\n## Arriving this week\n\n### Mountain Film\n\nNetflix, 18 December.",
+        ctaLabel: null,
+        ctaUrl: null,
+        originalType: "ott_weekly",
+        language: body.language,
+        city: null,
+        destinations: [],
+        revision: 1,
+        articleId: null,
+        hidden: false,
+        origin: "claude",
+        media: [],
+        checkWarnings: generate?.warnings ?? [],
+        updatedAt: "2026-12-16T10:00:00Z",
+        publishedAt: null,
+      };
+      const job = {
+        id: String(jobs.size + 1),
+        draftId: null,
+        state: "queued",
+        reason: null,
+        tries: 0,
+        polls: 0,
+        target: row,
+      };
+      jobs.set(job.id, job);
+      return json({ data: job }, 202);
+    }
+    const jobPath = path.match(/^\/api\/v2\/editorial\/originals\/jobs\/(\d+)$/);
+    if (jobPath) {
+      const job = jobs.get(jobPath[1]!)!;
+      // The second poll finds the job finished and its draft saved.
+      if (++job.polls >= 2 && job.state === "queued") {
+        if (!rows.includes(job.target)) rows.push(job.target);
+        else
+          Object.assign(job.target, { body: "A fresh intro.", revision: job.target.revision + 1 });
+        Object.assign(job, {
+          state: "done",
+          draftId: job.target.id,
+          reason: job.target.checkWarnings.length
+            ? `${job.target.checkWarnings.length} warning(s)`
+            : null,
+        });
+      }
+      const { target: _target, polls: _polls, ...view } = job;
+      return json({ data: view });
     }
     if (path === base && method === "POST") {
       const row: Row = {
@@ -86,6 +181,19 @@ function fakeBackend(enabled = true) {
         return json({ error: "Someone else changed this Original. Reopen it before saving." }, 409);
       Object.assign(row, body, { revision: row.revision + 1 });
       return json({ data: view(row) });
+    }
+    if (rest === "/regenerate" && method === "POST") {
+      const job = {
+        id: String(jobs.size + 1),
+        draftId: row.id,
+        state: "queued",
+        reason: null,
+        tries: 0,
+        polls: 0,
+        target: row,
+      };
+      jobs.set(job.id, job);
+      return json({ data: job }, 202);
     }
     if (rest === "/unpublish" || rest === "/restore") {
       row.hidden = rest === "/unpublish";
@@ -238,6 +346,197 @@ describe("Originals admin", () => {
     ).toBe(true);
   });
 
+  it("writes a weekly guide with Claude, shows what to check, and can rewrite it", async () => {
+    const backend = fakeBackend(true, {
+      claude: true,
+      warnings: ['house style: avoid "must-watch"'],
+    });
+    renderAt("/v2/editorial/originals");
+    const panel = await screen.findByRole("region", { name: "Write with Claude" });
+    fireEvent.change(within(panel).getByLabelText("Guide language"), {
+      target: { value: "Tamil" },
+    });
+    fireEvent.change(within(panel).getByLabelText("Week"), { target: { value: "2026-12-17" } });
+    expect(within(panel).getByText("Monday 2026-12-14 to Sunday 2026-12-20")).toBeInTheDocument();
+    const write = within(panel).getByRole("button", { name: "Write draft" });
+    await waitFor(() => expect(write).toBeEnabled());
+    fireEvent.click(write);
+    await waitFor(
+      () =>
+        expect(screen.getByLabelText("Headline")).toHaveValue(
+          "This week on OTT in Tamil: 2026-12-14 to 2026-12-20, with two titles",
+        ),
+      { timeout: 5000 },
+    );
+    const sent = backend.calls.find((c) => c.path.endsWith("/generate"))!;
+    expect(sent.body).toEqual({
+      originalType: "ott_weekly",
+      language: "Tamil",
+      from: "2026-12-14",
+      to: "2026-12-20",
+    });
+    expect(sent.csrf).toBe("fixture");
+    expect(within(panel).getByRole("status")).toHaveTextContent("Draft ready, with 1 warning(s).");
+    const note = screen.getByRole("note", { name: "Things to check" });
+    expect(note).toHaveTextContent('house style: avoid "must-watch"');
+    expect(screen.getByText(/Claude draft · 1 to check/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Rewrite with fresh facts" }));
+    await waitFor(
+      () => expect(screen.getByLabelText("Article body")).toHaveValue("A fresh intro."),
+      {
+        timeout: 5000,
+      },
+    );
+    expect(backend.calls.some((c) => c.path.endsWith("/regenerate") && c.method === "POST")).toBe(
+      true,
+    );
+  }, 15000);
+
+  it("turns an idea into a draft, a generation, a snooze or a dismissal", async () => {
+    const backend = fakeBackend(true, { claude: true, warnings: [] }, [
+      {
+        key: "ott_weekly:telugu:2026-12-14",
+        kind: "ott_weekly",
+        title: "Weekly OTT guide in Telugu, this week",
+        detail: "3 titles with confirmed dates between 2026-12-14 and 2026-12-20.",
+        score: 69,
+        covered: false,
+        items: [],
+        action: {
+          type: "generate",
+          input: {
+            originalType: "ott_weekly",
+            language: "Telugu",
+            from: "2026-12-14",
+            to: "2026-12-20",
+          },
+        },
+      },
+      {
+        key: "buzz:star film",
+        kind: "buzz",
+        title: "Star Film is in the news",
+        detail: "3 sources, 3 stories in the last three days.",
+        score: 54,
+        covered: false,
+        items: [],
+        action: { type: "compose", originalType: "explainer", language: null, title: "Star Film" },
+      },
+      {
+        key: "release_changes:2026-12-14",
+        kind: "release_changes",
+        title: "2 theatrical release dates moved this week",
+        detail: "1 postponed, 1 brought forward.",
+        score: 48,
+        covered: true,
+        items: [],
+        action: {
+          type: "compose",
+          originalType: "release_changes",
+          language: null,
+          title: "Dates",
+        },
+      },
+    ]);
+    renderAt("/v2/editorial/originals");
+    const ideas = await screen.findByRole("region", { name: "Ideas" });
+    const buzz = await within(ideas).findByRole("listitem", { name: "Star Film is in the news" });
+    expect(
+      within(ideas).getByRole("listitem", { name: /dates moved this week/ }),
+    ).toHaveTextContent("Already covered");
+
+    const start = within(buzz).getByRole("button", { name: "Start draft" });
+    await waitFor(() => expect(start).toBeEnabled());
+    fireEvent.click(start);
+    expect(screen.getByLabelText("Headline")).toHaveValue("Star Film");
+    // explainer is not in this server's type list, so the draft falls back to a feature.
+    expect(screen.getByLabelText("Type")).toHaveValue("feature");
+
+    fireEvent.click(within(buzz).getByRole("button", { name: "Snooze a week" }));
+    await waitFor(() =>
+      expect(
+        within(ideas).queryByRole("listitem", { name: "Star Film is in the news" }),
+      ).toBeNull(),
+    );
+    expect(backend.calls.find((c) => c.path.endsWith("/ideas/hide"))!.body).toEqual({
+      key: "buzz:star film",
+      days: 7,
+    });
+    fireEvent.click(await within(ideas).findByRole("button", { name: "Show 1 hidden" }));
+    await within(ideas).findByRole("listitem", { name: "Star Film is in the news" });
+
+    const weekly = within(ideas).getByRole("listitem", { name: /Weekly OTT guide in Telugu/ });
+    fireEvent.click(within(weekly).getByRole("button", { name: "Write draft" }));
+    await waitFor(() =>
+      expect(backend.calls.find((c) => c.path.endsWith("/generate"))?.body).toEqual({
+        originalType: "ott_weekly",
+        language: "Telugu",
+        from: "2026-12-14",
+        to: "2026-12-20",
+      }),
+    );
+  });
+
+  it("lists missed automatic runs and retries one", async () => {
+    const backend = fakeBackend(
+      true,
+      undefined,
+      [],
+      [
+        {
+          id: "12",
+          originalType: "ott_weekly",
+          periodKey: "2027-01-04",
+          scope: "telugu",
+          status: "failed",
+          scheduledFor: "2027-01-04T03:30:00Z",
+          attempts: 1,
+          reason: "Missed its time (the server was busy or down). Retry to run it now.",
+          draftId: null,
+          articleId: null,
+        },
+        {
+          id: "13",
+          originalType: "ott_weekly",
+          periodKey: "2027-01-04",
+          scope: "tamil",
+          status: "published",
+          scheduledFor: "2027-01-04T04:30:00Z",
+          attempts: 1,
+          reason: null,
+          draftId: null,
+          articleId: null,
+        },
+      ],
+    );
+    renderAt("/v2/editorial/originals");
+    const section = await screen.findByRole("region", { name: "Automatic runs" });
+    const telugu = await within(section).findByRole("listitem", { name: "telugu 2027-01-04" });
+    expect(telugu).toHaveTextContent("Missed");
+    expect(telugu).toHaveTextContent("Mon, 4 Jan, 09:00");
+    expect(within(section).queryByRole("listitem", { name: "tamil 2027-01-04" })).toBeNull();
+    fireEvent.click(within(section).getByRole("button", { name: "Show all runs" }));
+    expect(
+      await within(section).findByRole("listitem", { name: "tamil 2027-01-04" }),
+    ).toHaveTextContent("Published");
+    fireEvent.click(within(section).getByRole("button", { name: "Show missed only" }));
+    const again = await within(section).findByRole("listitem", { name: "telugu 2027-01-04" });
+    fireEvent.click(within(again).getByRole("button", { name: "Retry" }));
+    expect(
+      await within(section).findByText("Queued. It runs within a minute."),
+    ).toBeInTheDocument();
+    expect(backend.calls.find((c) => c.path.endsWith("/runs/12/retry"))?.csrf).toBe("fixture");
+    expect(await within(section).findByText("Nothing missed.")).toBeInTheDocument();
+  });
+
+  it("says when Claude writing is off", async () => {
+    fakeBackend(true, { claude: false, warnings: [] });
+    renderAt("/v2/editorial/originals");
+    expect(await screen.findByText(/Claude writing is off on the server/)).toBeInTheDocument();
+    expect(screen.getByText(/A plain facts-only intro/)).toBeInTheDocument();
+  });
+
   it("explains when Originals are switched off and blocks saving", async () => {
     fakeBackend(false);
     renderAt("/v2/editorial/originals");
@@ -248,6 +547,25 @@ describe("Originals admin", () => {
 });
 
 describe("Originals admin rules", () => {
+  it("works out the Monday to Sunday week and today in India", () => {
+    expect(weekOf("2026-12-14")).toEqual({ from: "2026-12-14", to: "2026-12-20" });
+    expect(weekOf("2026-12-20")).toEqual({ from: "2026-12-14", to: "2026-12-20" });
+    expect(weekOf("2026-12-31")).toEqual({ from: "2026-12-28", to: "2027-01-03" });
+    expect(todayInIndia(new Date("2026-12-16T19:00:00Z"))).toBe("2026-12-17");
+    expect(todayInIndia(new Date("2026-12-16T18:00:00Z"))).toBe("2026-12-16");
+  });
+
+  it("explains each job state in plain words", () => {
+    const job = { id: "1", draftId: null, reason: null, tries: 0 };
+    expect(jobMessage({ ...job, state: "queued" })).toMatch(/Queued/);
+    expect(jobMessage({ ...job, state: "queued", tries: 1 })).toMatch(/could not be reached/);
+    expect(jobMessage({ ...job, state: "done" })).toBe("Draft ready. Read it before publishing.");
+    expect(jobMessage({ ...job, state: "limited" })).toMatch(/facts-only intro/);
+    expect(jobMessage({ ...job, state: "failed", reason: "No Telugu titles." })).toBe(
+      "No Telugu titles.",
+    );
+  });
+
   it("flags headlines outside 60 to 90 characters, long summaries and the internal name", () => {
     expect(fieldHints({ title: "Short", summary: "" })).toEqual([
       "Headline is 5 characters; aim for 60 to 90.",

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useBlocker } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, Star, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Sparkles, Star, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArticleBody } from "@/components/ArticleBody";
 import { ArticleGallery } from "@/components/ArticleGallery";
@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "./AdminSession";
+import { OriginalsIdeas, type ComposeInput } from "./OriginalsIdeas";
+import { OriginalsRuns } from "./OriginalsRuns";
 import { api } from "./queries";
 
 const route = getRouteApi("/v2/editorial/originals");
@@ -79,7 +81,54 @@ type Catalogue = {
   languages: string[];
   cities: string[];
   destinations: string[];
+  /** True when Claude may write; otherwise generated drafts get a facts-only intro. */
+  claude?: boolean;
+  generateTypes?: OriginalType[];
 };
+export type GenerateJob = {
+  id: string;
+  draftId: string | null;
+  state: "queued" | "running" | "done" | "failed" | "limited";
+  reason: string | null;
+  tries: number;
+};
+export const JOB_POLL_MS = 1500;
+
+/** Monday to Sunday of the week that holds `day` (a YYYY-MM-DD date). */
+export function weekOf(day: string) {
+  const d = new Date(day + "T00:00:00Z");
+  const monday = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000);
+  const sunday = new Date(monday.getTime() + 6 * 86_400_000);
+  return { from: monday.toISOString().slice(0, 10), to: sunday.toISOString().slice(0, 10) };
+}
+
+/** Today in India, as YYYY-MM-DD. */
+export function todayInIndia(now = new Date()) {
+  return new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+}
+
+/** What the editor sees while a job runs or after it ends. */
+export function jobMessage(job: GenerateJob) {
+  switch (job.state) {
+    case "queued":
+      return job.tries > 0
+        ? "Claude could not be reached. Trying again in a few minutes."
+        : "Queued. Writing starts in a moment.";
+    case "running":
+      return "Writing the draft…";
+    case "done":
+      return job.reason
+        ? `Draft ready, with ${job.reason}. Check them before publishing.`
+        : "Draft ready. Read it before publishing.";
+    case "limited":
+      return "Today's Claude limit is used up, so the draft has a facts-only intro.";
+    case "failed":
+      return job.reason ?? "The draft could not be written.";
+  }
+}
+
+const warningsOf = (o: Pick<Original, "checkWarnings">) =>
+  (o.checkWarnings ?? []).filter((w): w is string => typeof w === "string");
 export type Fields = Pick<
   Original,
   | "title"
@@ -145,6 +194,7 @@ export function OriginalsAdmin() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [job, setJob] = useState<GenerateJob | null>(null);
   useBlocker({
     shouldBlockFn: ({ current: from, next }) =>
       dirty &&
@@ -174,6 +224,35 @@ export function OriginalsAdmin() {
     return () => controller.abort();
   }, [id]);
 
+  // Follow a generation job until it ends, then open its draft.
+  useEffect(() => {
+    if (!job || !["queued", "running"].includes(job.state)) return;
+    let stopped = false;
+    const poll = async () => {
+      try {
+        const { data: next } = await api<{ data: GenerateJob }>(`${base}/jobs/${job.id}`);
+        if (stopped) return;
+        if (next.state === job.state && next.tries === job.tries) return;
+        setJob(next);
+        if (next.draftId && !["queued", "running"].includes(next.state)) {
+          void queryClient.invalidateQueries({ queryKey: ["admin", "originals"] });
+          void navigate({ search: { tab: "draft", id: next.draftId }, ignoreBlocker: true });
+          // A rewrite of the open draft keeps the same id, so reload it by hand.
+          if (next.draftId === id) await reload(next.draftId, "draft");
+        }
+      } catch (e) {
+        if (!stopped) setError((e as Error).message);
+      }
+    };
+    const timer = setInterval(() => void poll(), JOB_POLL_MS);
+    void poll();
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?.id, job?.state, job?.tries]);
+
   const data = catalogue.data;
   const rows = (data?.data ?? []).filter((o) => tabOf(o) === tab);
   const writeHeaders = { "content-type": "application/json", "x-csrf-token": csrf };
@@ -201,10 +280,21 @@ export function OriginalsAdmin() {
     }
   }
 
-  function startNew() {
+  function startNew(seed?: ComposeInput) {
     if (dirty && !window.confirm("Discard unsaved changes to this Original?")) return;
     setCurrent(null);
-    setFields({ ...blank, language: data?.languages[0] ?? null });
+    setFields(
+      seed
+        ? {
+            ...blank,
+            originalType: (data?.types.includes(seed.originalType as OriginalType)
+              ? seed.originalType
+              : "feature") as OriginalType,
+            language: seed.language,
+            title: seed.title,
+          }
+        : { ...blank, language: data?.languages[0] ?? null },
+    );
     setDirty(false);
     setMode("write");
     if (id) void navigate({ search: { tab }, ignoreBlocker: true });
@@ -279,6 +369,40 @@ export function OriginalsAdmin() {
     void navigate({ search: { tab: nextTab, id: originalId }, ignoreBlocker: true });
   }
 
+  async function generate(input: { language: string; from: string; to: string }) {
+    if (dirty && !window.confirm("Discard unsaved changes to this Original?")) return;
+    const queued = await run(() =>
+      api<{ data: GenerateJob }>(`${base}/generate`, {
+        method: "POST",
+        headers: writeHeaders,
+        body: JSON.stringify({ originalType: "ott_weekly", ...input }),
+      }),
+    );
+    if (queued) {
+      setDirty(false);
+      setJob(queued.data);
+    }
+  }
+
+  async function rewrite() {
+    if (!current) return;
+    if (!window.confirm("Rewrite this draft from fresh facts? Your text edits will be replaced."))
+      return;
+    const queued = await run(() =>
+      api<{ data: GenerateJob }>(`${base}/${current.id}/regenerate`, {
+        method: "POST",
+        headers: writeHeaders,
+        body: "{}",
+      }),
+    );
+    if (queued) {
+      setDirty(false);
+      setJob(queued.data);
+    }
+  }
+
+  const jobActive = !!job && ["queued", "running"].includes(job.state);
+
   function setMedia(media: Media[]) {
     setCurrent((c) => (c ? { ...c, media, mediaCount: media.length } : c));
     void queryClient.invalidateQueries({ queryKey: ["admin", "originals"] });
@@ -306,7 +430,7 @@ export function OriginalsAdmin() {
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-7 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-semibold sm:text-4xl">Originals</h1>
-        <Button onClick={startNew} disabled={busy || !data?.enabled}>
+        <Button onClick={() => startNew()} disabled={busy || !data?.enabled}>
           New Original
         </Button>
       </div>
@@ -334,6 +458,33 @@ export function OriginalsAdmin() {
         <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
           {notice}
         </p>
+      )}
+
+      {data && (data.generateTypes ?? []).includes("ott_weekly") && (
+        <GeneratePanel
+          languages={data.languages}
+          claude={data.claude ?? false}
+          disabled={busy || jobActive || !data.enabled}
+          job={job}
+          onGenerate={(input) => void generate(input)}
+        />
+      )}
+
+      {data?.enabled && (
+        <OriginalsRuns
+          csrf={csrf}
+          disabled={busy}
+          onOpen={(draftId) => void navigate({ search: { tab, id: draftId } })}
+        />
+      )}
+
+      {data?.enabled && (
+        <OriginalsIdeas
+          csrf={csrf}
+          disabled={busy || jobActive}
+          onGenerate={({ originalType: _type, ...input }) => void generate(input)}
+          onCompose={(seed) => startNew(seed)}
+        />
       )}
 
       {data && (
@@ -395,7 +546,8 @@ export function OriginalsAdmin() {
                         <span className="line-clamp-2 text-sm font-medium">{o.title}</span>
                         <span className="block text-xs text-muted-foreground">
                           {TYPE_LABELS[o.originalType] ?? o.originalType}
-                          {scope(o) && ` · ${scope(o)}`} · {o.origin}
+                          {scope(o) && ` · ${scope(o)}`} · {ORIGIN_LABELS[o.origin] ?? o.origin}
+                          {warningsOf(o).length > 0 && ` · ${warningsOf(o).length} to check`}
                         </span>
                       </span>
                     </button>
@@ -440,6 +592,24 @@ export function OriginalsAdmin() {
                   {dirty && " · unsaved changes"}
                 </span>
               </div>
+
+              {current && warningsOf(current).length > 0 && (
+                <div
+                  role="note"
+                  aria-label="Things to check"
+                  className="rounded-lg border border-amber-400/50 bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100"
+                >
+                  <p className="font-medium">Check these before publishing</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                    {warningsOf(current).map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-xs">
+                    These come from saving the generated draft. Edits you make are not re-checked.
+                  </p>
+                </div>
+              )}
 
               {mode === "preview" ? (
                 <div className="rounded-xl border bg-card p-4 sm:p-6">{preview}</div>
@@ -647,6 +817,15 @@ export function OriginalsAdmin() {
                       Open article
                     </a>
                   )}
+                  {!current.articleId && current.origin !== "manual" && (
+                    <Button
+                      variant="outline"
+                      disabled={busy || jobActive || !data.enabled}
+                      onClick={() => void rewrite()}
+                    >
+                      Rewrite with fresh facts
+                    </Button>
+                  )}
                   {dirty && !current.articleId && (
                     <span className="text-xs text-muted-foreground">Save before publishing.</span>
                   )}
@@ -673,6 +852,105 @@ export function OriginalsAdmin() {
         </div>
       )}
     </main>
+  );
+}
+
+const ORIGIN_LABELS: Record<Original["origin"], string> = {
+  manual: "hand-written",
+  claude: "Claude draft",
+  automatic: "automatic",
+};
+
+function GeneratePanel({
+  languages,
+  claude,
+  disabled,
+  job,
+  onGenerate,
+}: {
+  languages: string[];
+  claude: boolean;
+  disabled: boolean;
+  job: GenerateJob | null;
+  onGenerate: (input: { language: string; from: string; to: string }) => void;
+}) {
+  const [language, setLanguage] = useState(languages[0] ?? "");
+  const [day, setDay] = useState(() => todayInIndia());
+  const week = /^\d{4}-\d{2}-\d{2}$/.test(day) ? weekOf(day) : null;
+  return (
+    <section
+      aria-label="Write with Claude"
+      className="space-y-3 rounded-xl border bg-card p-4 sm:p-5"
+    >
+      <div className="flex items-center gap-2">
+        <Sparkles className="h-4 w-4 text-primary" aria-hidden />
+        <h2 className="font-medium">Write a weekly OTT guide</h2>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Facts come from the release calendar. {claude ? "Claude" : "A plain facts-only intro"}{" "}
+        writes the words around them. You get a draft to read and edit; nothing is published.
+      </p>
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (week && language) onGenerate({ language, ...week });
+        }}
+      >
+        <label className="grid gap-1 text-sm" htmlFor="generate-language">
+          Language
+          <select
+            id="generate-language"
+            aria-label="Guide language"
+            className="h-9 rounded-md border bg-background px-2"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+          >
+            {languages.map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1 text-sm" htmlFor="generate-week">
+          Any day in the week
+          <Input
+            id="generate-week"
+            aria-label="Week"
+            type="date"
+            className="w-44"
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+          />
+        </label>
+        <Button type="submit" disabled={disabled || !week || !language}>
+          {job && ["queued", "running"].includes(job.state) ? "Writing…" : "Write draft"}
+        </Button>
+        {week && (
+          <span className="pb-2 text-xs text-muted-foreground">
+            Monday {week.from} to Sunday {week.to}
+          </span>
+        )}
+      </form>
+      {!claude && (
+        <p className="text-xs text-muted-foreground">
+          Claude writing is off on the server (ORIGINALS_CLAUDE_DAILY_LIMIT is 0).
+        </p>
+      )}
+      {job && (
+        <p
+          role="status"
+          aria-live="polite"
+          className={cn(
+            "text-sm",
+            job.state === "failed" ? "text-destructive" : "text-muted-foreground",
+          )}
+        >
+          {jobMessage(job)}
+        </p>
+      )}
+    </section>
   );
 }
 
