@@ -12,7 +12,8 @@ describe("DigestSubscribeForm", () => {
       new Response(
         JSON.stringify({
           ok: true,
-          message: "If this email is eligible, a confirmation link has been sent. Please check your inbox.",
+          message:
+            "If this email is eligible, a confirmation link has been sent. Please check your inbox.",
         }),
         { status: 202, headers: { "Content-Type": "application/json" } },
       ),
@@ -26,8 +27,12 @@ describe("DigestSubscribeForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /subscribe/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent(/confirmation link has been sent/i);
+      expect(screen.getByRole("status")).toHaveTextContent(/check your inbox to confirm/i);
     });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /reader@example\.com from reelcast@therama\.dev/,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(/Promotions or Spam/);
 
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/digests/signup",
@@ -36,6 +41,27 @@ describe("DigestSubscribeForm", () => {
         body: JSON.stringify({ email: "reader@example.com", frequency: "daily" }),
       }),
     );
+  });
+
+  it("resends the confirmation to the same address", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ ok: true }), {
+          status: 202,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    render(<DigestSubscribeForm />);
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: " reader@example.com " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /subscribe/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Resend email" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/Sent again/));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+      body: JSON.stringify({ email: "reader@example.com", frequency: "daily" }),
+    });
   });
 
   it("shows API error message when signup fails", async () => {

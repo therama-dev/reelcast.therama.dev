@@ -27,7 +27,15 @@ import { Route as ActorTmdbIdRouteImport } from './routes/actor.$tmdbId'
 import { Route as ApiReactionsRouteImport } from './routes/api/reactions'
 import { Route as ApiTrackRouteImport } from './routes/api/track'
 import { Route as ArticleIdRouteImport } from './routes/article.$id'
+import { Route as DigestConfirmRouteImport } from './routes/digest/confirm'
+import { Route as DigestPreferencesRouteImport } from './routes/digest/preferences'
+import { Route as DigestUnsubscribeRouteImport } from './routes/digest/unsubscribe'
+import { Route as ApiDigestsConfirmRouteImport } from './routes/api/digests/confirm'
+import { Route as ApiDigestsManageRouteImport } from './routes/api/digests/manage'
+import { Route as ApiDigestsPreferencesRouteImport } from './routes/api/digests/preferences'
+import { Route as ApiDigestsReasonRouteImport } from './routes/api/digests/reason'
 import { Route as ApiDigestsSignupRouteImport } from './routes/api/digests/signup'
+import { Route as ApiDigestsUnsubscribeRouteImport } from './routes/api/digests/unsubscribe'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -119,9 +127,49 @@ const ArticleIdRoute = ArticleIdRouteImport.update({
   path: '/article/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DigestConfirmRoute = DigestConfirmRouteImport.update({
+  id: '/digest/confirm',
+  path: '/digest/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DigestPreferencesRoute = DigestPreferencesRouteImport.update({
+  id: '/digest/preferences',
+  path: '/digest/preferences',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DigestUnsubscribeRoute = DigestUnsubscribeRouteImport.update({
+  id: '/digest/unsubscribe',
+  path: '/digest/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDigestsConfirmRoute = ApiDigestsConfirmRouteImport.update({
+  id: '/api/digests/confirm',
+  path: '/api/digests/confirm',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDigestsManageRoute = ApiDigestsManageRouteImport.update({
+  id: '/api/digests/manage',
+  path: '/api/digests/manage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDigestsPreferencesRoute = ApiDigestsPreferencesRouteImport.update({
+  id: '/api/digests/preferences',
+  path: '/api/digests/preferences',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDigestsReasonRoute = ApiDigestsReasonRouteImport.update({
+  id: '/api/digests/reason',
+  path: '/api/digests/reason',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDigestsSignupRoute = ApiDigestsSignupRouteImport.update({
   id: '/api/digests/signup',
   path: '/api/digests/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDigestsUnsubscribeRoute = ApiDigestsUnsubscribeRouteImport.update({
+  id: '/api/digests/unsubscribe',
+  path: '/api/digests/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -144,7 +192,15 @@ export interface FileRoutesByFullPath {
   '/api/reactions': typeof ApiReactionsRoute
   '/api/track': typeof ApiTrackRoute
   '/article/$id': typeof ArticleIdRoute
+  '/digest/confirm': typeof DigestConfirmRoute
+  '/digest/preferences': typeof DigestPreferencesRoute
+  '/digest/unsubscribe': typeof DigestUnsubscribeRoute
+  '/api/digests/confirm': typeof ApiDigestsConfirmRoute
+  '/api/digests/manage': typeof ApiDigestsManageRoute
+  '/api/digests/preferences': typeof ApiDigestsPreferencesRoute
+  '/api/digests/reason': typeof ApiDigestsReasonRoute
   '/api/digests/signup': typeof ApiDigestsSignupRoute
+  '/api/digests/unsubscribe': typeof ApiDigestsUnsubscribeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -165,7 +221,15 @@ export interface FileRoutesByTo {
   '/api/reactions': typeof ApiReactionsRoute
   '/api/track': typeof ApiTrackRoute
   '/article/$id': typeof ArticleIdRoute
+  '/digest/confirm': typeof DigestConfirmRoute
+  '/digest/preferences': typeof DigestPreferencesRoute
+  '/digest/unsubscribe': typeof DigestUnsubscribeRoute
+  '/api/digests/confirm': typeof ApiDigestsConfirmRoute
+  '/api/digests/manage': typeof ApiDigestsManageRoute
+  '/api/digests/preferences': typeof ApiDigestsPreferencesRoute
+  '/api/digests/reason': typeof ApiDigestsReasonRoute
   '/api/digests/signup': typeof ApiDigestsSignupRoute
+  '/api/digests/unsubscribe': typeof ApiDigestsUnsubscribeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -187,7 +251,15 @@ export interface FileRoutesById {
   '/api/reactions': typeof ApiReactionsRoute
   '/api/track': typeof ApiTrackRoute
   '/article/$id': typeof ArticleIdRoute
+  '/digest/confirm': typeof DigestConfirmRoute
+  '/digest/preferences': typeof DigestPreferencesRoute
+  '/digest/unsubscribe': typeof DigestUnsubscribeRoute
+  '/api/digests/confirm': typeof ApiDigestsConfirmRoute
+  '/api/digests/manage': typeof ApiDigestsManageRoute
+  '/api/digests/preferences': typeof ApiDigestsPreferencesRoute
+  '/api/digests/reason': typeof ApiDigestsReasonRoute
   '/api/digests/signup': typeof ApiDigestsSignupRoute
+  '/api/digests/unsubscribe': typeof ApiDigestsUnsubscribeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -210,7 +282,15 @@ export interface FileRouteTypes {
     | '/api/reactions'
     | '/api/track'
     | '/article/$id'
+    | '/digest/confirm'
+    | '/digest/preferences'
+    | '/digest/unsubscribe'
+    | '/api/digests/confirm'
+    | '/api/digests/manage'
+    | '/api/digests/preferences'
+    | '/api/digests/reason'
     | '/api/digests/signup'
+    | '/api/digests/unsubscribe'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -231,7 +311,15 @@ export interface FileRouteTypes {
     | '/api/reactions'
     | '/api/track'
     | '/article/$id'
+    | '/digest/confirm'
+    | '/digest/preferences'
+    | '/digest/unsubscribe'
+    | '/api/digests/confirm'
+    | '/api/digests/manage'
+    | '/api/digests/preferences'
+    | '/api/digests/reason'
     | '/api/digests/signup'
+    | '/api/digests/unsubscribe'
   id:
     | '__root__'
     | '/'
@@ -252,7 +340,15 @@ export interface FileRouteTypes {
     | '/api/reactions'
     | '/api/track'
     | '/article/$id'
+    | '/digest/confirm'
+    | '/digest/preferences'
+    | '/digest/unsubscribe'
+    | '/api/digests/confirm'
+    | '/api/digests/manage'
+    | '/api/digests/preferences'
+    | '/api/digests/reason'
     | '/api/digests/signup'
+    | '/api/digests/unsubscribe'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -274,7 +370,15 @@ export interface RootRouteChildren {
   ApiReactionsRoute: typeof ApiReactionsRoute
   ApiTrackRoute: typeof ApiTrackRoute
   ArticleIdRoute: typeof ArticleIdRoute
+  DigestConfirmRoute: typeof DigestConfirmRoute
+  DigestPreferencesRoute: typeof DigestPreferencesRoute
+  DigestUnsubscribeRoute: typeof DigestUnsubscribeRoute
+  ApiDigestsConfirmRoute: typeof ApiDigestsConfirmRoute
+  ApiDigestsManageRoute: typeof ApiDigestsManageRoute
+  ApiDigestsPreferencesRoute: typeof ApiDigestsPreferencesRoute
+  ApiDigestsReasonRoute: typeof ApiDigestsReasonRoute
   ApiDigestsSignupRoute: typeof ApiDigestsSignupRoute
+  ApiDigestsUnsubscribeRoute: typeof ApiDigestsUnsubscribeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -405,11 +509,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArticleIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/digest/confirm': {
+      id: '/digest/confirm'
+      path: '/digest/confirm'
+      fullPath: '/digest/confirm'
+      preLoaderRoute: typeof DigestConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/digest/preferences': {
+      id: '/digest/preferences'
+      path: '/digest/preferences'
+      fullPath: '/digest/preferences'
+      preLoaderRoute: typeof DigestPreferencesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/digest/unsubscribe': {
+      id: '/digest/unsubscribe'
+      path: '/digest/unsubscribe'
+      fullPath: '/digest/unsubscribe'
+      preLoaderRoute: typeof DigestUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/digests/confirm': {
+      id: '/api/digests/confirm'
+      path: '/api/digests/confirm'
+      fullPath: '/api/digests/confirm'
+      preLoaderRoute: typeof ApiDigestsConfirmRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/digests/manage': {
+      id: '/api/digests/manage'
+      path: '/api/digests/manage'
+      fullPath: '/api/digests/manage'
+      preLoaderRoute: typeof ApiDigestsManageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/digests/preferences': {
+      id: '/api/digests/preferences'
+      path: '/api/digests/preferences'
+      fullPath: '/api/digests/preferences'
+      preLoaderRoute: typeof ApiDigestsPreferencesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/digests/reason': {
+      id: '/api/digests/reason'
+      path: '/api/digests/reason'
+      fullPath: '/api/digests/reason'
+      preLoaderRoute: typeof ApiDigestsReasonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/digests/signup': {
       id: '/api/digests/signup'
       path: '/api/digests/signup'
       fullPath: '/api/digests/signup'
       preLoaderRoute: typeof ApiDigestsSignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/digests/unsubscribe': {
+      id: '/api/digests/unsubscribe'
+      path: '/api/digests/unsubscribe'
+      fullPath: '/api/digests/unsubscribe'
+      preLoaderRoute: typeof ApiDigestsUnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -434,7 +594,15 @@ const rootRouteChildren: RootRouteChildren = {
   ApiReactionsRoute: ApiReactionsRoute,
   ApiTrackRoute: ApiTrackRoute,
   ArticleIdRoute: ArticleIdRoute,
+  DigestConfirmRoute: DigestConfirmRoute,
+  DigestPreferencesRoute: DigestPreferencesRoute,
+  DigestUnsubscribeRoute: DigestUnsubscribeRoute,
+  ApiDigestsConfirmRoute: ApiDigestsConfirmRoute,
+  ApiDigestsManageRoute: ApiDigestsManageRoute,
+  ApiDigestsPreferencesRoute: ApiDigestsPreferencesRoute,
+  ApiDigestsReasonRoute: ApiDigestsReasonRoute,
   ApiDigestsSignupRoute: ApiDigestsSignupRoute,
+  ApiDigestsUnsubscribeRoute: ApiDigestsUnsubscribeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

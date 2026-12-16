@@ -12,6 +12,7 @@ const paths = [
   "/v2/analytics/content",
   "/v2/analytics/social",
   "/v2/analytics/social/performance",
+  "/v2/analytics/digest",
   "/v2/operations",
   "/v2/operations/incidents",
   "/v2/operations/sources",
@@ -368,4 +369,53 @@ test.describe("Gemini investigations", () => {
     expect(req.postDataJSON().options).not.toHaveProperty("apiKey");
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   });
+});
+
+test("Digest subscribers shows counts and pauses sending with CSRF", async ({ page }) => {
+  let paused = false;
+  const summary = () => ({
+    generatedAt: "2026-12-16T10:00:00Z",
+    days: 30,
+    total: 412,
+    byStatus: { pending: 37, active: 318, unsubscribed: 49, suppressed: 8 },
+    activeByFrequency: { daily: 201, weekly: 164, monthly: 92 },
+    trend: [{ day: "2026-12-15", signups: 9, confirmed: 6, unsubscribed: 1, suppressed: 0 }],
+    funnel: {
+      signups: 120,
+      confirmSent: 118,
+      confirmFailed: 2,
+      remindersSent: 40,
+      confirmed: 83,
+      pending: 37,
+      oldestPendingAt: "2026-12-14T08:00:00Z",
+    },
+    sending: {
+      paused,
+      forcedByEnv: false,
+      schedulerEnabled: true,
+      next: { sendAt: "2026-12-16T21:00:00Z", frequency: "daily" },
+    },
+    lastEdition: null,
+  });
+  await page.route("**/api/**", (route) => {
+    const url = route.request().url();
+    if (url.endsWith("/session")) return route.fulfill({ json: session });
+    if (url.includes("/v2/digests/admin/summary"))
+      return route.fulfill({ json: { data: summary() } });
+    if (url.endsWith("/v2/digests/settings/pause")) {
+      paused = route.request().postDataJSON().sendPaused;
+      return route.fulfill({ json: { data: { sendPaused: paused } } });
+    }
+    return route.fulfill({ status: 503, json: { detail: "Offline" } });
+  });
+  await page.goto("/v2/analytics/digest");
+  await expect(page.getByRole("heading", { name: "Email digest" })).toBeVisible();
+  await expect(page.getByText("318").first()).toBeVisible();
+  await page.getByRole("button", { name: "Pause sending" }).click();
+  const write = page.waitForRequest("**/v2/digests/settings/pause");
+  await page.getByRole("button", { name: "Yes, pause sending" }).click();
+  const request = await write;
+  expect(request.headers()["x-csrf-token"]).toBe("fixture");
+  expect(request.postDataJSON()).toEqual({ sendPaused: true });
+  await expect(page.getByRole("button", { name: "Resume sending" })).toBeVisible();
 });

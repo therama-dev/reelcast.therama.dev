@@ -171,3 +171,44 @@ test("header links open both awards pages and the group filter narrows categorie
   await page.getByRole("navigation").first().getByRole("link", { name: "Oscars" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Oscars" })).toBeVisible();
 });
+
+test.describe("digest email links", () => {
+  const token = "a".repeat(43);
+  const info = (scope: string) => ({
+    scope,
+    state: "valid",
+    email: "r***@example.com",
+    status: scope === "confirm" ? "pending" : "active",
+    frequencies: ["weekly"],
+    targetFrequencies: ["weekly"],
+  });
+  test("confirm takes one tap", async ({ page }) => {
+    await page.route(/\/api\/digests\/manage\?/, (route) =>
+      route.fulfill({ json: { data: info("confirm") } }),
+    );
+    await page.route("**/api/digests/confirm", (route) =>
+      route.fulfill({ json: { state: "confirmed", frequencies: ["weekly"] } }),
+    );
+    await page.goto("/digest/confirm?token=" + token);
+    const confirm = page.waitForRequest("**/api/digests/confirm");
+    await page.getByRole("button", { name: "Yes, confirm my subscription" }).click();
+    expect((await confirm).postDataJSON()).toEqual({ token });
+    await expect(page.getByText("You're in")).toBeVisible();
+  });
+  test("unsubscribe needs one confirm click", async ({ page }) => {
+    await page.route(/\/api\/digests\/manage\?/, (route) =>
+      route.fulfill({ json: { data: info("unsubscribe") } }),
+    );
+    let posted = false;
+    await page.route("**/api/digests/unsubscribe", (route) => {
+      posted = true;
+      return route.fulfill({ json: { state: "unsubscribed" } });
+    });
+    await page.goto("/digest/unsubscribe?token=" + token);
+    await expect(page.getByText("r***@example.com")).toBeVisible();
+    expect(posted).toBe(false);
+    await page.getByRole("button", { name: "Unsubscribe", exact: true }).click();
+    await expect(page.getByText("You're unsubscribed")).toBeVisible();
+    expect(posted).toBe(true);
+  });
+});

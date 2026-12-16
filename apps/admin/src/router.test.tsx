@@ -1138,3 +1138,51 @@ it.each(["search", "url"] as const)("converts an article from %s and deep-links 
     body: JSON.stringify({ sourceUrl: url, inputMode: mode }),
   });
 });
+
+it("opens Digest subscribers from the Analytics navigation", async () => {
+  const fetch = vi.fn(async (path: string) => {
+    if (path === "/api/session") return Response.json(session);
+    if (path.startsWith("/api/v2/digests/admin/summary"))
+      return Response.json({
+        data: {
+          generatedAt: snapshot.updatedAt,
+          days: 30,
+          total: 0,
+          byStatus: { active: 0, pending: 0, unsubscribed: 0, suppressed: 0 },
+          activeByFrequency: { daily: 0, weekly: 0, monthly: 0 },
+          trend: [],
+          funnel: {
+            signups: 0,
+            confirmSent: 0,
+            confirmFailed: 0,
+            remindersSent: 0,
+            confirmed: 0,
+            pending: 0,
+            oldestPendingAt: null,
+          },
+          sending: {
+            paused: true,
+            forcedByEnv: false,
+            schedulerEnabled: false,
+            next: { sendAt: "2026-12-16T21:00:00Z", frequency: "daily" },
+          },
+          lastEdition: null,
+        },
+      });
+    if (path === "/api/status")
+      return Response.json({ fetchedAt: snapshot.updatedAt, stats: null, runs: [] });
+    if (path.startsWith("/api/v2/publishing/deliveries"))
+      return Response.json({ data: [], total: 0 });
+    throw new Error("Unexpected API path " + path);
+  });
+  vi.stubGlobal("fetch", fetch);
+  renderAdmin("/v2/analytics/digest");
+
+  expect(await screen.findByRole("heading", { name: "Email digest" })).toBeVisible();
+  const nav = screen.getByRole("navigation", { name: "Admin navigation" });
+  expect(within(nav).getByRole("link", { name: "Digest subscribers" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect(await screen.findByText(/digest scheduler is off/)).toBeVisible();
+});

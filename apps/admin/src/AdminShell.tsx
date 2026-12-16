@@ -120,6 +120,11 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
       <ChartNoAxesCombined aria-hidden="true" className="size-4" /> Post performance
     </AdminLink>
   );
+  const digest = (
+    <AdminLink to="/v2/analytics/digest" activeOptions={{ exact: true }} className={navLink}>
+      <Mail aria-hidden="true" className="size-4" /> Digest subscribers
+    </AdminLink>
+  );
   const operations = (
     <AdminLink
       to="/v2/operations"
@@ -244,6 +249,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
         {mobile ? <SheetClose asChild>{content}</SheetClose> : content}
         {mobile ? <SheetClose asChild>{social}</SheetClose> : social}
         {mobile ? <SheetClose asChild>{socialPerformance}</SheetClose> : socialPerformance}
+        {mobile ? <SheetClose asChild>{digest}</SheetClose> : digest}
       </div>
       <div className="mt-3">
         <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">Operations</p>
