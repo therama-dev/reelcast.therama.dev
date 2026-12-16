@@ -393,6 +393,8 @@ test.describe("Originals admin", () => {
         rows.push(row);
         return route.fulfill({ status: 201, json: { data: view(row) } });
       }
+      if (url.pathname === base + "/ideas") return route.fulfill({ json: { data: [], hiddenCount: 0 } });
+      if (url.pathname === base + "/runs") return route.fulfill({ json: { data: [], auto: false } });
       const row = rows[0];
       if (!row) return route.fulfill({ status: 503, json: { detail: "Offline" } });
       if (url.pathname.endsWith("/publish")) {
@@ -463,6 +465,8 @@ test.describe("Originals admin", () => {
         return route.fulfill({ json: { data: polls >= 2 ? [draft] : [], enabled: true, claude: true, generateTypes: ["ott_weekly"],
           types: ["ott_weekly"], languages: ["Telugu", "Tamil"], cities: [], destinations: [] } });
       }
+      if (url.pathname === base + "/ideas") return route.fulfill({ json: { data: [], hiddenCount: 0 } });
+      if (url.pathname === base + "/runs") return route.fulfill({ json: { data: [], auto: false } });
       if (url.pathname === base + "/generate") {
         generated = JSON.parse(request.postData()!);
         return route.fulfill({ status: 202, json: { data: { id: "7", draftId: null, state: "queued", reason: null, tries: 0 } } });
@@ -489,5 +493,86 @@ test.describe("Originals admin", () => {
     await expect(page.getByLabel("Headline")).toHaveValue(draft.title);
     await expect(page.getByRole("note", { name: "Things to check" })).toContainText("headline is 58 characters");
     await expect(page.getByRole("button", { name: "Rewrite with fresh facts" })).toBeVisible();
+  });
+
+  test("pick an idea and land in the editor, or snooze it", async ({ page }) => {
+    const ideas = [
+      { key: "buzz:star film", kind: "buzz", title: "Star Film is in the news", detail: "3 sources, 4 stories in the last three days.",
+        score: 54, covered: false, items: [], action: { type: "compose", originalType: "explainer", language: null, title: "Star Film" } },
+      { key: "theatre_to_streaming:2026-12-14", kind: "theatre_to_streaming", title: "2 films from theatres reach streaming soon",
+        detail: "Within the next two weeks: Hall Film (Netflix, 2026-12-22), Screen Film (Netflix, 2026-12-25).", score: 55, covered: false,
+        items: [], action: { type: "compose", originalType: "theatre_to_streaming", language: null, title: "From theatres to streaming" } },
+    ];
+    const hidden: string[] = [];
+    await page.route("**/api/**", async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const base = "/api/v2/editorial/originals";
+      if (url.pathname === "/api/session") return route.fulfill({ json: session });
+      if (url.pathname === base) {
+        return route.fulfill({ json: { data: [], enabled: true, claude: true, generateTypes: ["ott_weekly"],
+          types: ["ott_weekly", "theatre_to_streaming", "explainer", "feature"], languages: ["Telugu"], cities: [], destinations: [] } });
+      }
+      if (url.pathname === base + "/runs") return route.fulfill({ json: { data: [], auto: false } });
+      if (url.pathname === base + "/ideas") {
+        return route.fulfill({ json: { data: ideas.filter((i) => !hidden.includes(i.key)), hiddenCount: hidden.length } });
+      }
+      if (url.pathname === base + "/ideas/hide") {
+        expect(request.headers()["x-csrf-token"]).toBe("fixture");
+        hidden.push(JSON.parse(request.postData()!).key);
+        return route.fulfill({ json: { ok: true } });
+      }
+      return route.fulfill({ status: 404, json: { error: "Not stubbed" } });
+    });
+
+    await page.goto("/v2/editorial/originals");
+    const panel = page.getByRole("region", { name: "Ideas" });
+    const streaming = panel.getByRole("listitem", { name: "2 films from theatres reach streaming soon" });
+    await expect(streaming).toContainText("Hall Film (Netflix, 2026-12-22)");
+    await streaming.getByRole("button", { name: "Start draft" }).click();
+    await expect(page.getByLabel("Headline")).toHaveValue("From theatres to streaming");
+    await expect(page.getByLabel("Type")).toHaveValue("theatre_to_streaming");
+
+    await panel.getByRole("listitem", { name: "Star Film is in the news" }).getByRole("button", { name: "Snooze a week" }).click();
+    await expect(panel.getByRole("listitem", { name: "Star Film is in the news" })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: "Show 1 hidden" })).toBeVisible();
+  });
+
+  test("retry a missed automatic Original", async ({ page }) => {
+    const runs = [
+      { id: "12", originalType: "ott_weekly", periodKey: "2027-01-04", scope: "telugu", status: "failed", scheduledFor: "2027-01-04T03:30:00Z",
+        attempts: 1, reason: "Missed its time (the server was busy or down). Retry to run it now.", draftId: null, articleId: null },
+    ];
+    let retried = "";
+    await page.route("**/api/**", async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const base = "/api/v2/editorial/originals";
+      if (url.pathname === "/api/session") return route.fulfill({ json: session });
+      if (url.pathname === base) {
+        return route.fulfill({ json: { data: [], enabled: true, types: ["ott_weekly"], languages: ["Telugu"], cities: [], destinations: [] } });
+      }
+      if (url.pathname === base + "/ideas") return route.fulfill({ json: { data: [], hiddenCount: 0 } });
+      if (url.pathname === base + "/runs") {
+        return route.fulfill({ json: { data: runs.filter((r) => url.searchParams.get("status") === "all" || r.status === "failed"), auto: true } });
+      }
+      if (url.pathname === base + "/runs/12/retry") {
+        retried = request.headers()["x-csrf-token"] ?? "";
+        runs[0]!.status = "planned";
+        return route.fulfill({ json: { ok: true } });
+      }
+      return route.fulfill({ status: 404, json: { error: "Not stubbed" } });
+    });
+
+    await page.goto("/v2/editorial/originals");
+    const section = page.getByRole("region", { name: "Automatic runs" });
+    const telugu = section.getByRole("listitem", { name: "telugu 2027-01-04" });
+    await expect(telugu).toContainText("Missed its time");
+    await telugu.getByRole("button", { name: "Retry" }).click();
+    await expect(section.getByText("Queued. It runs within a minute.")).toBeVisible();
+    await expect(section.getByText("Nothing missed.")).toBeVisible();
+    expect(retried).toBe("fixture");
+    await section.getByRole("button", { name: "Show all runs" }).click();
+    await expect(section.getByRole("listitem", { name: "telugu 2027-01-04" })).toContainText("Planned");
   });
 });
