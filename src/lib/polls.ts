@@ -252,7 +252,7 @@ export const POLL_IMAGE_SIZES: Record<PollImageFormat, { width: number; height: 
   story: { width: 1080, height: 1920 },
 };
 export const pollImagePath = (slug: string, format: PollImageFormat = "link") =>
-  `/og/polls/${slug}${format === "link" ? "" : `-${format}`}.png`;
+  `/og/polls/${slug}${format === "link" ? "" : `-${format}`}.jpg`;
 
 const count = z.number().int().nonnegative();
 export const pollResults = z.object({

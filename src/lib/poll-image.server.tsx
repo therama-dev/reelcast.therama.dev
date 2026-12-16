@@ -5,6 +5,7 @@
  */
 import satori from "satori";
 import { Resvg, initWasm } from "@resvg/resvg-wasm";
+import jpeg from "jpeg-js";
 import resvgWasm from "@resvg/resvg-wasm/index_bg.wasm?url&inline";
 import interSemiBold from "@/assets/og/Inter-SemiBold.otf?inline";
 import interBold from "@/assets/og/Inter-Bold.otf?inline";
@@ -350,11 +351,11 @@ function Frame({
   );
 }
 
-/** PNG bytes for a card, and whether every poster made it in (callers cache partial images briefly). */
+/** JPEG bytes for a card, and whether every poster made it in (callers cache partial images briefly). */
 export async function renderPollImage(
   card: PollCard,
   format: PollImageFormat,
-): Promise<{ png: Uint8Array<ArrayBuffer>; complete: boolean }> {
+): Promise<{ jpeg: Uint8Array<ArrayBuffer>; complete: boolean }> {
   const layout = LAYOUTS[format];
   const [{ tiles, complete }] = await Promise.all([
     pickTiles(card, layout.cols * layout.rows),
@@ -366,8 +367,15 @@ export async function renderPollImage(
     height,
     fonts,
   });
-  const png = new Uint8Array(
-    new Resvg(svg, { fitTo: { mode: "width", value: width } }).render().asPng(),
+  const image = new Resvg(svg, {
+    fitTo: { mode: "width", value: width },
+    background: "#080e20",
+  }).render();
+  // JPEG keeps poster-heavy images small enough for WhatsApp's link previews (about 300 KB).
+  const { data } = jpeg.encode(
+    { data: image.pixels, width: image.width, height: image.height },
+    format === "link" ? 80 : 88,
   );
-  return { png, complete };
+  image.free();
+  return { jpeg: new Uint8Array(data), complete };
 }

@@ -35,9 +35,9 @@ describe("Oscar shortlist polls", () => {
   });
 
   it("names a generated share image in each format", () => {
-    expect(pollImagePath("sound")).toBe("/og/polls/sound.png");
-    expect(pollImagePath("sound", "post")).toBe("/og/polls/sound-post.png");
-    expect(pollImagePath("index", "story")).toBe("/og/polls/index-story.png");
+    expect(pollImagePath("sound")).toBe("/og/polls/sound.jpg");
+    expect(pollImagePath("sound", "post")).toBe("/og/polls/sound-post.jpg");
+    expect(pollImagePath("index", "story")).toBe("/og/polls/index-story.jpg");
   });
 
   it("uses every TMDB mapping and links mapped films to their posters", () => {

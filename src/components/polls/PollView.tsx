@@ -351,8 +351,8 @@ function PollImageShare({ poll }: { poll: Poll }) {
       const response = await fetch(pollImagePath(poll.slug, format));
       if (!response.ok) throw new Error("image");
       const blob = await response.blob();
-      const name = `reelcast-${poll.slug}-poll-${format}.png`;
-      const file = new File([blob], name, { type: "image/png" });
+      const name = `reelcast-${poll.slug}-poll-${format}.jpg`;
+      const file = new File([blob], name, { type: "image/jpeg" });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator
           .share({ files: [file], text: `${poll.question} Vote on Reelcast: ${url}` })

@@ -29,7 +29,7 @@ function indexCard(): PollCard {
 }
 
 export async function pollImageResponse(file: string): Promise<Response> {
-  const match = /^([a-z0-9-]+?)(?:-(post|story))?\.png$/.exec(file);
+  const match = /^([a-z0-9-]+?)(?:-(post|story))?\.jpg$/.exec(file);
   const slug = match?.[1];
   // The renderer carries its fonts and wasm inline, so it loads only when an image is asked for.
   const { pollCard, renderPollImage } = await import("./poll-image.server");
@@ -42,11 +42,11 @@ export async function pollImageResponse(file: string): Promise<Response> {
     });
   const format = (match[2] ?? "link") as PollImageFormat;
   try {
-    const { png, complete } = await renderPollImage(card, format);
+    const { jpeg, complete } = await renderPollImage(card, format);
     // Full images are stable for a day at the edge; one missing a poster retries in ten minutes.
     const edge = complete ? "s-maxage=86400, stale-while-revalidate=604800" : "s-maxage=600";
-    return new Response(png, {
-      headers: { "Content-Type": "image/png", "Cache-Control": `public, max-age=3600, ${edge}` },
+    return new Response(jpeg, {
+      headers: { "Content-Type": "image/jpeg", "Cache-Control": `public, max-age=3600, ${edge}` },
     });
   } catch (err) {
     console.error("poll image failed", file, err);
