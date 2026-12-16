@@ -25,6 +25,8 @@ export const TYPE_LABELS: Record<OriginalType, string> = {
   theatre_weekly: "Theatre weekly",
   theatre_daily: "Theatre daily",
   box_office_daily: "Box office daily",
+  ott_weekly_movies: "OTT weekly movies",
+  ott_weekly_series: "OTT weekly series",
   release_changes: "Release date changes",
   theatre_to_streaming: "Theatres to streaming",
   explainer: "Explainer",
@@ -36,6 +38,8 @@ export type OriginalType =
   | "theatre_daily"
   | "theatre_weekly"
   | "box_office_daily"
+  | "ott_weekly_movies"
+  | "ott_weekly_series"
   | "release_changes"
   | "theatre_to_streaming"
   | "explainer"
@@ -872,6 +876,8 @@ export const GENERATE_LABELS: Partial<Record<OriginalType, string>> = {
   theatre_weekly: "Weekly theatre guide",
   theatre_daily: "Daily theatre guide",
   box_office_daily: "Daily box office",
+  ott_weekly_movies: "Weekly OTT movies",
+  ott_weekly_series: "Weekly OTT series",
 };
 
 const CITY_NAMES: Record<string, string> = { delhi: "Delhi NCR", vizag: "Visakhapatnam" };
@@ -902,10 +908,11 @@ export function generateBody(
   day: string,
 ): GenerateBody | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  // Movies follow the Friday release week; the other weekly OTT guides run Monday to Sunday.
   const period =
-    type === "ott_weekly"
+    type === "ott_weekly" || type === "ott_weekly_series"
       ? weekOf(day)
-      : type === "theatre_weekly"
+      : type === "theatre_weekly" || type === "ott_weekly_movies"
         ? theatreWeekOf(day)
         : { from: day, to: day };
   if (type.startsWith("ott_"))
@@ -919,7 +926,7 @@ function periodNote(body: GenerateBody) {
   if (body.originalType === "box_office_daily")
     return "Uses the latest day on the box office chart";
   if (body.from === body.to) return `On ${body.from}`;
-  return body.originalType === "theatre_weekly"
+  return body.originalType === "theatre_weekly" || body.originalType === "ott_weekly_movies"
     ? `Friday ${body.from} to Thursday ${body.to}`
     : `Monday ${body.from} to Sunday ${body.to}`;
 }
@@ -946,7 +953,7 @@ function GeneratePanel({
   const [city, setCity] = useState(cities[0] ?? "");
   const [day, setDay] = useState(() => todayInIndia());
   const body = generateBody(type, { language, city }, day);
-  const weekly = type.endsWith("_weekly");
+  const weekly = type.includes("_weekly");
   return (
     <section
       aria-label="Write with Claude"
