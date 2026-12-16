@@ -12,8 +12,12 @@ const pending = new Map<number, Promise<string | null>>();
 
 async function fromReelcast(tmdbId: number): Promise<string | null> {
   try {
-    const page = await apiGet<TitlePage>(`/api/v1/titles/movie/${tmdbId}`, {}, 5_000);
-    return page.posterUrl ?? null;
+    const res = await apiGet<{ data: TitlePage | null }>(
+      `/api/v1/titles/movie/${tmdbId}`,
+      {},
+      5_000,
+    );
+    return res.data?.posterUrl ?? null;
   } catch {
     return null;
   }
