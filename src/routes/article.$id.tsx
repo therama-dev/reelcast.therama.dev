@@ -10,6 +10,7 @@ import { ArticleImage } from "@/components/ArticleImage";
 import { ImportedArticleSource } from "@/components/ImportedArticleSource";
 import { ArticleShareMenu } from "@/components/ArticleShareMenu";
 import { PostReactions } from "@/components/PostReactions";
+import { DigestSignup } from "@/components/digest/DigestSignup";
 import { FeaturedBadge } from "@/components/FeaturedBadge";
 import { NewsCard } from "@/components/NewsCard";
 import { VideoEmbedFrame } from "@/components/VideoEmbedFrame";
@@ -231,6 +232,7 @@ function ArticlePage() {
           )}
         </article>
       )}
+      {article && <DigestSignup className="mt-10" />}
       {article && <RelatedArticles articleId={article.id} />}
     </main>
   );

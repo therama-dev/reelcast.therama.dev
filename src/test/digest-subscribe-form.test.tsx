@@ -38,7 +38,7 @@ describe("DigestSubscribeForm", () => {
       "/api/digests/signup",
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ email: "reader@example.com", frequency: "daily" }),
+        body: JSON.stringify({ email: "reader@example.com", frequencies: ["daily"] }),
       }),
     );
   });
@@ -60,7 +60,7 @@ describe("DigestSubscribeForm", () => {
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/Sent again/));
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
-      body: JSON.stringify({ email: "reader@example.com", frequency: "daily" }),
+      body: JSON.stringify({ email: "reader@example.com", frequencies: ["daily"] }),
     });
   });
 
@@ -80,7 +80,7 @@ describe("DigestSubscribeForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /subscribe/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole("status")).toHaveTextContent(/too many requests/i);
+      expect(screen.getByRole("alert")).toHaveTextContent(/too many requests/i);
     });
   });
 });

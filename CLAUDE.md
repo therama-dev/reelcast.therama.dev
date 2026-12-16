@@ -63,6 +63,16 @@ Keep article evidence, artwork and ratings attached to each OTT calendar item.
 - `__root.tsx` is the only root layout. Keep its `<Outlet />`.
 - Server routes live in `src/routes/api/`.
 
+**API contract (mandatory).** `openapi.yaml` describes every server route in `src/routes/api/`. Updating it is part
+of every API change, never a follow-up:
+- New route: add its path and method with summary, request body schema, parameters and every status code it returns.
+- Changed route: update the entry in the same commit (fields, status codes, headers, caching, auth or origin checks).
+- Removed route: delete its entry.
+- A route that relays to the backend names the backend route in its summary. If the backend route is new or changed,
+  update the backend's own `openapi.yaml` in `ott-ingest` too (its CLAUDE.md has the same rule).
+- `src/test/api-contract.test.ts` fails when a route file and `openapi.yaml` disagree. Run it, and make sure the
+  file still parses, before you call API work done.
+
 **Middleware.** `src/start.ts` sets the request and server-function middleware. **Append** to its arrays and never
 replace them. Keep the CSRF middleware on server functions.
 
@@ -79,6 +89,25 @@ and never add compression middleware. The body would be encoded twice and render
 module resolution, so the build breaks.
 
 **Errors.** `src/server.ts` turns swallowed SSR errors into the branded error page. Keep that path.
+
+## Email digest signup (`DigestSignup`)
+
+`src/components/digest/DigestSignup.tsx` is the only email digest signup in the app. Use it wherever a reader
+might want more of what they just read, and never build another signup form or call `/api/digests/signup` directly.
+
+- **Variants:** `card` (default; end of an article or a page section), `banner` (wide strip for list pages such as
+  news, calendar, OTT and now showing, placed after the main list), `inline` (one row for the footer and tight spaces).
+- **Props:** `title` and `description` (reader-facing copy only, no provider names), `defaultFrequencies`
+  (`daily`, `weekly`, `monthly`; card and banner default to weekly, inline to daily), `showFrequencies`, `className`.
+- It owns the whole flow: cadence choice, the request, the "check your inbox" message with Resend, and errors.
+  Each instance keeps its own state, so several can share a page. The request logic is `useDigestSignup`
+  in `use-digest-signup.ts`.
+- **Where it already is:** under every article (`src/routes/article.$id.tsx`, card, before related articles) and in
+  the footer (`DigestSubscribeForm`, inline).
+- **When to add it:** new article-like pages (originals, roundups, actor or title pages) get a `card` at the end of
+  the content; new list or hub pages get one `banner` after the main content. Use at most one card or banner per
+  page besides the footer, and keep it out of the admin app, the `/digest/*` link pages, error pages and dialogs.
+- If you change what it sends, update `openapi.yaml` and `src/test/digest-signup.test.tsx`.
 
 ## Content rules (from AGENTS.md)
 

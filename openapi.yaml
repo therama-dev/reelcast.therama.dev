@@ -1,0 +1,238 @@
+openapi: 3.1.0
+info:
+  title: Reelcast web app server routes
+  version: 1.0.0
+  description: |
+    Server routes in `src/routes/api/` of the Reelcast web app. They run on Vercel next to the pages and relay
+    to the ott-ingest backend (whose own contract is `openapi.yaml` in that repository), adding
+    server-only credentials (`reelcastOriginHeaders`, tokens from `process.env`) that browsers never see.
+    Every route here is same-origin and is called by the app's own pages.
+
+    Every route change must update this file (see CLAUDE.md, "API contract"). `src/test/api-contract.test.ts`
+    fails when a route file and this file disagree.
+servers:
+  - url: https://reelcast.therama.dev
+  - url: http://localhost:3000
+    description: npm run dev
+tags:
+  - name: Digests
+  - name: Reactions
+  - name: Analytics
+
+paths:
+  /api/digests/signup:
+    post:
+      tags: [Digests]
+      summary: Sign up for the email digest (relays to POST /api/v1/digests/signup)
+      description: Adds the visitor's IP as `x-forwarded-for` for the backend rate limit. Posting the same address again resends the confirmation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+                frequency: { $ref: '#/components/schemas/DigestFrequency', description: Legacy single cadence; components send frequencies }
+                frequencies: { type: array, minItems: 1, maxItems: 3, items: { $ref: '#/components/schemas/DigestFrequency' } }
+      responses:
+        '202': { description: 'Generic accepted message (same for every address)', content: { application/json: { schema: { $ref: '#/components/schemas/OkMessage' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+  /api/digests/manage:
+    get:
+      tags: [Digests]
+      summary: Describe a digest email link (relays to GET /api/v1/digests/manage)
+      description: Used by /digest/confirm, /digest/unsubscribe and /digest/preferences to show the masked address and state. Never cached.
+      parameters:
+        - $ref: '#/components/parameters/DigestToken'
+      responses:
+        '200':
+          description: Link description
+          content:
+            application/json:
+              schema: { type: object, required: [data], properties: { data: { $ref: '#/components/schemas/DigestTokenDescription' } } }
+        '400': { description: 'Malformed token; data.state is invalid' }
+        '502': { $ref: '#/components/responses/Error' }
+  /api/digests/confirm:
+    post:
+      tags: [Digests]
+      summary: Confirm a subscription from the /digest/confirm page (one tap)
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/DigestTokenBody' } }
+      responses:
+        '200': { description: Confirmed, content: { application/json: { schema: { $ref: '#/components/schemas/DigestActionResult' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/DigestState' }
+        '410': { $ref: '#/components/responses/DigestState' }
+        '502': { $ref: '#/components/responses/Error' }
+  /api/digests/unsubscribe:
+    post:
+      tags: [Digests]
+      summary: Unsubscribe from every digest after one confirm click on /digest/unsubscribe
+      description: Sends `action unsubscribe` upstream. Mail-app one-click unsubscribe goes straight to the backend, not here.
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/DigestTokenBody' } }
+      responses:
+        '200': { description: Unsubscribed, content: { application/json: { schema: { $ref: '#/components/schemas/DigestActionResult' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/DigestState' }
+        '502': { $ref: '#/components/responses/Error' }
+  /api/digests/preferences:
+    post:
+      tags: [Digests]
+      summary: Save digest cadences from /digest/preferences; an empty list unsubscribes
+      description: Unknown cadences are dropped before relaying.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, frequencies]
+              properties:
+                token: { type: string, pattern: '^[A-Za-z0-9_-]{16,256}$' }
+                frequencies: { type: array, items: { $ref: '#/components/schemas/DigestFrequency' } }
+      responses:
+        '200': { description: Updated or unsubscribed, content: { application/json: { schema: { $ref: '#/components/schemas/DigestActionResult' } } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/DigestState' }
+        '410': { $ref: '#/components/responses/DigestState' }
+        '502': { $ref: '#/components/responses/Error' }
+  /api/digests/reason:
+    post:
+      tags: [Digests]
+      summary: Optional reason after unsubscribing (relays to POST /api/v1/digests/unsubscribe/reason)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, reason]
+              properties:
+                token: { type: string, pattern: '^[A-Za-z0-9_-]{16,256}$' }
+                reason: { type: string, enum: [too_many, not_relevant, use_site, other] }
+      responses:
+        '200': { description: Saved }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { description: No recent unsubscribe for this link }
+        '502': { $ref: '#/components/responses/Error' }
+  /api/reactions:
+    post:
+      tags: [Reactions]
+      summary: Reaction session, summaries and saves for articles and cards
+      description: |
+        Same-origin only (`Origin` must match, `Sec-Fetch-Site` same-origin), JSON only, at most 8 KB.
+        `session` sets the signed `reelcast_reaction` cookie (HttpOnly, path /api/reactions). Responses are `private, no-store`.
+        Returns 404 when `REELCAST_REACTIONS_SECRET` is not configured.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { type: object, additionalProperties: false, required: [operation], properties: { operation: { const: session } } }
+                - type: object
+                  additionalProperties: false
+                  required: [operation, ids]
+                  properties:
+                    operation: { const: summary }
+                    ids: { type: array, minItems: 1, maxItems: 50, items: { type: string, format: uuid } }
+                - type: object
+                  additionalProperties: false
+                  required: [operation, id, reaction, surface]
+                  properties:
+                    operation: { const: save }
+                    id: { type: string, format: uuid }
+                    reaction: { type: [string, 'null'], enum: [like, excited, useful, wow, dislike, null] }
+                    surface: { type: string, enum: [article, card] }
+      responses:
+        '200': { description: Summary or saved state from the backend }
+        '204': { description: Session ready }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { description: Reaction session required }
+        '413': { $ref: '#/components/responses/Error' }
+        '415': { $ref: '#/components/responses/Error' }
+        '429': { description: Rate limited; may carry Retry-After }
+        '503': { $ref: '#/components/responses/Error' }
+  /api/track:
+    post:
+      tags: [Analytics]
+      summary: Record a page visit (relays to POST /api/v1/analytics/visit)
+      description: Adds coarse location from the hosting platform's headers and the user agent. Never fails the page; upstream errors answer 202.
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { type: object, additionalProperties: true } }
+      responses:
+        '200': { description: Recorded, content: { application/json: { schema: { type: object, properties: { ok: { type: boolean } } } } } }
+        '202': { description: Not recorded (upstream unavailable) }
+        '400': { description: Invalid JSON }
+
+components:
+  parameters:
+    DigestToken:
+      name: token
+      in: query
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,256}$' }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Error' } }
+    DigestState:
+      description: Link expired or used (410), or the address is suppressed (403)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, state]
+            properties:
+              error: { type: string }
+              state: { type: string, enum: [expired, suppressed] }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    OkMessage:
+      type: object
+      properties:
+        ok: { type: boolean }
+        message: { type: string }
+    DigestFrequency:
+      type: string
+      enum: [daily, weekly, monthly]
+    DigestTokenBody:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, pattern: '^[A-Za-z0-9_-]{16,256}$' }
+    DigestActionResult:
+      type: object
+      required: [ok, state, frequencies]
+      properties:
+        ok: { type: boolean, const: true }
+        state: { type: string, enum: [confirmed, updated, unsubscribed] }
+        frequencies: { type: array, items: { $ref: '#/components/schemas/DigestFrequency' } }
+    DigestTokenDescription:
+      type: object
+      required: [scope, state, email, status, frequencies, targetFrequencies]
+      properties:
+        scope: { type: [string, 'null'], enum: [confirm, preferences, unsubscribe, null] }
+        state: { type: string, enum: [valid, used, expired, invalid] }
+        email: { type: [string, 'null'], description: 'Masked, for example r***@example.com' }
+        status: { type: [string, 'null'], enum: [pending, active, unsubscribed, suppressed, null] }
+        frequencies: { type: array, items: { $ref: '#/components/schemas/DigestFrequency' } }
+        targetFrequencies: { type: array, items: { $ref: '#/components/schemas/DigestFrequency' } }
