@@ -545,6 +545,41 @@ test.describe("Originals admin", () => {
     await expect(page.getByRole("button", { name: "Rewrite with fresh facts" })).toBeVisible();
   });
 
+  test("write a weekly theatre guide for a city", async ({ page }) => {
+    let generated: unknown;
+    await page.route("**/api/**", async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const base = "/api/v2/editorial/originals";
+      if (url.pathname === "/api/session") return route.fulfill({ json: session });
+      if (url.pathname === base) {
+        return route.fulfill({ json: { data: [], enabled: true, claude: true,
+          generateTypes: ["ott_weekly", "ott_daily", "theatre_weekly", "theatre_daily", "box_office_daily"],
+          types: ["theatre_weekly"], languages: ["Telugu"], cities: ["hyderabad", "vizag"], destinations: [] } });
+      }
+      if (url.pathname === base + "/ideas") return route.fulfill({ json: { data: [], hiddenCount: 0 } });
+      if (url.pathname === base + "/runs") return route.fulfill({ json: { data: [], auto: false } });
+      if (url.pathname === base + "/generate") {
+        generated = JSON.parse(request.postData()!);
+        return route.fulfill({ status: 202, json: { data: { id: "8", draftId: null, state: "queued", reason: null, tries: 0 } } });
+      }
+      if (url.pathname === base + "/jobs/8") {
+        return route.fulfill({ json: { data: { id: "8", draftId: null, state: "failed", reason: "No films open in vizag in that period.", tries: 1 } } });
+      }
+      return route.fulfill({ status: 404, json: { error: "Not stubbed" } });
+    });
+
+    await page.goto("/v2/editorial/originals");
+    const panel = page.getByRole("region", { name: "Write with Claude" });
+    await panel.getByLabel("Guide to write").selectOption("theatre_weekly");
+    await panel.getByLabel("Guide city").selectOption({ label: "Visakhapatnam" });
+    await panel.getByLabel("Week").fill("2026-12-21");
+    await expect(panel.getByText("Friday 2026-12-18 to Thursday 2026-12-24")).toBeVisible();
+    await panel.getByRole("button", { name: "Write draft" }).click();
+    await expect(panel.getByRole("status")).toContainText("No films open in vizag");
+    expect(generated).toEqual({ originalType: "theatre_weekly", city: "vizag", from: "2026-12-18", to: "2026-12-24" });
+  });
+
   test("pick an idea and land in the editor, or snooze it", async ({ page }) => {
     const ideas = [
       { key: "buzz:star film", kind: "buzz", title: "Star Film is in the news", detail: "3 sources, 4 stories in the last three days.",
@@ -606,6 +641,12 @@ test.describe("Originals admin", () => {
       if (url.pathname === base + "/runs") {
         return route.fulfill({ json: { data: runs.filter((r) => url.searchParams.get("status") === "all" || r.status === "failed"), auto: true } });
       }
+      if (url.pathname === base + "/report") {
+        return route.fulfill({ json: { data: { day: "2027-01-05",
+          yesterday: { day: "2027-01-04", counts: { published: 2, drafted: 0, skipped: 1, failed: 1, planned: 0, generating: 0 } },
+          today: [{ type: "box_office_daily", scope: "", at: "11:30" }], waitingDrafts: [], missed: 1,
+          claude: { tasks: 2, requests: 2, errors: 0, limit: 5 } } } });
+      }
       if (url.pathname === base + "/runs/12/retry") {
         retried = request.headers()["x-csrf-token"] ?? "";
         runs[0]!.status = "planned";
@@ -616,7 +657,10 @@ test.describe("Originals admin", () => {
 
     await page.goto("/v2/editorial/originals");
     const section = page.getByRole("region", { name: "Automatic runs" });
+    await expect(section.getByLabel("Morning report")).toContainText("Yesterday: 2 published, 0 held for review, 1 skipped, 1 missed.");
+    await expect(section.getByLabel("Morning report")).toContainText("11:30 Box office");
     const telugu = section.getByRole("listitem", { name: "telugu 2027-01-04" });
+    await expect(telugu).toContainText("Weekly OTT, Telugu");
     await expect(telugu).toContainText("Missed its time");
     await telugu.getByRole("button", { name: "Retry" }).click();
     await expect(section.getByText("Queued. It runs within a minute.")).toBeVisible();

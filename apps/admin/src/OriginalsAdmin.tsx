@@ -84,6 +84,8 @@ type Catalogue = {
   /** True when Claude may write; otherwise generated drafts get a facts-only intro. */
   claude?: boolean;
   generateTypes?: OriginalType[];
+  /** Automatic types switched on; empty while automatic Originals are off. */
+  autoTypes?: OriginalType[];
 };
 export type GenerateJob = {
   id: string;
@@ -369,13 +371,13 @@ export function OriginalsAdmin() {
     void navigate({ search: { tab: nextTab, id: originalId }, ignoreBlocker: true });
   }
 
-  async function generate(input: { language: string; from: string; to: string }) {
+  async function generate(input: GenerateBody) {
     if (dirty && !window.confirm("Discard unsaved changes to this Original?")) return;
     const queued = await run(() =>
       api<{ data: GenerateJob }>(`${base}/generate`, {
         method: "POST",
         headers: writeHeaders,
-        body: JSON.stringify({ originalType: "ott_weekly", ...input }),
+        body: JSON.stringify(input),
       }),
     );
     if (queued) {
@@ -460,9 +462,11 @@ export function OriginalsAdmin() {
         </p>
       )}
 
-      {data && (data.generateTypes ?? []).includes("ott_weekly") && (
+      {data && (data.generateTypes ?? []).length > 0 && (
         <GeneratePanel
+          types={data.generateTypes ?? []}
           languages={data.languages}
+          cities={data.cities}
           claude={data.claude ?? false}
           disabled={busy || jobActive || !data.enabled}
           job={job}
@@ -482,7 +486,7 @@ export function OriginalsAdmin() {
         <OriginalsIdeas
           csrf={csrf}
           disabled={busy || jobActive}
-          onGenerate={({ originalType: _type, ...input }) => void generate(input)}
+          onGenerate={(input) => void generate(input)}
           onCompose={(seed) => startNew(seed)}
         />
       )}
@@ -861,22 +865,88 @@ const ORIGIN_LABELS: Record<Original["origin"], string> = {
   automatic: "automatic",
 };
 
+/** The types Claude can write from ReelCast's data, in the order the editor sees them. */
+export const GENERATE_LABELS: Partial<Record<OriginalType, string>> = {
+  ott_weekly: "Weekly OTT guide",
+  ott_daily: "Daily OTT guide",
+  theatre_weekly: "Weekly theatre guide",
+  theatre_daily: "Daily theatre guide",
+  box_office_daily: "Daily box office",
+};
+
+const CITY_NAMES: Record<string, string> = { delhi: "Delhi NCR", vizag: "Visakhapatnam" };
+export const cityLabel = (slug: string) =>
+  CITY_NAMES[slug] ??
+  slug.replace(/(^|-)(\w)/g, (_, dash: string, c: string) => (dash ? " " : "") + c.toUpperCase());
+
+/** Friday to Thursday of the theatre week that holds `day`. */
+export function theatreWeekOf(day: string) {
+  const d = new Date(day + "T00:00:00Z");
+  const friday = new Date(d.getTime() - ((d.getUTCDay() + 2) % 7) * 86_400_000);
+  const thursday = new Date(friday.getTime() + 6 * 86_400_000);
+  return { from: friday.toISOString().slice(0, 10), to: thursday.toISOString().slice(0, 10) };
+}
+
+export type GenerateBody = {
+  originalType: OriginalType;
+  language?: string;
+  city?: string;
+  from: string;
+  to: string;
+};
+
+/** The request for a type, scope and chosen day, or null when something is missing. */
+export function generateBody(
+  type: OriginalType,
+  scope: { language: string; city: string },
+  day: string,
+): GenerateBody | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const period =
+    type === "ott_weekly"
+      ? weekOf(day)
+      : type === "theatre_weekly"
+        ? theatreWeekOf(day)
+        : { from: day, to: day };
+  if (type.startsWith("ott_"))
+    return scope.language ? { originalType: type, language: scope.language, ...period } : null;
+  if (type.startsWith("theatre_"))
+    return scope.city ? { originalType: type, city: scope.city, ...period } : null;
+  return { originalType: type, ...period };
+}
+
+function periodNote(body: GenerateBody) {
+  if (body.originalType === "box_office_daily")
+    return "Uses the latest day on the box office chart";
+  if (body.from === body.to) return `On ${body.from}`;
+  return body.originalType === "theatre_weekly"
+    ? `Friday ${body.from} to Thursday ${body.to}`
+    : `Monday ${body.from} to Sunday ${body.to}`;
+}
+
 function GeneratePanel({
+  types,
   languages,
+  cities,
   claude,
   disabled,
   job,
   onGenerate,
 }: {
+  types: OriginalType[];
   languages: string[];
+  cities: string[];
   claude: boolean;
   disabled: boolean;
   job: GenerateJob | null;
-  onGenerate: (input: { language: string; from: string; to: string }) => void;
+  onGenerate: (input: GenerateBody) => void;
 }) {
+  const [type, setType] = useState<OriginalType>(types[0] ?? "ott_weekly");
   const [language, setLanguage] = useState(languages[0] ?? "");
+  const [city, setCity] = useState(cities[0] ?? "");
   const [day, setDay] = useState(() => todayInIndia());
-  const week = /^\d{4}-\d{2}-\d{2}$/.test(day) ? weekOf(day) : null;
+  const body = generateBody(type, { language, city }, day);
+  const weekly = type.endsWith("_weekly");
   return (
     <section
       aria-label="Write with Claude"
@@ -884,54 +954,89 @@ function GeneratePanel({
     >
       <div className="flex items-center gap-2">
         <Sparkles className="h-4 w-4 text-primary" aria-hidden />
-        <h2 className="font-medium">Write a weekly OTT guide</h2>
+        <h2 className="font-medium">Write a guide from our data</h2>
       </div>
       <p className="text-sm text-muted-foreground">
-        Facts come from the release calendar. {claude ? "Claude" : "A plain facts-only intro"}{" "}
-        writes the words around them. You get a draft to read and edit; nothing is published.
+        Facts come from the release calendar, cinema listings or the box office chart.{" "}
+        {claude ? "Claude" : "A plain facts-only intro"} writes the words around them. You get a
+        draft to read and edit; nothing is published.
       </p>
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          if (week && language) onGenerate({ language, ...week });
+          if (body) onGenerate(body);
         }}
       >
-        <label className="grid gap-1 text-sm" htmlFor="generate-language">
-          Language
+        <label className="grid gap-1 text-sm" htmlFor="generate-type">
+          Guide
           <select
-            id="generate-language"
-            aria-label="Guide language"
+            id="generate-type"
+            aria-label="Guide to write"
             className="h-9 rounded-md border bg-background px-2"
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
+            value={type}
+            onChange={(e) => setType(e.target.value as OriginalType)}
           >
-            {languages.map((l) => (
-              <option key={l} value={l}>
-                {l}
+            {types.map((t) => (
+              <option key={t} value={t}>
+                {GENERATE_LABELS[t] ?? t}
               </option>
             ))}
           </select>
         </label>
-        <label className="grid gap-1 text-sm" htmlFor="generate-week">
-          Any day in the week
-          <Input
-            id="generate-week"
-            aria-label="Week"
-            type="date"
-            className="w-44"
-            value={day}
-            onChange={(e) => setDay(e.target.value)}
-          />
-        </label>
-        <Button type="submit" disabled={disabled || !week || !language}>
+        {type.startsWith("ott_") && (
+          <label className="grid gap-1 text-sm" htmlFor="generate-language">
+            Language
+            <select
+              id="generate-language"
+              aria-label="Guide language"
+              className="h-9 rounded-md border bg-background px-2"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+            >
+              {languages.map((l) => (
+                <option key={l} value={l}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {type.startsWith("theatre_") && (
+          <label className="grid gap-1 text-sm" htmlFor="generate-city">
+            City
+            <select
+              id="generate-city"
+              aria-label="Guide city"
+              className="h-9 rounded-md border bg-background px-2"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            >
+              {cities.map((c) => (
+                <option key={c} value={c}>
+                  {cityLabel(c)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {type !== "box_office_daily" && (
+          <label className="grid gap-1 text-sm" htmlFor="generate-week">
+            {weekly ? "Any day in the week" : "Day"}
+            <Input
+              id="generate-week"
+              aria-label={weekly ? "Week" : "Day"}
+              type="date"
+              className="w-44"
+              value={day}
+              onChange={(e) => setDay(e.target.value)}
+            />
+          </label>
+        )}
+        <Button type="submit" disabled={disabled || !body}>
           {job && ["queued", "running"].includes(job.state) ? "Writing…" : "Write draft"}
         </Button>
-        {week && (
-          <span className="pb-2 text-xs text-muted-foreground">
-            Monday {week.from} to Sunday {week.to}
-          </span>
-        )}
+        {body && <span className="pb-2 text-xs text-muted-foreground">{periodNote(body)}</span>}
       </form>
       {!claude && (
         <p className="text-xs text-muted-foreground">

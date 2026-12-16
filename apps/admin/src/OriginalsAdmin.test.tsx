@@ -2,7 +2,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fieldHints, imageProblem, jobMessage, todayInIndia, weekOf } from "./OriginalsAdmin";
+import {
+  cityLabel,
+  fieldHints,
+  generateBody,
+  imageProblem,
+  jobMessage,
+  theatreWeekOf,
+  todayInIndia,
+  weekOf,
+} from "./OriginalsAdmin";
+import { runLabel } from "./OriginalsRuns";
 import { createAdminRouter } from "./router";
 
 beforeEach(() => {
@@ -71,7 +81,43 @@ function fakeBackend(
         languages: ["Telugu", "Tamil"],
         cities: ["mumbai", "pune"],
         destinations: ["telegram"],
-        ...(generate ? { claude: generate.claude, generateTypes: ["ott_weekly"] } : {}),
+        ...(generate
+          ? {
+              claude: generate.claude,
+              generateTypes: [
+                "ott_weekly",
+                "ott_daily",
+                "theatre_weekly",
+                "theatre_daily",
+                "box_office_daily",
+              ],
+            }
+          : {}),
+      });
+    }
+    if (path === base + "/report") {
+      return json({
+        data: {
+          day: "2027-01-05",
+          yesterday: {
+            day: "2027-01-04",
+            counts: { published: 1, drafted: 1, skipped: 2, failed: 1, planned: 0, generating: 0 },
+          },
+          today: [
+            { type: "ott_daily", scope: "telugu", at: "08:00" },
+            { type: "theatre_daily", scope: "vizag", at: "12:00" },
+          ],
+          waitingDrafts: [
+            {
+              id: "00000000-0000-4000-8000-0000000000d1",
+              title: "Held guide",
+              type: "ott_daily",
+              warnings: 2,
+            },
+          ],
+          missed: 1,
+          claude: { tasks: 3, requests: 3, errors: 0, limit: 5 },
+        },
       });
     }
     if (path.startsWith(base + "/runs?")) {
@@ -530,6 +576,58 @@ describe("Originals admin", () => {
     expect(await within(section).findByText("Nothing missed.")).toBeInTheDocument();
   });
 
+  it("writes a theatre guide for a city, and the box office for the latest chart day", async () => {
+    const backend = fakeBackend(true, { claude: true, warnings: [] });
+    renderAt("/v2/editorial/originals");
+    const panel = await screen.findByRole("region", { name: "Write with Claude" });
+    fireEvent.change(within(panel).getByLabelText("Guide to write"), {
+      target: { value: "theatre_weekly" },
+    });
+    expect(within(panel).queryByLabelText("Guide language")).toBeNull();
+    fireEvent.change(within(panel).getByLabelText("Guide city"), { target: { value: "pune" } });
+    fireEvent.change(within(panel).getByLabelText("Week"), { target: { value: "2026-12-21" } });
+    expect(within(panel).getByText("Friday 2026-12-18 to Thursday 2026-12-24")).toBeInTheDocument();
+    const write = within(panel).getByRole("button", { name: "Write draft" });
+    await waitFor(() => expect(write).toBeEnabled());
+    fireEvent.click(write);
+    await waitFor(() =>
+      expect(backend.calls.find((c) => c.path.endsWith("/generate"))?.body).toEqual({
+        originalType: "theatre_weekly",
+        city: "pune",
+        from: "2026-12-18",
+        to: "2026-12-24",
+      }),
+    );
+    await waitFor(() => expect(write).toBeEnabled(), { timeout: 5000 });
+
+    fireEvent.change(within(panel).getByLabelText("Guide to write"), {
+      target: { value: "box_office_daily" },
+    });
+    expect(within(panel).queryByLabelText("Day")).toBeNull();
+    expect(
+      within(panel).getByText("Uses the latest day on the box office chart"),
+    ).toBeInTheDocument();
+    fireEvent.click(write);
+    await waitFor(() =>
+      expect(backend.calls.filter((c) => c.path.endsWith("/generate")).at(-1)?.body).toMatchObject({
+        originalType: "box_office_daily",
+      }),
+    );
+  }, 15000);
+
+  it("shows the morning report above the automatic runs", async () => {
+    fakeBackend(true, undefined, [], []);
+    renderAt("/v2/editorial/originals");
+    const report = await screen.findByLabelText("Morning report");
+    expect(report).toHaveTextContent(
+      "Yesterday: 1 published, 1 held for review, 2 skipped, 1 missed. Claude: 3 of 5 a day.",
+    );
+    expect(report).toHaveTextContent(
+      "08:00 Daily OTT, Telugu · 12:00 Daily theatre, Visakhapatnam",
+    );
+    expect(within(report).getByRole("button", { name: "Held guide" })).toBeInTheDocument();
+  });
+
   it("says when Claude writing is off", async () => {
     fakeBackend(true, { claude: false, warnings: [] });
     renderAt("/v2/editorial/originals");
@@ -547,6 +645,37 @@ describe("Originals admin", () => {
 });
 
 describe("Originals admin rules", () => {
+  it("builds each generate request from its type, scope and day", () => {
+    const scope = { language: "Telugu", city: "vizag" };
+    expect(generateBody("ott_weekly", scope, "2026-12-17")).toEqual({
+      originalType: "ott_weekly",
+      language: "Telugu",
+      from: "2026-12-14",
+      to: "2026-12-20",
+    });
+    expect(generateBody("ott_daily", scope, "2026-12-17")).toEqual({
+      originalType: "ott_daily",
+      language: "Telugu",
+      from: "2026-12-17",
+      to: "2026-12-17",
+    });
+    expect(generateBody("theatre_daily", scope, "2026-12-17")).toEqual({
+      originalType: "theatre_daily",
+      city: "vizag",
+      from: "2026-12-17",
+      to: "2026-12-17",
+    });
+    expect(generateBody("theatre_weekly", { language: "", city: "" }, "2026-12-17")).toBeNull();
+    expect(generateBody("box_office_daily", scope, "")).toBeNull();
+    expect(theatreWeekOf("2026-12-18")).toEqual({ from: "2026-12-18", to: "2026-12-24" });
+    expect(theatreWeekOf("2026-12-24")).toEqual({ from: "2026-12-18", to: "2026-12-24" });
+    expect(cityLabel("vizag")).toBe("Visakhapatnam");
+    expect(cityLabel("delhi")).toBe("Delhi NCR");
+    expect(cityLabel("new-town")).toBe("New Town");
+    expect(runLabel("box_office_daily", "")).toBe("Box office");
+    expect(runLabel("theatre_weekly", "kochi")).toBe("Weekly theatre, Kochi");
+  });
+
   it("works out the Monday to Sunday week and today in India", () => {
     expect(weekOf("2026-12-14")).toEqual({ from: "2026-12-14", to: "2026-12-20" });
     expect(weekOf("2026-12-20")).toEqual({ from: "2026-12-14", to: "2026-12-20" });
