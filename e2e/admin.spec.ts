@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 const paths = [
   "/v2",
   "/v2/editorial/publishing",
+  "/v2/editorial/originals",
   "/v2/editorial/imports",
   "/v2/editorial/videos",
   "/v2/editorial/studio",
@@ -367,5 +368,79 @@ test.describe("Gemini investigations", () => {
     });
     expect(req.postDataJSON().options).not.toHaveProperty("apiKey");
     await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  });
+});
+
+test.describe("Originals admin", () => {
+  test("write, preview, publish, add an image and unpublish an Original", async ({ page }) => {
+    type Row = Record<string, unknown> & { id: string; revision: number; articleId: string | null; hidden: boolean; media: Record<string, unknown>[] };
+    const rows: Row[] = [];
+    const writes: { method: string; url: string; csrf: string | undefined }[] = [];
+    const view = (r: Row) => ({ ...r, mediaCount: r.media.length, coverUrl: (r.media[0]?.url as string) ?? null });
+    await page.route("**/api/**", async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const method = request.method();
+      const body = request.postData() ? JSON.parse(request.postData()!) : undefined;
+      if (method !== "GET") writes.push({ method, url: url.pathname, csrf: request.headers()["x-csrf-token"] });
+      if (url.pathname === "/api/session") return route.fulfill({ json: session });
+      const base = "/api/v2/editorial/originals";
+      if (url.pathname === base && method === "GET") {
+        return route.fulfill({ json: { data: rows.map(view), enabled: true, types: ["ott_weekly", "theatre_daily"], languages: ["Telugu"], cities: ["mumbai"], destinations: [] } });
+      }
+      if (url.pathname === base && method === "POST") {
+        const row: Row = { ...body, id: "00000000-0000-4000-8000-000000000001", revision: 1, articleId: null, hidden: false, origin: "manual", media: [], checkWarnings: [] };
+        rows.push(row);
+        return route.fulfill({ status: 201, json: { data: view(row) } });
+      }
+      const row = rows[0];
+      if (!row) return route.fulfill({ status: 503, json: { detail: "Offline" } });
+      if (url.pathname.endsWith("/publish")) {
+        row.articleId = row.id;
+        return route.fulfill({ json: { data: view(row) } });
+      }
+      if (url.pathname.endsWith("/unpublish")) {
+        row.hidden = true;
+        return route.fulfill({ json: { data: view(row) } });
+      }
+      if (url.pathname.endsWith("/media") && method === "POST") {
+        row.media.push({ id: "11111111-1111-4111-8111-111111111111", position: 0, url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'/%3E", alt: body.alt, credit: null, width: 16, height: 9, cover: true });
+        return route.fulfill({ status: 201, json: { data: row.media[0] } });
+      }
+      if (url.pathname.endsWith("/media")) return route.fulfill({ json: { data: row.media } });
+      return route.fulfill({ json: { data: view(row) } });
+    });
+
+    await page.goto("/v2/editorial/originals");
+    const create = page.getByRole("button", { name: "New Original" });
+    await expect(create).toBeEnabled();
+    await create.click();
+    await page.getByLabel("Headline").fill("This week on OTT in Telugu: five new titles and one big premiere");
+    await page.getByLabel("Summary").fill("Five new Telugu titles reach streaming this week.");
+    await page.getByLabel("Article body").fill("## If you pick one\n\nMountain Film.\n\n- Lake Series\n- Valley Film");
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText("Draft saved.")).toBeVisible();
+    await expect(page).toHaveURL(/id=00000000-0000-4000-8000-000000000001/);
+
+    await page.getByLabel("Image file").setInputFiles({ name: "still.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]) });
+    await page.getByLabel("Alt text").fill("Mountain Film still");
+    await page.getByRole("button", { name: "Add image" }).click();
+    await expect(page.getByText("1 / 10 · the cover shows on cards and shares")).toBeVisible();
+
+    await page.getByRole("tab", { name: "preview" }).click();
+    const preview = page.getByTestId("original-preview");
+    await expect(preview.getByRole("heading", { level: 2, name: "If you pick one" })).toBeVisible();
+    await expect(preview.getByTestId("original-badge").first()).toBeVisible();
+
+    await page.getByRole("button", { name: "Publish on ReelCast only" }).click();
+    await expect(page.getByText("Published on ReelCast.")).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Published 1/ })).toHaveAttribute("aria-selected", "true");
+
+    page.once("dialog", (dialog) => void dialog.accept());
+    await page.getByRole("button", { name: "Unpublish" }).click();
+    await expect(page.getByText(/no longer appears on the site/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Restore" })).toBeVisible();
+    expect(writes.length).toBeGreaterThanOrEqual(4);
+    expect(writes.every((w) => w.csrf === "fixture")).toBe(true);
   });
 });
