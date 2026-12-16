@@ -39,13 +39,6 @@ export const Route = createFileRoute("/box-office")({
 function BoxOfficePage() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
-      <script
-        async
-        fetchPriority="high"
-        data-cfasync="false"
-        src="https://bancadeltempoidea.org/21/887ef85831396e240bf1ec2879c0877c"
-      />
-      <div id="container-887ef85831396e240bf1ec2879c0877c" />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b pb-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-accent">
