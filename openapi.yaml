@@ -128,13 +128,13 @@ paths:
   /api/polls:
     get:
       tags: [Polls]
-      summary: Vote counts for one awards poll, or one award's progress (relays to the reelcast-polls vote store)
+      summary: Vote counts for one awards poll, or one award's progress (relays to ott-ingest /api/v1/polls)
       description: |
         Pass either `poll` (a poll id from src/lib/polls.ts, such as `gg84-best-director` or `oscars99-sound`)
         or `award` (`golden-globes` or `oscars`). With `poll`: `{ poll, counts, total, myVote }`, where `myVote`
         is filled when the signed `reelcast_poll` cookie has voted. With `award`: `{ award, polls }`, one entry per
         poll that has votes or this browser's pick, each `{ total, myVote }`. Responses are `private, no-store`.
-        Returns 503 when `POLLS_SECRET` or `POLLS_API_URL` is not configured.
+        Returns 503 when `REELCAST_REACTIONS_SECRET` is not configured or ott-ingest is unreachable.
       parameters:
         - { name: poll, in: query, required: false, schema: { type: string } }
         - { name: award, in: query, required: false, schema: { type: string, enum: [golden-globes, oscars] } }
@@ -145,7 +145,7 @@ paths:
         '503': { $ref: '#/components/responses/Error' }
     post:
       tags: [Polls]
-      summary: Cast a final vote in an awards poll (relays to the reelcast-polls vote store)
+      summary: Cast a final vote in an awards poll (relays to ott-ingest /api/v1/polls)
       description: |
         Same-origin only (`Origin` must match, `Sec-Fetch-Site` same-origin), JSON only, at most 2 KB.
         Sets the signed `reelcast_poll` cookie (HttpOnly, path /api/polls) on the first vote. One vote per browser

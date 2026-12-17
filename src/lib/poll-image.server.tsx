@@ -432,7 +432,7 @@ function ResultRow({
   const w = size.poster;
   const h = Math.round(w * 1.5);
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: w * 0.3 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: w * 0.3, width: "100%" }}>
       {row.src ? (
         <img src={row.src} width={w} height={h} style={{ borderRadius: 8, objectFit: "cover" }} />
       ) : (
@@ -447,7 +447,17 @@ function ResultRow({
           }}
         />
       )}
-      <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, gap: size.name * 0.3 }}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          flexGrow: 1,
+          flexShrink: 1,
+          flexBasis: 0,
+          minWidth: 0,
+          gap: size.name * 0.3,
+        }}
+      >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
           <div
             style={{

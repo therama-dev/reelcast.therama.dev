@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { awardSummary, getAward, getPoll, isClosed, pollResults } from "@/lib/polls";
-import { storeConfig } from "@/lib/poll-store.server";
+import { callStore, storeConfig, type PollEndpoint } from "@/lib/poll-store.server";
 
-// Votes live in a separate store (workers/polls). This route keeps its address and secret on the server,
+// Votes live in ott-ingest (/api/v1/polls). This route keeps its address and secret on the server,
 // gives each browser a signed, random voter cookie, and forwards only keyed hashes. Votes are final:
 // a second vote in the same poll gets 409 with the first pick, and a closed poll gets 410.
 const COOKIE = "reelcast_poll";
@@ -53,15 +53,12 @@ async function readVoter(request: Request, key: CryptoKey) {
   return valid ? id : null;
 }
 
-type Endpoint = "results" | "vote" | "summary";
-
-async function store(base: string, secret: string, endpoint: Endpoint, payload: unknown) {
-  const upstream = await fetch(`${base}/${endpoint}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(6500),
-  });
+async function store(
+  settings: { base: string; secret: string },
+  endpoint: PollEndpoint,
+  payload: unknown,
+) {
+  const upstream = await callStore(settings, endpoint, payload);
   if (upstream.status === 429) {
     return error(429, "Too many votes from your network. Try again in a minute.", {
       "Retry-After": upstream.headers.get("retry-after") ?? "60",
@@ -95,7 +92,7 @@ async function summary(request: Request, awardId: string) {
   try {
     const key = await hmacKey(settings.secret);
     const voter = await voterHash(request, key);
-    const data = await store(settings.base, settings.secret, "summary", {
+    const data = await store(settings, "summary", {
       award: award.key,
       voter,
     });
@@ -116,7 +113,7 @@ async function results(request: Request) {
   try {
     const key = await hmacKey(settings.secret);
     const voter = await voterHash(request, key);
-    const data = await store(settings.base, settings.secret, "results", { poll: poll.id, voter });
+    const data = await store(settings, "results", { poll: poll.id, voter });
     return data instanceof Response ? data : Response.json(data, { headers });
   } catch {
     return error(503, "Voting is temporarily unavailable.");
@@ -167,7 +164,7 @@ async function vote(request: Request) {
       ? request.headers.get("x-vercel-forwarded-for")
       : request.headers.get("cf-connecting-ip");
     const network = trustedIp ? await sign(key, `network:${trustedIp}`) : undefined;
-    const data = await store(settings.base, settings.secret, "vote", {
+    const data = await store(settings, "vote", {
       poll: poll.id,
       option: input.data.option,
       voter: await sign(key, `voter:${id}`),
