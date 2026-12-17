@@ -1,28 +1,21 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { CategoryPoll } from "@/components/polls/CategoryPoll";
-import {
-  POLL_IMAGE_SIZES,
-  awardPath,
-  getAward,
-  getAwardPoll,
-  getPoll,
-  pollImagePath,
-  pollPath,
-} from "@/lib/polls";
-import { getPollPosters } from "@/lib/polls.functions";
+import { useMemo } from "react";
+import { POLL_IMAGE_SIZES, awardPath, buildCatalog, pollImagePath, pollPath } from "@/lib/polls";
+import { loadPollCatalog } from "@/lib/polls.functions";
 import { absoluteUrl, breadcrumbJsonLd, edgeCacheHeaders, pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/polls/$award/$category")({
   loader: async ({ params }) => {
-    const poll = getAwardPoll(params.award, params.category);
+    const catalog = await loadPollCatalog();
+    const poll = buildCatalog(catalog).getAwardPoll(params.award, params.category);
     if (!poll) throw notFound();
-    // Posters are decoration: a slow lookup leaves title cards rather than holding the page.
-    const posters = await getPollPosters({ data: { poll: poll.id } }).catch(() => ({}));
-    return { id: poll.id, posters: posters as Record<string, string | null> };
+    return { id: poll.id, catalog };
   },
   head: ({ loaderData }) => {
-    const poll = loaderData ? getPoll(loaderData.id) : null;
-    const award = poll ? getAward(poll.award) : null;
+    const built = loaderData ? buildCatalog(loaderData.catalog) : null;
+    const poll = built?.getPoll(loaderData!.id) ?? null;
+    const award = poll ? built!.getAward(poll.award) : null;
     if (!poll || !award) return {};
     const shown = poll.options
       .slice(0, 3)
@@ -61,6 +54,8 @@ export const Route = createFileRoute("/polls/$award/$category")({
 });
 
 function CategoryPage() {
-  const { id, posters } = Route.useLoaderData();
-  return <CategoryPoll poll={getPoll(id)!} posters={posters} />;
+  const { id, catalog } = Route.useLoaderData();
+  const built = useMemo(() => buildCatalog(catalog), [catalog]);
+  const poll = built.getPoll(id)!;
+  return <CategoryPoll poll={poll} award={built.getAward(poll.award)!} />;
 }

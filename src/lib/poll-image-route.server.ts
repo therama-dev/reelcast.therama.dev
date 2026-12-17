@@ -1,44 +1,21 @@
-import { tmdbImage } from "./awards/tmdb";
 import {
-  awards,
-  getAward,
-  getPoll,
-  polls,
-  tmdbMatch,
   isClosed,
   percent,
   shortPath,
   type Award,
   type Poll,
+  type PollCatalog,
   type PollImageFormat,
 } from "./polls";
 import type { PollCard, ResultsCard } from "./poll-image.server";
-import { currentResults } from "./poll-store.server";
+import { currentResults, serverCatalog } from "./poll-store.server";
 
 const HOST = "reelcast.therama.dev";
 
-// A few widely known titles stand for the whole set on the hub and award images.
-const INDEX_FILMS = [
-  "The Odyssey",
-  "Project Hail Mary",
-  "Dune: Part Three",
-  "Michael",
-  "Wuthering Heights",
-  "Toy Story 5",
-  "Digger",
-  "Spider-Man: Brand New Day",
-  "Wicked",
-];
-
 type Tile = PollCard["tiles"][number];
 
-function posterOf(media: "movie" | "tv" | null, film: string) {
-  const path = media ? tmdbMatch(media, film)?.path : null;
-  return path ? tmdbImage(path) : null;
-}
-
 // One tile per film or series, from any option that stands for it (its poster, not a person's photo).
-const byFilm = () =>
+const byFilm = (polls: Poll[]) =>
   new Map<string, Tile>(
     polls.flatMap((p) =>
       p.options
@@ -49,7 +26,7 @@ const byFilm = () =>
               o.film,
               {
                 title: o.film,
-                image: posterOf(o.media, o.film),
+                image: o.poster,
                 film: o.film,
                 media: o.media,
                 tmdbId: o.tmdbId,
@@ -59,30 +36,29 @@ const byFilm = () =>
     ),
   );
 
-function tilesFor(films: string[]): Tile[] {
-  const map = byFilm();
-  return films.flatMap((f) => map.get(f) ?? []);
+/** The films with the most nominations lead an image; ones with a poster come first. */
+function topTiles(polls: Poll[], count = 12): Tile[] {
+  const seen = new Map<string, number>();
+  for (const poll of polls)
+    for (const o of poll.options) seen.set(o.film, (seen.get(o.film) ?? 0) + 1);
+  const films = [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([film]) => film);
+  const map = byFilm(polls);
+  const withPoster = films.filter((f) => map.get(f)?.image);
+  const ordered = [...withPoster, ...films.filter((f) => !withPoster.includes(f))];
+  return ordered.flatMap((f) => map.get(f) ?? []).slice(0, count);
 }
 
-function indexCard(): PollCard {
-  const total = awards.reduce((n, a) => n + a.polls.length, 0);
+function indexCard(catalog: PollCatalog): PollCard {
   return {
     kicker: "Awards season polls",
     question: "Predict the Golden Globes and pick the Oscar nominees",
     path: "/polls",
-    cta: `Vote now: ${total} categories`,
-    tiles: tilesFor(INDEX_FILMS),
+    cta: `Vote now: ${catalog.polls.length} categories`,
+    tiles: topTiles(catalog.polls),
   };
 }
 
 function awardCard(award: Award): PollCard {
-  // The films with the most nominations across the award's categories lead its image.
-  const seen = new Map<string, number>();
-  for (const poll of award.polls)
-    for (const o of poll.options) seen.set(o.film, (seen.get(o.film) ?? 0) + 1);
-  const films = [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([film]) => film);
-  const map = byFilm();
-  const mapped = films.filter((f) => map.get(f)?.tmdbId);
   return {
     kicker: award.event,
     question:
@@ -91,14 +67,13 @@ function awardCard(award: Award): PollCard {
         : `Who should the ${award.name} nominate?`,
     path: `/polls/${award.id}`,
     cta: `Vote now: ${award.polls.length} categories`,
-    tiles: tilesFor([...mapped, ...films.filter((f) => !mapped.includes(f))]).slice(0, 12),
+    tiles: topTiles(award.polls),
   };
 }
 
-async function resultsCard(poll: Poll): Promise<ResultsCard | null> {
+async function resultsCard(poll: Poll, award: Award): Promise<ResultsCard | null> {
   const results = await currentResults(poll.id);
   if (!results) return null;
-  const award = getAward(poll.award)!;
   const rows = poll.options
     .map((o) => ({ o, votes: results.counts[o.id] ?? 0 }))
     .sort((a, b) => b.votes - a.votes)
@@ -131,13 +106,15 @@ export async function pollImageResponse(file: string): Promise<Response> {
   const format = (match[3] ?? "link") as PollImageFormat;
   // The renderer carries its fonts and wasm inline, so it loads only when an image is asked for.
   const renderer = await import("./poll-image.server");
+  const catalog = await serverCatalog().catch(() => null);
+  if (!catalog) return unavailable();
 
   if (match[2]) {
     // A snapshot of the vote as it stands: fresh at the edge for five minutes.
-    const poll = getPoll(name);
+    const poll = catalog.getPoll(name);
     if (!poll) return notFound();
     try {
-      const card = await resultsCard(poll);
+      const card = await resultsCard(poll, catalog.getAward(poll.award)!);
       if (!card) return unavailable();
       const { jpeg } = await renderer.renderResultsImage(card, format);
       return new Response(jpeg, {
@@ -152,15 +129,15 @@ export async function pollImageResponse(file: string): Promise<Response> {
     }
   }
 
-  const award = getAward(name);
-  const poll = getPoll(name);
+  const award = catalog.getAward(name);
+  const poll = catalog.getPoll(name);
   const card =
     name === "index"
-      ? indexCard()
+      ? indexCard(catalog)
       : award
         ? awardCard(award)
         : poll
-          ? renderer.pollCard(poll)
+          ? renderer.pollCard(poll, catalog.getAward(poll.award)!)
           : null;
   if (!card) return notFound();
   try {

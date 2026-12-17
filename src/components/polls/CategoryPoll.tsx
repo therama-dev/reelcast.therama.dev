@@ -9,17 +9,16 @@ import { rememberVotes, useBallot } from "@/lib/ballot";
 import { cn } from "@/lib/utils";
 import {
   awardPath,
-  getAward,
   isClosed,
   nextUnvoted,
   percent,
   pollResults,
   shortPath,
+  type Award,
   type Poll,
   type PollResults,
 } from "@/lib/polls";
 
-type Posters = Record<string, string | null>;
 type Status = "loading" | "ready" | "voting" | "unavailable";
 
 /** Reads a results body; 409 (already voted) and 410 (closed) carry results with their message. */
@@ -44,8 +43,7 @@ const getResults = (poll: Poll) =>
     readResults,
   );
 
-export function CategoryPoll({ poll, posters = {} }: { poll: Poll; posters?: Posters }) {
-  const award = getAward(poll.award)!;
+export function CategoryPoll({ poll, award }: { poll: Poll; award: Award }) {
   const ballot = useBallot();
   const [results, setResults] = useState<PollResults | null>(null);
   const [status, setStatus] = useState<Status>("loading");
@@ -143,7 +141,7 @@ export function CategoryPoll({ poll, posters = {} }: { poll: Poll; posters?: Pos
 
       <section aria-label="Poll" className="mt-6 rounded-xl border bg-card p-3 sm:p-4">
         {showResults && results ? (
-          <ResultsList poll={poll} results={results} posters={posters} closed={closed} />
+          <ResultsList poll={poll} results={results} closed={closed} />
         ) : showResults ? (
           <p className="text-sm text-muted-foreground">Voting has closed for this category.</p>
         ) : (
@@ -169,7 +167,7 @@ export function CategoryPoll({ poll, posters = {} }: { poll: Poll; posters?: Pos
                         className="sr-only"
                       />
                       <Poster
-                        src={posters[option.id] ?? option.image}
+                        src={option.image}
                         title={option.film}
                         className="aspect-[2/3] w-full"
                       />
@@ -312,12 +310,10 @@ export function CategoryPoll({ poll, posters = {} }: { poll: Poll; posters?: Pos
 export function ResultsList({
   poll,
   results,
-  posters = {},
   closed = false,
 }: {
   poll: Poll;
   results: PollResults;
-  posters?: Posters;
   closed?: boolean;
 }) {
   const ranked = useMemo(
@@ -350,7 +346,7 @@ export function ResultsList({
               />
               <span className="relative flex items-center justify-between gap-3">
                 <Poster
-                  src={posters[option.id] ?? option.image}
+                  src={option.image}
                   title={option.film}
                   className="aspect-[2/3] w-9 shrink-0 rounded [&_span]:hidden [&_svg]:size-4"
                 />

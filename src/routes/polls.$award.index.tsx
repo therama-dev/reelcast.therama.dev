@@ -1,26 +1,23 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { AwardBallot } from "@/components/polls/AwardBallot";
-import {
-  POLL_IMAGE_SIZES,
-  awardPath,
-  getAward,
-  getAwardPoll,
-  pollImagePath,
-  pollPath,
-} from "@/lib/polls";
+import { useMemo } from "react";
+import { POLL_IMAGE_SIZES, awardPath, buildCatalog, pollImagePath, pollPath } from "@/lib/polls";
+import { loadPollCatalog } from "@/lib/polls.functions";
 import { absoluteUrl, breadcrumbJsonLd, edgeCacheHeaders, pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/polls/$award/")({
-  loader: ({ params }) => {
-    const award = getAward(params.award);
-    if (award) return { award: award.id };
+  loader: async ({ params }) => {
+    const data = await loadPollCatalog();
+    const catalog = buildCatalog(data);
+    const award = catalog.getAward(params.award);
+    if (award) return { award: award.id, catalog: data };
     // The first Oscar polls lived at /polls/{category}; those links still work.
-    const old = getAwardPoll("oscars", params.award);
+    const old = catalog.getAwardPoll("oscars", params.award);
     if (old) throw redirect({ href: pollPath(old), statusCode: 301 });
     throw notFound();
   },
   head: ({ loaderData }) => {
-    const award = loaderData ? getAward(loaderData.award) : null;
+    const award = loaderData ? buildCatalog(loaderData.catalog).getAward(loaderData.award) : null;
     if (!award) return {};
     const head = pageHead({
       title:
@@ -49,6 +46,7 @@ export const Route = createFileRoute("/polls/$award/")({
 });
 
 function AwardPage() {
-  const { award } = Route.useLoaderData();
-  return <AwardBallot award={getAward(award)!} />;
+  const { award, catalog } = Route.useLoaderData();
+  const built = useMemo(() => buildCatalog(catalog), [catalog]);
+  return <AwardBallot award={built.getAward(award)!} awards={built.awards} />;
 }

@@ -1,22 +1,17 @@
 /**
  * Reader polls for awards season: the 84th Golden Globes (predict the winners) and the 99th Oscars
- * shortlists (pick who should be nominated). Pure data and helpers, safe on the server and the
- * client. The nominee lists live in ./awards.
+ * shortlists (pick who should be nominated). The awards, categories and nominees, with their TMDB
+ * matches, live in ott-ingest's database and come from its catalog API (GET /api/v1/polls/awards);
+ * this module only checks and shapes that data. Safe on the server and the client.
  */
 import { z } from "zod";
-import { personPath, slugify, titlePath } from "@/lib/seo";
-import { GOLDEN_GLOBES_84, GOLDEN_GLOBES_84_WINNERS } from "./awards/golden-globes-84";
-import { OSCARS_99 } from "./awards/oscars-99";
-import type { RawCategory, RawOption, RawSection } from "./awards/types";
-import { TMDB_MAP, TMDB_PINS, tmdbImage, type TmdbEntry, type TmdbKind } from "./awards/tmdb";
-import { POLL_FILM_TMDB } from "./poll-films";
+import { personPath, titlePath } from "@/lib/seo";
 
-export type AwardId = "golden-globes" | "oscars";
+export type AwardId = string;
 
 /**
  * `film` is the film or show the option stands for (a song's film); `person` is the nominee's name
- * in the people categories. TMDB ids, the image and the ReelCast page come from the one-time TMDB
- * map (awards/tmdb.ts) and are null until a name is matched.
+ * in the people categories. TMDB ids and the image come from ott-ingest; `href` is the ReelCast page.
  */
 export type PollOption = {
   id: string;
@@ -29,8 +24,10 @@ export type PollOption = {
   /** The film's or series' TMDB id. */
   tmdbId: number | null;
   personTmdbId: number | null;
-  /** The person's photo, else the film's or series' poster. */
+  /** The person's photo, else the film's or series' poster; null for a title card. */
   image: string | null;
+  /** The film's or series' poster alone. */
+  poster: string | null;
   /** The person's ReelCast page, else the film's or series'. */
   href: string | null;
 };
@@ -48,8 +45,8 @@ export type Poll = {
 };
 export type Award = {
   id: AwardId;
-  /** Prefix of its polls' store keys. */
-  key: "gg84" | "oscars99";
+  /** Prefix of its polls' store keys, e.g. "oscars99". */
+  key: string;
   name: string;
   event: string;
   /** "winner": predict who wins. "nominee": pick who should be nominated from a shortlist. */
@@ -64,140 +61,106 @@ export type Award = {
   polls: Poll[];
 };
 
-/** A TMDB match from the one-time map, or a pinned or hand-matched id with no image yet. */
-export function tmdbMatch(kind: TmdbKind, name: string): TmdbEntry | null {
-  const mapped = TMDB_MAP[kind][name];
-  if (mapped) return mapped;
-  const id = TMDB_PINS[`${kind}:${name}`] ?? (kind === "movie" ? POLL_FILM_TMDB[name] : undefined);
-  if (!id) return null;
-  // The same entry may already be mapped under another name, with its poster.
-  const known = Object.values(TMDB_MAP[kind]).find((entry) => entry.id === id);
-  return { id, name, path: known?.path ?? null };
+const slug = z.string().regex(/^[a-z0-9-]{1,120}$/);
+const tmdbId = z.number().int().positive().nullable();
+const tmdbUrl = z
+  .string()
+  .regex(/^https:\/\/image\.tmdb\.org\/t\/p\/[a-z0-9]+\/[A-Za-z0-9._-]+$/)
+  .nullable();
+const catalogOption = z.object({
+  id: slug,
+  label: z.string().min(1),
+  detail: z.string().optional(),
+  film: z.string(),
+  media: z.enum(["movie", "tv"]).nullable(),
+  person: z.string().nullable(),
+  tmdbId,
+  personTmdbId: tmdbId,
+  image: tmdbUrl,
+  poster: tmdbUrl,
+});
+const catalogPoll = z.object({
+  id: slug,
+  slug,
+  category: z.string().min(1),
+  question: z.string().min(1),
+  winner: z.string().nullable(),
+  options: z.array(catalogOption),
+});
+/** ott-ingest's catalog response, `data`: every award in its set order. */
+export const pollCatalogData = z.array(
+  z.object({
+    id: slug,
+    key: z.string().regex(/^[a-z0-9]{1,20}$/),
+    name: z.string(),
+    event: z.string(),
+    mode: z.enum(["winner", "nominee"]),
+    tagline: z.string(),
+    description: z.string(),
+    closesAt: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
+    closesLabel: z.string(),
+    shortDate: z.string(),
+    sections: z.array(z.object({ name: z.string(), polls: z.array(catalogPoll) })),
+  }),
+);
+export type PollCatalogData = z.infer<typeof pollCatalogData>;
+
+function withHref(option: z.infer<typeof catalogOption>): PollOption {
+  const href =
+    option.person && option.personTmdbId
+      ? personPath(option.personTmdbId, option.person)
+      : option.media && option.tmdbId
+        ? titlePath(option.media, option.tmdbId, option.film)
+        : null;
+  const { detail, ...rest } = option;
+  return detail === undefined ? { ...rest, href } : { ...rest, detail, href };
 }
 
-/** People categories name one person per option; a group or a writing team keeps the film's poster. */
-const isPerson = (label: string) => !/,| & | and |collective/i.test(label);
+export type PollCatalog = {
+  awards: Award[];
+  polls: Poll[];
+  getAward(id: string): Award | null;
+  /** A poll by its store key ("gg84-best-director"). */
+  getPoll(id: string): Poll | null;
+  getAwardPoll(award: string, slug: string): Poll | null;
+  getPollByCode(code: string): Poll | null;
+};
 
-type OptionContext = { filmFrom: "label" | "detail"; media: PollOption["media"]; people: boolean };
-
-function option(raw: RawOption, { filmFrom, media, people }: OptionContext): PollOption {
-  const [label, detail] = typeof raw === "string" ? [raw, undefined] : raw;
-  const song = detail?.startsWith("from ") ?? false;
-  const film = song && detail ? detail.slice(5) : filmFrom === "detail" && detail ? detail : label;
-  const person = people && !song && isPerson(label) ? label : null;
-  const title = media ? tmdbMatch(media, film) : null;
-  const who = person ? tmdbMatch("person", person) : null;
-  const href = who
-    ? personPath(who.id, person)
-    : title && media
-      ? titlePath(media, title.id, film)
-      : null;
+/** Shapes the catalog for pages: polls know their award and section, options their ReelCast page. */
+export function buildCatalog(data: PollCatalogData): PollCatalog {
+  const awards: Award[] = data.map((award) => {
+    const sections = award.sections.map((section) => ({
+      name: section.name,
+      polls: section.polls.map((poll): Poll => ({
+        ...poll,
+        award: award.id,
+        section: section.name,
+        options: poll.options.map(withHref),
+      })),
+    }));
+    return { ...award, sections, polls: sections.flatMap((s) => s.polls) };
+  });
+  const polls = awards.flatMap((a) => a.polls);
+  const awardById = new Map(awards.map((a) => [a.id, a]));
+  const byId = new Map(polls.map((p) => [p.id, p]));
+  const byCode = new Map(polls.map((p) => [shortCode(p.id), p]));
   return {
-    id: slugify(detail ? `${label} ${detail}` : label),
-    label,
-    ...(detail ? { detail } : {}),
-    film,
-    media,
-    person,
-    tmdbId: title?.id ?? null,
-    personTmdbId: who?.id ?? null,
-    image: who?.path ? tmdbImage(who.path) : title?.path ? tmdbImage(title.path) : null,
-    href,
+    awards,
+    polls,
+    getAward: (id) => awardById.get(id) ?? null,
+    getPoll: (id) => byId.get(id) ?? null,
+    getAwardPoll: (award, slug) => awardById.get(award)?.polls.find((p) => p.slug === slug) ?? null,
+    getPollByCode: (code) => byCode.get(code) ?? null,
   };
 }
 
-/** TV sections list series, except stand-up specials, which TMDB files as films. */
-function mediaFor(section: string, category: string): PollOption["media"] {
-  if (section === "Podcast") return null;
-  return section === "Television" && !/stand-up/i.test(category) ? "tv" : "movie";
-}
-
-type AwardInfo = Omit<Award, "sections" | "polls">;
-
-function buildAward(
-  info: AwardInfo,
-  sections: RawSection[],
-  question: (category: string) => string,
-  winners: Readonly<Record<string, string>> = {},
-): Award {
-  const built = sections.map((section) => ({
-    name: section.name,
-    polls: section.categories.map(([category, options, film]: RawCategory): Poll => {
-      const slug = slugify(category);
-      return {
-        id: `${info.key}-${slug}`,
-        award: info.id,
-        slug,
-        section: section.name,
-        category,
-        question: question(category),
-        options: options.map((raw) =>
-          option(raw, {
-            filmFrom: film ?? "label",
-            media: mediaFor(section.name, category),
-            people: film === "detail",
-          }),
-        ),
-        winner: winners[slug] ?? null,
-      };
-    }),
-  }));
-  return { ...info, sections: built, polls: built.flatMap((s) => s.polls) };
-}
-
-export const goldenGlobes = buildAward(
-  {
-    id: "golden-globes",
-    key: "gg84",
-    name: "Golden Globes",
-    event: "84th Golden Globes",
-    mode: "winner",
-    tagline: "Predict the winners",
-    description: "Predict the winners before the ceremony.",
-    closesAt: "2027-01-11T01:00:00Z",
-    closesLabel: "Voting closes when the ceremony starts on January 10.",
-    shortDate: "Ceremony Jan 10",
-  },
-  GOLDEN_GLOBES_84,
-  (category) => `Who will win ${category}?`,
-  GOLDEN_GLOBES_84_WINNERS,
-);
-
-export const oscars = buildAward(
-  {
-    id: "oscars",
-    key: "oscars99",
-    name: "Oscars",
-    event: "99th Oscars",
-    mode: "nominee",
-    tagline: "Pick the nominees",
-    description: "Pick who should make the cut from the shortlists.",
-    closesAt: "2027-01-21T13:30:00Z",
-    closesLabel: "Voting closes when nominations are announced on January 21.",
-    shortDate: "Nominations Jan 21",
-  },
-  [{ name: "99th Oscars shortlists", categories: OSCARS_99 }],
-  (category) => `Who should make the cut for ${category}?`,
-);
-
-export const awards: Award[] = [goldenGlobes, oscars];
-const awardById = new Map(awards.map((a) => [a.id, a]));
-export const getAward = (id: string) => awardById.get(id as AwardId) ?? null;
-
-/** Every poll across both awards. */
-export const polls: Poll[] = awards.flatMap((a) => a.polls);
-const byId = new Map(polls.map((p) => [p.id, p]));
-/** A poll by its store key ("gg84-best-director"). */
-export const getPoll = (id: string) => byId.get(id) ?? null;
-export const getAwardPoll = (award: string, slug: string) =>
-  getAward(award)?.polls.find((p) => p.slug === slug) ?? null;
 export const awardPath = (award: AwardId) => `/polls/${award}`;
 export const pollPath = (poll: Pick<Poll, "award" | "slug">) => `/polls/${poll.award}/${poll.slug}`;
 
 /**
  * A poll's short share link, "/p/{code}": five base-36 characters hashed (FNV-1a) from the poll id,
- * so a link keeps working for as long as the poll id does and needs no store. A test checks that no
- * two polls share a code.
+ * so a link keeps working for as long as the poll id does and needs no store of its own. A test
+ * checks that no two polls in the catalog share a code.
  */
 export function shortCode(pollId: string): string {
   let hash = 0x811c9dc5;
@@ -207,8 +170,6 @@ export function shortCode(pollId: string): string {
   }
   return hash.toString(36).padStart(7, "0").slice(-5);
 }
-const byCode = new Map(polls.map((p) => [shortCode(p.id), p]));
-export const getPollByCode = (code: string) => byCode.get(code) ?? null;
 export const shortPath = (poll: Pick<Poll, "id">) => `/p/${shortCode(poll.id)}`;
 
 export const isClosed = (award: Pick<Award, "closesAt">, now = Date.now()) =>

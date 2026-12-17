@@ -3,21 +3,37 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Trophy, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { bannerDue, countBannerShown, stopBanner } from "@/lib/awards-banner";
-import { awards, countdown } from "@/lib/polls";
+import { buildCatalog, countdown, type Award } from "@/lib/polls";
+import { getPollCatalog } from "@/lib/polls.functions";
 
 /**
  * Home page invitation to the awards polls. It appears a moment after the page loads, at most once
  * a session and twice in all (see awards-banner.ts), and never again once the reader votes, opens
- * the polls or chooses Not now. Rendered only in the browser, so cached pages never carry it.
+ * the polls or chooses Not now. Rendered only in the browser, so cached pages never carry it. The
+ * awards come from ott-ingest; if they can't be loaded, the banner stays away.
  */
 export function AwardsBanner() {
+  const [awards, setAwards] = useState<Award[] | null>(null);
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(false);
 
   useEffect(() => {
     if (!bannerDue()) return;
-    const show = setTimeout(() => setOpen(true), 800);
-    return () => clearTimeout(show);
+    let active = true;
+    const started = Date.now();
+    let show: ReturnType<typeof setTimeout> | undefined;
+    getPollCatalog()
+      .then((data) => {
+        const open = buildCatalog(data).awards.filter((a) => Date.parse(a.closesAt) > Date.now());
+        if (!active || !open.length) return;
+        setAwards(open);
+        show = setTimeout(() => setOpen(true), Math.max(0, 800 - (Date.now() - started)));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      clearTimeout(show);
+    };
   }, []);
 
   useEffect(() => {
@@ -42,7 +58,7 @@ export function AwardsBanner() {
     setTimeout(() => setOpen(false), 250);
   }
 
-  if (!open) return null;
+  if (!open || !awards) return null;
   return (
     <>
       <div

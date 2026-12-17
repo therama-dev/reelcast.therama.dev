@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
 const releases = ["movie", "tv"].map((mediaType, i) => ({
   id: String(i),
   title: i ? "Lake Series" : "Mountain Film",
@@ -227,6 +228,9 @@ const notFound = (res) => {
   res.statusCode = 404;
   res.end(JSON.stringify({ error: "Not found" }));
 };
+const pollCatalog = JSON.parse(
+  readFileSync(new URL("./fixtures/poll-catalog.json", import.meta.url), "utf8"),
+);
 // In-memory stand-in for ott-ingest's awards poll API (/api/v1/polls/*), one vote per voter per poll.
 const POLLS_TOKEN = "Bearer e2e-polls-secret-0123456789abcdef0123";
 const pollVotes = new Map();
@@ -274,6 +278,8 @@ createServer((req, res) => {
   res.setHeader("Content-Type", "application/json");
   const url = new URL(req.url, "http://localhost");
   const path = url.pathname;
+  // The awards poll catalog, as ott-ingest serves it (a small fixture of its seeded data).
+  if (path === "/api/v1/polls/awards") return res.end(JSON.stringify({ data: pollCatalog }));
   const pollEndpoint = path.match(/^\/api\/v1\/polls\/(results|summary|vote)$/);
   if (pollEndpoint && req.method === "POST") return pollStore(req, res, pollEndpoint[1]);
   // Reactions stay off in e2e, as when the secret is unset.

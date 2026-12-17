@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PollImageShare, PollShare } from "@/components/polls/PollShare";
 import { rememberVotes, useBallot } from "@/lib/ballot";
 import { cn } from "@/lib/utils";
-import { awardPath, awardSummary, awards, countdown, isClosed, type Award } from "@/lib/polls";
+import { awardPath, awardSummary, countdown, isClosed, type Award } from "@/lib/polls";
 
 /** Fills the local ballot from the server's record of this browser's votes in an award. */
 function useServerBallot(award: Award) {
@@ -28,7 +28,7 @@ function useServerBallot(award: Award) {
   }, [award.id]);
 }
 
-export function AwardTabs({ current }: { current?: Award["id"] }) {
+export function AwardTabs({ awards, current }: { awards: Award[]; current?: Award["id"] }) {
   const ballot = useBallot();
   return (
     <div
@@ -67,15 +67,15 @@ export function AwardTabs({ current }: { current?: Award["id"] }) {
   );
 }
 
-export function AwardBallot({ award }: { award: Award }) {
+export function AwardBallot({ award, awards }: { award: Award; awards: Award[] }) {
   useServerBallot(award);
   const ballot = useBallot();
   const done = award.polls.filter((p) => ballot[p.id]).length;
   const total = award.polls.length;
   const complete = done === total;
   const closed = isClosed(award);
-  const other = awards.find((a) => a.id !== award.id)!;
-  const otherDone = other.polls.filter((p) => ballot[p.id]).length;
+  const other = awards.find((a) => a.id !== award.id);
+  const otherDone = other ? other.polls.filter((p) => ballot[p.id]).length : 0;
   const firstOpen = award.polls.find((p) => !ballot[p.id]);
 
   return (
@@ -86,7 +86,7 @@ export function AwardBallot({ award }: { award: Award }) {
         </Link>{" "}
         / <span className="text-foreground">{award.name}</span>
       </nav>
-      <AwardTabs current={award.id} />
+      <AwardTabs awards={awards} current={award.id} />
 
       <header className="mt-6">
         <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.25em] text-accent">
@@ -141,7 +141,7 @@ export function AwardBallot({ award }: { award: Award }) {
           <p className="mt-1 text-sm text-muted-foreground">
             You voted in all {total} categories. Open any category to see how other readers voted.
           </p>
-          {otherDone < other.polls.length && !isClosed(other) && (
+          {other && otherDone < other.polls.length && !isClosed(other) && (
             <Button asChild className="mt-3" variant="outline">
               <Link to="/polls/$award" params={{ award: other.id }}>
                 Vote on the {other.name} too <ArrowRight className="size-4" aria-hidden="true" />

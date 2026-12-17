@@ -11,8 +11,7 @@ import interSemiBold from "@/assets/og/Inter-SemiBold.otf?inline";
 import interBold from "@/assets/og/Inter-Bold.otf?inline";
 import displayBold from "@/assets/og/InterDisplay-Bold.otf?inline";
 import logo from "@/assets/og/logo-128.png?inline";
-import { POLL_IMAGE_SIZES, getAward, pollPath, type Poll, type PollImageFormat } from "./polls";
-import { optionImage, smallPoster } from "./poll-posters.server";
+import { POLL_IMAGE_SIZES, pollPath, type Award, type Poll, type PollImageFormat } from "./polls";
 
 const GOLD = "#f7b500";
 const NAVY = "#080e20";
@@ -67,7 +66,7 @@ export type PollCard = {
   cta: string;
   tiles: {
     title: string;
-    /** A ready image (from the TMDB map), else looked up from the film. */
+    /** The poster or photo from ott-ingest's catalog; null for a title card. */
     image: string | null;
     film: string;
     media: "movie" | "tv" | null;
@@ -75,8 +74,7 @@ export type PollCard = {
   }[];
 };
 
-export function pollCard(poll: Poll): PollCard {
-  const award = getAward(poll.award)!;
+export function pollCard(poll: Poll, award: Award): PollCard {
   const n = poll.options.length;
   return {
     kicker: `${award.event} · ${poll.category}`,
@@ -128,6 +126,11 @@ async function imageData(url: string, size?: string): Promise<string | null> {
 
 type Tile = { title: string; src: string | null; more?: number };
 
+/** A smaller rendition of a TMDB poster, for drawing share images quickly. */
+function smallPoster(url: string, size = "w342"): string {
+  return url.replace(/(image\.tmdb\.org\/t\/p\/)[^/]+\//, `$1${size}/`);
+}
+
 /** Posters first (in shortlist order), then title cards; the last slot counts what's left. */
 async function pickTiles(
   card: PollCard,
@@ -136,8 +139,8 @@ async function pickTiles(
   const resolved = await Promise.all(
     card.tiles.map(async (t) => ({
       title: t.title,
-      mapped: t.image !== null || t.tmdbId !== null,
-      url: await optionImage(t),
+      mapped: t.image !== null,
+      url: t.image,
     })),
   );
   const ordered = [...resolved.filter((t) => t.url), ...resolved.filter((t) => !t.url)];

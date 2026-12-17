@@ -13,7 +13,6 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "awards:tmdb": "node scripts/map-awards-tmdb.mjs",
     "build:e2e": "NITRO_PRESET=node-server npm run build && vite build --config apps/admin/vite.config.mts"
   },
   "overrides": {

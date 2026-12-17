@@ -1,15 +1,20 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { ArrowRight, Check } from "lucide-react";
 import { PollShare } from "@/components/polls/PollShare";
+import { useMemo } from "react";
 import { useBallot } from "@/lib/ballot";
-import { awards, countdown, isClosed, pollImagePath, polls } from "@/lib/polls";
+import { buildCatalog, countdown, isClosed, pollImagePath } from "@/lib/polls";
+import { loadPollCatalog } from "@/lib/polls.functions";
 import { absoluteUrl, edgeCacheHeaders, pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/polls/")({
-  head: () =>
+  loader: async () => ({ catalog: await loadPollCatalog() }),
+  head: ({ loaderData }) =>
     pageHead({
       title: "Awards season polls: Golden Globes winners and Oscar nominees",
-      description: `Predict the 84th Golden Globes winners and pick the 99th Oscars nominees from the shortlists in ${polls.length} reader polls, then see how other readers voted.`,
+      description: `Predict the 84th Golden Globes winners and pick the 99th Oscars nominees from the shortlists in ${
+        loaderData ? buildCatalog(loaderData.catalog).polls.length : "our"
+      } reader polls, then see how other readers voted.`,
       path: "/polls",
       image: absoluteUrl(pollImagePath("index")),
     }),
@@ -18,6 +23,8 @@ export const Route = createFileRoute("/polls/")({
 });
 
 function PollsHubPage() {
+  const { catalog } = Route.useLoaderData();
+  const { awards } = useMemo(() => buildCatalog(catalog), [catalog]);
   const ballot = useBallot();
   return (
     <main className="mx-auto max-w-4xl px-4 py-8">

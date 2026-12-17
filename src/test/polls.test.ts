@@ -5,160 +5,96 @@ import {
   readBannerCookie,
   shouldShowBanner,
 } from "@/lib/awards-banner";
-import { POLL_FILM_TMDB } from "@/lib/poll-films";
 import {
-  awards,
+  buildCatalog,
   countdown,
-  getAward,
-  getAwardPoll,
-  getPoll,
-  getPollByCode,
-  goldenGlobes,
   isClosed,
   nextUnvoted,
-  oscars,
   percent,
+  pollCatalogData,
   pollImagePath,
   pollPath,
-  polls,
   shortCode,
   shortPath,
-  tmdbMatch,
 } from "@/lib/polls";
-import { TMDB_MAP } from "@/lib/awards/tmdb";
+import fixture from "../../e2e/fixtures/poll-catalog.json";
 
-describe("awards polls", () => {
-  it("has 28 Golden Globes and 12 Oscar shortlist categories with unique store keys", () => {
-    expect(goldenGlobes.polls).toHaveLength(28);
-    expect(goldenGlobes.sections.map((s) => [s.name, s.polls.length])).toEqual([
-      ["Film", 15],
-      ["Television", 12],
-      ["Podcast", 1],
-    ]);
+// The awards, categories and nominees live in ott-ingest; this is a small copy of what its
+// GET /api/v1/polls/awards returns, shared with the e2e stub.
+const data = pollCatalogData.parse(fixture);
+const catalog = buildCatalog(data);
+const goldenGlobes = catalog.getAward("golden-globes")!;
+const oscars = catalog.getAward("oscars")!;
+
+describe("awards poll catalog", () => {
+  it("reads ott-ingest's catalog and rejects anything that is not a TMDB image", () => {
+    expect(catalog.awards.map((a) => a.id)).toEqual(["golden-globes", "oscars"]);
     expect(oscars.polls).toHaveLength(12);
-    expect(new Set(polls.map((p) => p.id)).size).toBe(polls.length);
-    for (const award of awards)
-      expect(new Set(award.polls.map((p) => p.slug)).size).toBe(award.polls.length);
+    const broken = structuredClone(fixture) as typeof fixture;
+    broken[1]!.sections[0]!.polls[0]!.options[0]!.image = "https://evil.example/x.jpg";
+    expect(pollCatalogData.safeParse(broken).success).toBe(false);
+    expect(pollCatalogData.safeParse([{ id: "oscars" }]).success).toBe(false);
   });
 
   it("keys every poll under its award so the store can sum one award", () => {
-    for (const poll of polls) {
-      const award = getAward(poll.award)!;
+    expect(new Set(catalog.polls.map((p) => p.id)).size).toBe(catalog.polls.length);
+    for (const poll of catalog.polls) {
+      const award = catalog.getAward(poll.award)!;
       expect(poll.id).toBe(`${award.key}-${poll.slug}`);
-      expect(poll.id).toMatch(/^[a-z0-9-]{1,80}$/);
+      expect(award.polls).toContain(poll);
     }
   });
 
-  it("gives every option a unique, url-safe id within its poll", () => {
-    for (const poll of polls) {
-      const ids = poll.options.map((o) => o.id);
-      expect(new Set(ids).size, poll.id).toBe(ids.length);
-      expect(ids.length, poll.id).toBeGreaterThanOrEqual(4);
-      for (const id of ids) expect(id).toMatch(/^[a-z0-9-]{1,120}$/);
-    }
-  });
-
-  it("matches the shortlist sizes the Academy announced", () => {
-    const sizes = Object.fromEntries(oscars.polls.map((p) => [p.slug, p.options.length]));
-    expect(sizes).toEqual({
-      "animated-short-film": 15,
-      casting: 10,
-      cinematography: 20,
-      "documentary-feature-film": 15,
-      "documentary-short-film": 15,
-      "international-feature-film": 15,
-      "live-action-short-film": 15,
-      "makeup-and-hairstyling": 10,
-      "original-score": 20,
-      "original-song": 15,
-      sound: 10,
-      "visual-effects": 10,
-    });
-  });
-
-  it("links a nominee's film for posters, using the song's film for songs", () => {
-    const director = getAwardPoll("golden-globes", "best-director")!;
-    expect(director.options.find((o) => o.label === "Christopher Nolan")?.film).toBe("The Odyssey");
-    const song = getAwardPoll("golden-globes", "best-original-song")!;
-    expect(song.options.find((o) => o.label === "When I'm Home")?.film).toBe("The Odyssey");
-    const drama = getAwardPoll("golden-globes", "best-motion-picture-drama")!;
-    expect(drama.options.find((o) => o.label === "The Odyssey")?.tmdbId).toBe(1368337);
-  });
-
-  it("uses every TMDB mapping", () => {
-    const films = new Set(polls.flatMap((p) => p.options.map((o) => o.film)));
-    for (const film of Object.keys(POLL_FILM_TMDB)) expect(films.has(film), film).toBe(true);
+  it("finds polls by key, by award and slug, and by short code", () => {
+    const sound = catalog.getAwardPoll("oscars", "sound")!;
+    expect(sound.id).toBe("oscars99-sound");
+    expect(catalog.getPoll("oscars99-sound")).toBe(sound);
+    expect(catalog.getPoll("sound")).toBeNull();
+    expect(catalog.getAwardPoll("oscars", "best-picture")).toBeNull();
+    expect(catalog.getAward("emmys")).toBeNull();
+    expect(catalog.getPollByCode(shortCode(sound.id))).toBe(sound);
+    expect(catalog.getPollByCode("zzzzz")).toBeNull();
   });
 
   it("builds paths and share image names", () => {
-    const sound = getAwardPoll("oscars", "sound")!;
-    expect(sound.id).toBe("oscars99-sound");
+    const sound = catalog.getAwardPoll("oscars", "sound")!;
     expect(pollPath(sound)).toBe("/polls/oscars/sound");
-    expect(getPoll("oscars99-sound")).toBe(sound);
-    expect(getPoll("sound")).toBeNull();
-    expect(getAwardPoll("oscars", "best-picture")).toBeNull();
     expect(pollImagePath(sound.id)).toBe("/og/polls/oscars99-sound.jpg");
     expect(pollImagePath("golden-globes", "post")).toBe("/og/polls/golden-globes-post.jpg");
     expect(pollImagePath("index", "story")).toBe("/og/polls/index-story.jpg");
-  });
-
-  it("gives every poll its own short link", () => {
-    const codes = polls.map((p) => shortCode(p.id));
-    expect(new Set(codes).size).toBe(polls.length);
-    for (const code of codes) expect(code).toMatch(/^[0-9a-z]{5}$/);
-    const director = getAwardPoll("golden-globes", "best-director")!;
-    expect(shortPath(director)).toBe(`/p/${shortCode(director.id)}`);
-    expect(getPollByCode(shortCode(director.id))).toBe(director);
-    expect(getPollByCode("zzzzz")).toBeNull();
-    expect(pollImagePath(director.id, "link", {})).toBe("/og/polls/gg84-best-director-results.jpg");
-    expect(pollImagePath(director.id, "story", { version: 12 })).toBe(
-      "/og/polls/gg84-best-director-results-story.jpg?v=12",
+    expect(pollImagePath(sound.id, "link", {})).toBe("/og/polls/oscars99-sound-results.jpg");
+    expect(pollImagePath(sound.id, "story", { version: 12 })).toBe(
+      "/og/polls/oscars99-sound-results-story.jpg?v=12",
     );
   });
 
-  it("knows which options are films, series and people", () => {
-    const actor = getAwardPoll("golden-globes", "best-male-actor-tv-drama")!.options[0]!;
-    expect([actor.person, actor.film, actor.media]).toEqual([
-      "Sterling K. Brown",
-      "Paradise",
-      "tv",
-    ]);
-    const director = getAwardPoll("golden-globes", "best-director")!.options;
-    expect(director.find((o) => o.label.includes(","))?.person).toBeNull();
-    const song = getAwardPoll("golden-globes", "best-original-song")!.options[0]!;
-    expect([song.person, song.media]).toEqual([null, "movie"]);
-    const standUp = getAwardPoll("golden-globes", "best-stand-up-comedy-on-tv")!.options[0]!;
-    expect([standUp.person, standUp.film, standUp.media]).toEqual([
-      "Jamie Foxx",
-      "Take Care of Yourself",
-      "movie",
-    ]);
-    const podcast = getAwardPoll("golden-globes", "best-podcast")!.options[0]!;
-    expect([podcast.media, podcast.person, podcast.href]).toEqual([null, null, null]);
-    const series = getAwardPoll("golden-globes", "best-tv-series-drama")!.options[0]!;
-    expect([series.media, series.person]).toEqual(["tv", null]);
+  it("gives every poll its own short link", () => {
+    const codes = catalog.polls.map((p) => shortCode(p.id));
+    expect(new Set(codes).size).toBe(catalog.polls.length);
+    for (const code of codes) expect(code).toMatch(/^[0-9a-z]{5}$/);
+    // The e2e test opens this short link.
+    expect(shortCode("oscars99-animated-short-film")).toBe("1e00k");
+    const sound = catalog.getAwardPoll("oscars", "sound")!;
+    expect(shortPath(sound)).toBe(`/p/${shortCode(sound.id)}`);
   });
 
-  it("points mapped nominees at their pages and posters", () => {
-    const odyssey = getAwardPoll("golden-globes", "best-motion-picture-drama")!.options.find(
-      (o) => o.label === "The Odyssey",
-    )!;
-    expect(odyssey.href).toBe("/movie/1368337-the-odyssey");
-    // Every entry in the generated map belongs to a nominee, and its image comes through.
-    const names = {
-      movie: new Set(
-        polls.flatMap((p) => p.options.filter((o) => o.media === "movie").map((o) => o.film)),
-      ),
-      tv: new Set(
-        polls.flatMap((p) => p.options.filter((o) => o.media === "tv").map((o) => o.film)),
-      ),
-      person: new Set(polls.flatMap((p) => p.options.flatMap((o) => (o.person ? [o.person] : [])))),
-    };
-    for (const kind of ["movie", "tv", "person"] as const)
-      for (const name of Object.keys(TMDB_MAP[kind])) {
-        expect(names[kind].has(name), `${kind}: ${name}`).toBe(true);
-        expect(tmdbMatch(kind, name)?.id).toBe(TMDB_MAP[kind][name]!.id);
-      }
+  it("links films, series and people to their pages, and leaves podcasts unlinked", () => {
+    const apart = catalog.getAwardPoll("oscars", "animated-short-film")!.options[0]!;
+    expect([apart.href, apart.image, apart.poster]).toEqual([
+      "/movie/1796895-apart",
+      "https://image.tmdb.org/t/p/w500/1ZCH2k9nu7JjUOO4lH7fSfCnyGt.jpg",
+      "https://image.tmdb.org/t/p/w500/1ZCH2k9nu7JjUOO4lH7fSfCnyGt.jpg",
+    ]);
+    const actor = catalog.getAwardPoll("golden-globes", "best-female-actor-drama")!.options[0]!;
+    expect(actor.person).toBe("Emily Blunt");
+    expect(actor.href).toBe("/actor/5081-emily-blunt");
+    // A person's card shows their photo; share images use their film's poster.
+    expect(actor.image).not.toBe(actor.poster);
+    const series = catalog.getAwardPoll("golden-globes", "best-tv-series-drama")!.options[0]!;
+    expect([series.media, series.person]).toEqual(["tv", null]);
+    expect(series.href).toBe("/series/288673-carrie");
+    const podcast = catalog.getAwardPoll("golden-globes", "best-podcast")!.options[0]!;
+    expect([podcast.media, podcast.href, podcast.image]).toEqual([null, null, null]);
   });
 
   it("closes each award at its own time and counts the days left", () => {
@@ -208,15 +144,5 @@ describe("awards banner show limit", () => {
   it("reads its cookie among others", () => {
     expect(readBannerCookie("a=1; rc_awards_banner=2; b=3")).toBe("2");
     expect(readBannerCookie("a=1")).toBeUndefined();
-  });
-});
-
-describe("TMDB pins", () => {
-  it("pins the Love Story series and reuses its mapped poster", async () => {
-    const { tmdbMatch } = await import("@/lib/polls");
-    const match = tmdbMatch("tv", "Love Story: John F. Kennedy Jr. & Carolyn Bessette");
-    expect(match?.id).toBe(131142);
-    expect(match?.path).toBeTruthy();
-    expect(tmdbMatch("movie", "Joy in the Trenches")?.id).toBe(1666433);
   });
 });

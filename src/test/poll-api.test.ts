@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { callStore, currentResults, storeConfig } from "@/lib/poll-store.server";
-import { oscars } from "@/lib/polls";
+import { callStore, clearCatalogCache, currentResults, storeConfig } from "@/lib/poll-store.server";
+import { buildCatalog, pollCatalogData } from "@/lib/polls";
 import { Route } from "@/routes/api/polls";
+import fixture from "../../e2e/fixtures/poll-catalog.json";
 
-// The /api/polls route and its relay to ott-ingest, with ott-ingest replaced by a fetch mock.
+// The /api/polls route and its relay to ott-ingest, with ott-ingest replaced by a fetch mock:
+// GET /api/v1/polls/awards answers with the catalog fixture, and every other call goes to `store`.
+const oscars = buildCatalog(pollCatalogData.parse(fixture)).getAward("oscars")!;
 const SECRET = "test-polls-secret-0123456789abcdef";
 const ORIGIN = "https://reelcast.test";
 const poll = oscars.polls[0]!;
@@ -40,7 +43,21 @@ const read = (query: string, cookie?: string) =>
     }),
   });
 
+const CATALOG = "/api/v1/polls/awards";
+let catalogUp = true;
+const store = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
+
 beforeEach(() => {
+  clearCatalogCache();
+  catalogUp = true;
+  store.mockReset();
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) =>
+    String(url).endsWith(CATALOG)
+      ? catalogUp
+        ? json({ data: fixture })
+        : new Response("down", { status: 502 })
+      : store(String(url), init),
+  );
   vi.stubEnv("REELCAST_REACTIONS_SECRET", SECRET);
   vi.stubEnv("OTT_API_BASE_URL", "http://store.test/");
   vi.stubEnv("OTT_API_ORIGIN_SECRET", "");
@@ -68,7 +85,7 @@ describe("poll store config", () => {
   });
 
   it("posts to the ott-ingest poll path with the bearer secret", async () => {
-    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(json(results()));
+    const spy = store.mockResolvedValue(json(results()));
     await callStore(storeConfig()!, "results", { poll: poll.id });
     const [url, init] = spy.mock.calls[0]!;
     expect(String(url)).toBe("http://store.test/api/v1/polls/results");
@@ -79,9 +96,9 @@ describe("poll store config", () => {
   });
 
   it("gives share images the current results, or null when the store fails", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json(results(null)));
+    store.mockResolvedValueOnce(json(results(null)));
     expect(await currentResults(poll.id)).toEqual(results(null));
-    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("down"));
+    store.mockRejectedValueOnce(new Error("down"));
     expect(await currentResults(poll.id)).toBeNull();
     vi.stubEnv("REELCAST_REACTIONS_SECRET", "");
     expect(await currentResults(poll.id)).toBeNull();
@@ -90,7 +107,7 @@ describe("poll store config", () => {
 
 describe("/api/polls", () => {
   it("records a vote, sets the voter cookie and sends only keyed hashes", async () => {
-    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(json(results()));
+    const spy = store.mockResolvedValue(json(results()));
     const res = await vote(undefined, { "cf-connecting-ip": "203.0.113.9" });
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("private, no-store");
@@ -110,7 +127,7 @@ describe("/api/polls", () => {
   });
 
   it("keeps the same voter hash for a returning browser", async () => {
-    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(json(results()));
+    const spy = store.mockResolvedValue(json(results()));
     const first = await vote();
     const cookie = first.headers.get("set-cookie")!.split(";")[0]!;
     spy.mockResolvedValue(json(results()));
@@ -121,7 +138,7 @@ describe("/api/polls", () => {
   });
 
   it("passes on a repeat vote with the first pick, and a closed poll", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    store.mockResolvedValueOnce(
       json({ error: "You've already voted in this poll.", ...results() }, 409),
     );
     const repeat = await vote();
@@ -131,30 +148,26 @@ describe("/api/polls", () => {
       ...results(),
     });
 
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      json({ error: "closed", ...results() }, 410),
-    );
+    store.mockResolvedValueOnce(json({ error: "closed", ...results() }, 410));
     expect((await vote()).status).toBe(410);
   });
 
   it("closes voting locally after the award's close time without calling the store", async () => {
-    const spy = vi.spyOn(globalThis, "fetch");
+    const spy = store;
     vi.setSystemTime(new Date(oscars.closesAt).getTime() + 1000);
     expect((await vote()).status).toBe(410);
     expect(spy).not.toHaveBeenCalled();
   });
 
   it("passes on the store's rate limit with a retry time", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      json({ error: "slow" }, 429, { "retry-after": "60" }),
-    );
+    store.mockResolvedValueOnce(json({ error: "slow" }, 429, { "retry-after": "60" }));
     const res = await vote();
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBe("60");
   });
 
   it("rejects bad requests before reaching the store", async () => {
-    const spy = vi.spyOn(globalThis, "fetch");
+    const spy = store;
     expect((await vote(undefined, { origin: "https://elsewhere.test" })).status).toBe(403);
     expect((await vote({ poll: "nope", option })).status).toBe(404);
     expect((await vote({ poll: poll.id, option: "not-a-nominee" })).status).toBe(400);
@@ -163,9 +176,9 @@ describe("/api/polls", () => {
   });
 
   it("answers 503 when polls aren't configured or the store is down", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("down"));
+    store.mockRejectedValueOnce(new Error("down"));
     expect((await vote()).status).toBe(503);
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("oops", { status: 500 }));
+    store.mockResolvedValueOnce(new Response("oops", { status: 500 }));
     expect((await read(`poll=${poll.id}`)).status).toBe(503);
     vi.stubEnv("REELCAST_REACTIONS_SECRET", "");
     expect((await vote()).status).toBe(503);
@@ -173,7 +186,7 @@ describe("/api/polls", () => {
   });
 
   it("reads one poll's results and an award's summary", async () => {
-    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json(results(null)));
+    const spy = store.mockResolvedValueOnce(json(results(null)));
     const one = await read(`poll=${poll.id}`);
     expect(await one.json()).toEqual(results(null));
     expect(String(spy.mock.calls[0]![0])).toBe("http://store.test/api/v1/polls/results");
@@ -187,8 +200,23 @@ describe("/api/polls", () => {
     expect((await read("award=emmys")).status).toBe(404);
   });
 
+  it("answers 503 while ott-ingest's catalog can't be read, and uses its last copy after", async () => {
+    catalogUp = false;
+    expect((await vote()).status).toBe(503);
+    expect((await read(`poll=${poll.id}`)).status).toBe(503);
+    expect(store).not.toHaveBeenCalled();
+
+    catalogUp = true;
+    store.mockImplementation(async () => json(results()));
+    expect((await vote()).status).toBe(200);
+    // Past the 5-minute cache the catalog is down again: the copy already held still answers.
+    catalogUp = false;
+    vi.setSystemTime(new Date("2026-12-20T12:10:00Z"));
+    expect((await read(`poll=${poll.id}`)).status).toBe(200);
+  });
+
   it("refuses an answer from the store that isn't a poll result", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json({ hello: "world" }));
+    store.mockResolvedValueOnce(json({ hello: "world" }));
     expect((await read(`poll=${poll.id}`)).status).toBe(502);
   });
 });

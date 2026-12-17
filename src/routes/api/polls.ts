@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { awardSummary, getAward, getPoll, isClosed, pollResults } from "@/lib/polls";
-import { callStore, storeConfig, type PollEndpoint } from "@/lib/poll-store.server";
+import { awardSummary, isClosed, pollResults } from "@/lib/polls";
+import { callStore, serverCatalog, storeConfig, type PollEndpoint } from "@/lib/poll-store.server";
 
 // Votes live in ott-ingest (/api/v1/polls). This route keeps its address and secret on the server,
 // gives each browser a signed, random voter cookie, and forwards only keyed hashes. Votes are final:
@@ -87,9 +87,9 @@ async function voterHash(request: Request, key: CryptoKey) {
 async function summary(request: Request, awardId: string) {
   const settings = config();
   if (!settings) return error(503, "Voting is unavailable right now.");
-  const award = getAward(awardId);
-  if (!award) return error(404, "Award not found.");
   try {
+    const award = (await serverCatalog()).getAward(awardId);
+    if (!award) return error(404, "Award not found.");
     const key = await hmacKey(settings.secret);
     const voter = await voterHash(request, key);
     const data = await store(settings, "summary", {
@@ -108,9 +108,9 @@ async function results(request: Request) {
   const search = new URL(request.url).searchParams;
   const awardId = search.get("award");
   if (awardId !== null) return summary(request, awardId);
-  const poll = getPoll(search.get("poll") ?? "");
-  if (!poll) return error(404, "Poll not found.");
   try {
+    const poll = (await serverCatalog()).getPoll(search.get("poll") ?? "");
+    if (!poll) return error(404, "Poll not found.");
     const key = await hmacKey(settings.secret);
     const voter = await voterHash(request, key);
     const data = await store(settings, "results", { poll: poll.id, voter });
@@ -141,14 +141,16 @@ async function vote(request: Request) {
   }
   const input = voteSchema.safeParse(raw);
   if (!input.success) return error(400, "Invalid vote.");
-  const poll = getPoll(input.data.poll);
-  if (!poll) return error(404, "Poll not found.");
-  if (!poll.options.some((option) => option.id === input.data.option)) {
-    return error(400, "That choice isn't in this poll.");
-  }
-  if (isClosed(getAward(poll.award)!)) return error(410, "Voting has closed.");
 
   try {
+    const catalog = await serverCatalog();
+    const poll = catalog.getPoll(input.data.poll);
+    if (!poll) return error(404, "Poll not found.");
+    if (!poll.options.some((option) => option.id === input.data.option)) {
+      return error(400, "That choice isn't in this poll.");
+    }
+    if (isClosed(catalog.getAward(poll.award)!)) return error(410, "Voting has closed.");
+
     const key = await hmacKey(settings.secret);
     let id = await readVoter(request, key);
     let setCookie: string | undefined;
