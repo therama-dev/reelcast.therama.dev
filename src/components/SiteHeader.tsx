@@ -72,9 +72,6 @@ export function SiteHeader() {
           <Link to="/golden-globes" className={linkCls} activeProps={{ className: activeCls }}>
             Golden Globes
           </Link>
-          <Link to="/stats" className={linkCls} activeProps={{ className: activeCls }}>
-            Stats
-          </Link>
           <ThemeToggle />
         </nav>
       </div>

@@ -35,6 +35,7 @@ import { Route as DigestPreferencesRouteImport } from './routes/digest/preferenc
 import { Route as DigestUnsubscribeRouteImport } from './routes/digest/unsubscribe'
 import { Route as MovieIdRouteImport } from './routes/movie.$id'
 import { Route as OttPlatformRouteImport } from './routes/ott_.$platform'
+import { Route as PCodeRouteImport } from './routes/p.$code'
 import { Route as PollsIndexRouteImport } from './routes/polls.index'
 import { Route as SeriesIdRouteImport } from './routes/series.$id'
 import { Route as SitemapsFileRouteImport } from './routes/sitemaps.$file'
@@ -178,6 +179,11 @@ const OttPlatformRoute = OttPlatformRouteImport.update({
   path: '/ott/$platform',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PCodeRoute = PCodeRouteImport.update({
+  id: '/p/$code',
+  path: '/p/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PollsIndexRoute = PollsIndexRouteImport.update({
   id: '/polls/',
   path: '/polls/',
@@ -266,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/digest/unsubscribe': typeof DigestUnsubscribeRoute
   '/movie/$id': typeof MovieIdRoute
   '/ott/$platform': typeof OttPlatformRoute
+  '/p/$code': typeof PCodeRoute
   '/series/$id': typeof SeriesIdRoute
   '/sitemaps/$file': typeof SitemapsFileRoute
   '/polls/': typeof PollsIndexRoute
@@ -306,6 +313,7 @@ export interface FileRoutesByTo {
   '/digest/unsubscribe': typeof DigestUnsubscribeRoute
   '/movie/$id': typeof MovieIdRoute
   '/ott/$platform': typeof OttPlatformRoute
+  '/p/$code': typeof PCodeRoute
   '/series/$id': typeof SeriesIdRoute
   '/sitemaps/$file': typeof SitemapsFileRoute
   '/polls': typeof PollsIndexRoute
@@ -347,6 +355,7 @@ export interface FileRoutesById {
   '/digest/unsubscribe': typeof DigestUnsubscribeRoute
   '/movie/$id': typeof MovieIdRoute
   '/ott_/$platform': typeof OttPlatformRoute
+  '/p/$code': typeof PCodeRoute
   '/series/$id': typeof SeriesIdRoute
   '/sitemaps/$file': typeof SitemapsFileRoute
   '/polls/': typeof PollsIndexRoute
@@ -389,6 +398,7 @@ export interface FileRouteTypes {
     | '/digest/unsubscribe'
     | '/movie/$id'
     | '/ott/$platform'
+    | '/p/$code'
     | '/series/$id'
     | '/sitemaps/$file'
     | '/polls/'
@@ -429,6 +439,7 @@ export interface FileRouteTypes {
     | '/digest/unsubscribe'
     | '/movie/$id'
     | '/ott/$platform'
+    | '/p/$code'
     | '/series/$id'
     | '/sitemaps/$file'
     | '/polls'
@@ -469,6 +480,7 @@ export interface FileRouteTypes {
     | '/digest/unsubscribe'
     | '/movie/$id'
     | '/ott_/$platform'
+    | '/p/$code'
     | '/series/$id'
     | '/sitemaps/$file'
     | '/polls/'
@@ -510,6 +522,7 @@ export interface RootRouteChildren {
   DigestUnsubscribeRoute: typeof DigestUnsubscribeRoute
   MovieIdRoute: typeof MovieIdRoute
   OttPlatformRoute: typeof OttPlatformRoute
+  PCodeRoute: typeof PCodeRoute
   SeriesIdRoute: typeof SeriesIdRoute
   SitemapsFileRoute: typeof SitemapsFileRoute
   PollsIndexRoute: typeof PollsIndexRoute
@@ -708,6 +721,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OttPlatformRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/p/$code': {
+      id: '/p/$code'
+      path: '/p/$code'
+      fullPath: '/p/$code'
+      preLoaderRoute: typeof PCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/polls/': {
       id: '/polls/'
       path: '/polls'
@@ -822,6 +842,7 @@ const rootRouteChildren: RootRouteChildren = {
   DigestUnsubscribeRoute: DigestUnsubscribeRoute,
   MovieIdRoute: MovieIdRoute,
   OttPlatformRoute: OttPlatformRoute,
+  PCodeRoute: PCodeRoute,
   SeriesIdRoute: SeriesIdRoute,
   SitemapsFileRoute: SitemapsFileRoute,
   PollsIndexRoute: PollsIndexRoute,

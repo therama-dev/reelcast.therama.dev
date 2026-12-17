@@ -117,14 +117,24 @@ async function searchPoster(title: string, media: "movie" | "tv"): Promise<strin
   return url;
 }
 
-/** Poster URL per option id; null where the film has no TMDB match or no poster yet. */
+/**
+ * Image per option id: the poster or photo from the one-time TMDB map, else a live lookup for a
+ * film or series the map hasn't matched yet; null leaves the title card.
+ */
+export async function optionImage(o: {
+  image: string | null;
+  film: string;
+  media: "movie" | "tv" | null;
+  tmdbId: number | null;
+}): Promise<string | null> {
+  if (o.image) return o.image;
+  if (o.media === "movie" && o.tmdbId) return posterUrl(o.tmdbId);
+  return o.media ? searchPoster(o.film, o.media) : null;
+}
+
 export async function pollPosters(poll: Poll): Promise<Record<string, string | null>> {
-  const media = poll.section === "Television" ? "tv" : poll.section === "Podcast" ? null : "movie";
   const entries = await Promise.all(
-    poll.options.map(async (o) => {
-      if (o.tmdbId) return [o.id, await posterUrl(o.tmdbId)] as const;
-      return [o.id, media ? await searchPoster(o.film, media) : null] as const;
-    }),
+    poll.options.map(async (o) => [o.id, await optionImage(o)] as const),
   );
   return Object.fromEntries(entries);
 }

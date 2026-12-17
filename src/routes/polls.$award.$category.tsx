@@ -35,7 +35,8 @@ export const Route = createFileRoute("/polls/$award/$category")({
           ? `Predict the ${award.event} ${poll.category} winner from ${poll.options.length} nominees, including ${shown}, and see how other readers voted.`
           : `Pick who should be nominated for ${poll.category} from the ${poll.options.length} titles on the shortlist, including ${shown}, and see how other readers voted.`,
       path: pollPath(poll),
-      image: absoluteUrl(pollImagePath(poll.id)),
+      // Link previews show the vote as it stands (the image refreshes every few minutes).
+      image: absoluteUrl(pollImagePath(poll.id, "link", {})),
       jsonLd: [
         breadcrumbJsonLd([
           { name: "Awards polls", path: "/polls" },
@@ -50,7 +51,7 @@ export const Route = createFileRoute("/polls/$award/$category")({
       { property: "og:image:height", content: String(height) },
       {
         property: "og:image:alt",
-        content: `${poll.question} Reelcast poll with the ${poll.category} posters`,
+        content: `${poll.question} How Reelcast readers are voting in ${poll.category}`,
       },
     );
     return head;

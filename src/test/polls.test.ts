@@ -12,6 +12,7 @@ import {
   getAward,
   getAwardPoll,
   getPoll,
+  getPollByCode,
   goldenGlobes,
   isClosed,
   nextUnvoted,
@@ -20,7 +21,11 @@ import {
   pollImagePath,
   pollPath,
   polls,
+  shortCode,
+  shortPath,
+  tmdbMatch,
 } from "@/lib/polls";
+import { TMDB_MAP } from "@/lib/awards/tmdb";
 
 describe("awards polls", () => {
   it("has 28 Golden Globes and 12 Oscar shortlist categories with unique store keys", () => {
@@ -95,6 +100,65 @@ describe("awards polls", () => {
     expect(pollImagePath(sound.id)).toBe("/og/polls/oscars99-sound.jpg");
     expect(pollImagePath("golden-globes", "post")).toBe("/og/polls/golden-globes-post.jpg");
     expect(pollImagePath("index", "story")).toBe("/og/polls/index-story.jpg");
+  });
+
+  it("gives every poll its own short link", () => {
+    const codes = polls.map((p) => shortCode(p.id));
+    expect(new Set(codes).size).toBe(polls.length);
+    for (const code of codes) expect(code).toMatch(/^[0-9a-z]{5}$/);
+    const director = getAwardPoll("golden-globes", "best-director")!;
+    expect(shortPath(director)).toBe(`/p/${shortCode(director.id)}`);
+    expect(getPollByCode(shortCode(director.id))).toBe(director);
+    expect(getPollByCode("zzzzz")).toBeNull();
+    expect(pollImagePath(director.id, "link", {})).toBe("/og/polls/gg84-best-director-results.jpg");
+    expect(pollImagePath(director.id, "story", { version: 12 })).toBe(
+      "/og/polls/gg84-best-director-results-story.jpg?v=12",
+    );
+  });
+
+  it("knows which options are films, series and people", () => {
+    const actor = getAwardPoll("golden-globes", "best-male-actor-tv-drama")!.options[0]!;
+    expect([actor.person, actor.film, actor.media]).toEqual([
+      "Sterling K. Brown",
+      "Paradise",
+      "tv",
+    ]);
+    const director = getAwardPoll("golden-globes", "best-director")!.options;
+    expect(director.find((o) => o.label.includes(","))?.person).toBeNull();
+    const song = getAwardPoll("golden-globes", "best-original-song")!.options[0]!;
+    expect([song.person, song.media]).toEqual([null, "movie"]);
+    const standUp = getAwardPoll("golden-globes", "best-stand-up-comedy-on-tv")!.options[0]!;
+    expect([standUp.person, standUp.film, standUp.media]).toEqual([
+      "Jamie Foxx",
+      "Take Care of Yourself",
+      "movie",
+    ]);
+    const podcast = getAwardPoll("golden-globes", "best-podcast")!.options[0]!;
+    expect([podcast.media, podcast.person, podcast.href]).toEqual([null, null, null]);
+    const series = getAwardPoll("golden-globes", "best-tv-series-drama")!.options[0]!;
+    expect([series.media, series.person]).toEqual(["tv", null]);
+  });
+
+  it("points mapped nominees at their pages and posters", () => {
+    const odyssey = getAwardPoll("golden-globes", "best-motion-picture-drama")!.options.find(
+      (o) => o.label === "The Odyssey",
+    )!;
+    expect(odyssey.href).toBe("/movie/1368337-the-odyssey");
+    // Every entry in the generated map belongs to a nominee, and its image comes through.
+    const names = {
+      movie: new Set(
+        polls.flatMap((p) => p.options.filter((o) => o.media === "movie").map((o) => o.film)),
+      ),
+      tv: new Set(
+        polls.flatMap((p) => p.options.filter((o) => o.media === "tv").map((o) => o.film)),
+      ),
+      person: new Set(polls.flatMap((p) => p.options.flatMap((o) => (o.person ? [o.person] : [])))),
+    };
+    for (const kind of ["movie", "tv", "person"] as const)
+      for (const name of Object.keys(TMDB_MAP[kind])) {
+        expect(names[kind].has(name), `${kind}: ${name}`).toBe(true);
+        expect(tmdbMatch(kind, name)?.id).toBe(TMDB_MAP[kind][name]!.id);
+      }
   });
 
   it("closes each award at its own time and counts the days left", () => {

@@ -12,7 +12,7 @@ import interBold from "@/assets/og/Inter-Bold.otf?inline";
 import displayBold from "@/assets/og/InterDisplay-Bold.otf?inline";
 import logo from "@/assets/og/logo-128.png?inline";
 import { POLL_IMAGE_SIZES, getAward, pollPath, type Poll, type PollImageFormat } from "./polls";
-import { posterUrl, smallPoster } from "./poll-posters.server";
+import { optionImage, smallPoster } from "./poll-posters.server";
 
 const GOLD = "#f7b500";
 const NAVY = "#080e20";
@@ -65,7 +65,14 @@ export type PollCard = {
   question: string;
   path: string;
   cta: string;
-  tiles: { title: string; tmdbId: number | null }[];
+  tiles: {
+    title: string;
+    /** A ready image (from the TMDB map), else looked up from the film. */
+    image: string | null;
+    film: string;
+    media: "movie" | "tv" | null;
+    tmdbId: number | null;
+  }[];
 };
 
 export function pollCard(poll: Poll): PollCard {
@@ -78,6 +85,9 @@ export function pollCard(poll: Poll): PollCard {
     cta: award.mode === "winner" ? `Vote now: ${n} nominees` : `Vote now: ${n} on the shortlist`,
     tiles: poll.options.map((o) => ({
       title: o.film === o.label ? o.label : `${o.label} (${o.film})`,
+      image: o.image,
+      film: o.film,
+      media: o.media,
       tmdbId: o.tmdbId,
     })),
   };
@@ -100,9 +110,9 @@ const LAYOUTS: Record<PollImageFormat, Layout> = {
   story: { cols: 4, rows: 3, tileW: 210, gap: 20, pad: 72, question: 72, kicker: 28, logo: 46 },
 };
 
-async function imageData(url: string): Promise<string | null> {
+async function imageData(url: string, size?: string): Promise<string | null> {
   try {
-    const res = await fetch(smallPoster(url), { signal: AbortSignal.timeout(4_000) });
+    const res = await fetch(smallPoster(url, size), { signal: AbortSignal.timeout(4_000) });
     const type = res.headers.get("content-type") ?? "";
     if (!res.ok || !/^image\/(jpeg|png)/.test(type)) return null;
     const bytes = new Uint8Array(await res.arrayBuffer());
@@ -126,8 +136,8 @@ async function pickTiles(
   const resolved = await Promise.all(
     card.tiles.map(async (t) => ({
       title: t.title,
-      mapped: t.tmdbId !== null,
-      url: t.tmdbId ? await posterUrl(t.tmdbId) : null,
+      mapped: t.image !== null || t.tmdbId !== null,
+      url: await optionImage(t),
     })),
   );
   const ordered = [...resolved.filter((t) => t.url), ...resolved.filter((t) => !t.url)];
@@ -383,4 +393,286 @@ export async function renderPollImage(
   );
   image.free();
   return { jpeg: new Uint8Array(data), complete };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Results snapshot: the poll as it stands, for sharing after a vote and for link previews.
+
+/** One poll's vote right now. Rows come sorted, most votes first. */
+export type ResultsCard = {
+  kicker: string;
+  question: string;
+  total: number;
+  /** "reelcast.therama.dev/p/abc12", printed on the image. */
+  link: string;
+  closed: boolean;
+  rows: { label: string; detail: string | null; share: number; image: string | null }[];
+};
+
+const RESULT_LAYOUTS: Record<
+  PollImageFormat,
+  { rows: number; poster: number; name: number; pad: number; question: number; kicker: number }
+> = {
+  link: { rows: 5, poster: 52, name: 21, pad: 48, question: 40, kicker: 18 },
+  post: { rows: 6, poster: 80, name: 30, pad: 64, question: 54, kicker: 24 },
+  story: { rows: 6, poster: 108, name: 36, pad: 72, question: 66, kicker: 28 },
+};
+
+type Row = ResultsCard["rows"][number] & { src: string | null };
+
+function ResultRow({
+  row,
+  size,
+  lead,
+}: {
+  row: Row;
+  size: (typeof RESULT_LAYOUTS)["link"];
+  lead: boolean;
+}) {
+  const w = size.poster;
+  const h = Math.round(w * 1.5);
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: w * 0.3 }}>
+      {row.src ? (
+        <img src={row.src} width={w} height={h} style={{ borderRadius: 8, objectFit: "cover" }} />
+      ) : (
+        <div
+          style={{
+            display: "flex",
+            width: w,
+            height: h,
+            borderRadius: 8,
+            background: TILE,
+            border: "2px solid rgba(170,182,210,0.35)",
+          }}
+        />
+      )}
+      <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, gap: size.name * 0.3 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end" }}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              flexGrow: 1,
+              flexShrink: 1,
+              minWidth: 0,
+              paddingRight: size.name * 0.6,
+            }}
+          >
+            <div
+              style={{
+                display: "block",
+                fontWeight: 700,
+                fontSize: size.name,
+                color: "#fff",
+                lineClamp: 1,
+              }}
+            >
+              {row.label}
+            </div>
+            {row.detail ? (
+              <div
+                style={{
+                  display: "block",
+                  fontWeight: 600,
+                  fontSize: size.name * 0.72,
+                  color: MUTED,
+                  lineClamp: 1,
+                }}
+              >
+                {row.detail}
+              </div>
+            ) : null}
+          </div>
+          <div
+            style={{
+              fontFamily: "Inter Display",
+              fontWeight: 700,
+              fontSize: size.name * 1.1,
+              color: lead ? GOLD : "#fff",
+              flexShrink: 0,
+            }}
+          >
+            {`${row.share}%`}
+          </div>
+        </div>
+        <div
+          style={{
+            display: "flex",
+            height: size.name * 0.45,
+            borderRadius: 999,
+            background: "rgba(170,182,210,0.18)",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              width: `${Math.max(row.share, 1)}%`,
+              borderRadius: 999,
+              background: lead ? GOLD : "#7d8bb0",
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ResultsFrame({
+  format,
+  card,
+  rows,
+}: {
+  format: PollImageFormat;
+  card: ResultsCard;
+  rows: Row[];
+}) {
+  const { width, height } = POLL_IMAGE_SIZES[format];
+  const size = RESULT_LAYOUTS[format];
+  const status =
+    card.total === 0
+      ? "No votes yet. Be the first."
+      : `${card.total.toLocaleString("en-IN")} ${card.total === 1 ? "vote" : "votes"} so far${card.closed ? ", voting closed" : ""}`;
+  const heading = (
+    <div style={{ display: "flex", flexDirection: "column", gap: size.kicker * 0.7 }}>
+      <Logo size={size.kicker * 1.7} />
+      <div
+        style={{
+          marginTop: size.kicker * 0.6,
+          fontWeight: 700,
+          fontSize: size.kicker,
+          letterSpacing: 2,
+          textTransform: "uppercase",
+          color: GOLD,
+        }}
+      >
+        {card.kicker}
+      </div>
+      <div
+        style={{
+          display: "block",
+          fontFamily: "Inter Display",
+          fontWeight: 700,
+          fontSize: size.question,
+          lineHeight: 1.08,
+          color: "#fff",
+          lineClamp: 3,
+        }}
+      >
+        {card.question}
+      </div>
+      <div style={{ fontWeight: 600, fontSize: size.kicker * 1.1, color: MUTED }}>{status}</div>
+    </div>
+  );
+  const footer = (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: format === "link" ? "column" : "row",
+        alignItems: format === "link" ? "flex-start" : "center",
+        gap: size.kicker * 0.8,
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          background: GOLD,
+          color: NAVY,
+          borderRadius: 999,
+          padding: `${size.kicker * 0.45}px ${size.kicker}px`,
+          fontWeight: 700,
+          fontSize: size.kicker * 1.1,
+          whiteSpace: "nowrap",
+        }}
+      >
+        {card.closed ? "See the results" : "Cast your vote"}
+      </div>
+      <div style={{ fontWeight: 700, fontSize: size.kicker * 1.1, color: "#fff" }}>{card.link}</div>
+    </div>
+  );
+  const list = (
+    <div style={{ display: "flex", flexDirection: "column", gap: size.poster * 0.22, flexGrow: 1 }}>
+      {rows.map((row, i) => (
+        <ResultRow key={i} row={row} size={size} lead={i === 0 && row.share > 0} />
+      ))}
+    </div>
+  );
+  const shell = {
+    width,
+    height,
+    display: "flex",
+    fontFamily: "Inter",
+    background: `linear-gradient(180deg, ${NAVY_TOP} 0%, ${NAVY} 100%)`,
+    borderTop: `8px solid ${GOLD}`,
+    padding: size.pad,
+  } as const;
+  if (format === "link") {
+    return (
+      <div style={{ ...shell, gap: size.pad }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "space-between",
+            width: 470,
+            flexShrink: 0,
+          }}
+        >
+          {heading}
+          {footer}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", flexGrow: 1 }}>{list}</div>
+      </div>
+    );
+  }
+  const safe = format === "story" ? 100 : 0;
+  return (
+    <div
+      style={{
+        ...shell,
+        flexDirection: "column",
+        justifyContent: "space-between",
+        paddingTop: size.pad + safe,
+        paddingBottom: size.pad + safe,
+      }}
+    >
+      {heading}
+      <div style={{ display: "flex", marginTop: size.kicker, marginBottom: size.kicker }}>
+        {list}
+      </div>
+      {footer}
+    </div>
+  );
+}
+
+/** JPEG bytes for a results snapshot, and whether every poster made it in. */
+export async function renderResultsImage(
+  card: ResultsCard,
+  format: PollImageFormat,
+): Promise<{ jpeg: Uint8Array<ArrayBuffer>; complete: boolean }> {
+  const shown = card.rows.slice(0, RESULT_LAYOUTS[format].rows);
+  const [images] = await Promise.all([
+    Promise.all(shown.map((r) => (r.image ? imageData(r.image, "w154") : null))),
+    initRenderer(),
+  ]);
+  const rows = shown.map((r, i) => ({ ...r, src: images[i] ?? null }));
+  const { width, height } = POLL_IMAGE_SIZES[format];
+  const svg = await satori(<ResultsFrame format={format} card={card} rows={rows} />, {
+    width,
+    height,
+    fonts,
+  });
+  const image = new Resvg(svg, {
+    fitTo: { mode: "width", value: width },
+    background: "#080e20",
+  }).render();
+  const { data } = jpeg.encode(
+    { data: image.pixels, width: image.width, height: image.height },
+    format === "link" ? 82 : 88,
+  );
+  image.free();
+  return {
+    jpeg: new Uint8Array(data),
+    complete: shown.every((r, i) => !r.image || images[i]),
+  };
 }

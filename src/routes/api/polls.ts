@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { awardSummary, getAward, getPoll, isClosed, pollResults } from "@/lib/polls";
+import { storeConfig } from "@/lib/poll-store.server";
 
 // Votes live in a separate store (workers/polls). This route keeps its address and secret on the server,
 // gives each browser a signed, random voter cookie, and forwards only keyed hashes. Votes are final:
@@ -22,12 +23,7 @@ function error(status: number, message: string, extra?: HeadersInit) {
   return Response.json({ error: message }, { status, headers: { ...headers, ...extra } });
 }
 
-function config() {
-  const secret = process.env["POLLS_SECRET"] ?? "";
-  const base = process.env["POLLS_API_URL"]?.replace(/\/+$/, "") ?? "";
-  if (secret.length < 32 || /\s/.test(secret) || !/^https:\/\//.test(base)) return null;
-  return { secret, base };
-}
+const config = storeConfig;
 
 async function hmacKey(secret: string) {
   return crypto.subtle.importKey("raw", encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [

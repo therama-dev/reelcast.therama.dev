@@ -160,3 +160,125 @@ export function PollImageShare({
     </section>
   );
 }
+
+/**
+ * After a vote: share a picture of the vote as it stands with the poll's short link. On phones the
+ * system share sheet sends both; elsewhere the picture downloads and the text and link are copied.
+ */
+export function PollResultsShare({
+  pollId,
+  path,
+  question,
+  total,
+}: {
+  pollId: string;
+  /** The short link path, "/p/{code}". */
+  path: string;
+  question: string;
+  /** Votes so far: a new count asks for a fresh snapshot. */
+  total: number;
+}) {
+  const url = absoluteUrl(path);
+  const text = `${question} Here's how Reelcast readers are voting. Cast yours: ${url}`;
+  const [busy, setBusy] = useState<PollImageFormat | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const links = buildShareLinks(text, url).filter((link) =>
+    ["whatsapp", "x", "facebook", "threads", "reddit"].includes(link.id),
+  );
+
+  async function share(format: PollImageFormat) {
+    setBusy(format);
+    setNote(null);
+    try {
+      const response = await fetch(pollImagePath(pollId, format, { version: total }));
+      if (!response.ok) throw new Error("image");
+      const blob = await response.blob();
+      const file = new File([blob], `reelcast-${pollId}-results.jpg`, { type: "image/jpeg" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], text }).catch(() => undefined);
+        return;
+      }
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = file.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(href), 5_000);
+      await navigator.clipboard?.writeText(text).catch(() => undefined);
+      setNote("The picture downloaded, and the caption with the link is copied.");
+    } catch {
+      setNote("The picture couldn't be made just now. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section aria-label="Share the results" className="mt-6 rounded-xl border bg-card p-3 sm:p-4">
+      <div className="flex gap-4">
+        <img
+          src={pollImagePath(pollId, "post", { version: total })}
+          alt={`${question} How Reelcast readers are voting so far`}
+          width={1080}
+          height={1350}
+          loading="lazy"
+          className="hidden w-28 shrink-0 rounded-md border sm:block"
+        />
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold">
+            <Share2 className="size-4" aria-hidden="true" /> Share the results
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Sends a picture of the vote as it stands, with a short link to this poll:{" "}
+            <span className="font-medium text-foreground">{url.replace(/^https?:\/\//, "")}</span>
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" disabled={busy !== null} onClick={() => void share("post")}>
+              <Share2 className="size-4" aria-hidden="true" />
+              {busy === "post" ? "Preparing…" : "Share results"}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              title="9:16, for Instagram and WhatsApp stories"
+              disabled={busy !== null}
+              onClick={() => void share("story")}
+            >
+              <Download className="size-4" aria-hidden="true" />
+              {busy === "story" ? "Preparing…" : "Story image"}
+            </Button>
+            {links.map((link) => (
+              <Button key={link.id} variant="outline" size="sm" asChild>
+                <a href={link.href} target="_blank" rel="noopener noreferrer">
+                  <BrandIcon brand={link.brand} className="size-4" size={16} /> {link.label}
+                </a>
+              </Button>
+            ))}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                void navigator.clipboard
+                  ?.writeText(url)
+                  .then(() => {
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  })
+                  .catch(() => undefined)
+              }
+            >
+              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+              {copied ? "Copied" : "Copy short link"}
+            </Button>
+          </div>
+          {note && (
+            <p role="status" className="mt-2 text-sm text-muted-foreground">
+              {note}
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

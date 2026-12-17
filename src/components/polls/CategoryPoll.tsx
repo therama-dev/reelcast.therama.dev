@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check, Lock, Trophy } from "lucide-react";
 import { Poster } from "@/components/Poster";
 import { Button } from "@/components/ui/button";
-import { PollImageShare, PollShare } from "@/components/polls/PollShare";
+import { PollImageShare, PollResultsShare, PollShare } from "@/components/polls/PollShare";
 import { stopBanner } from "@/lib/awards-banner";
 import { rememberVotes, useBallot } from "@/lib/ballot";
 import { cn } from "@/lib/utils";
@@ -13,8 +13,8 @@ import {
   isClosed,
   nextUnvoted,
   percent,
-  pollPath,
   pollResults,
+  shortPath,
   type Poll,
   type PollResults,
 } from "@/lib/polls";
@@ -169,7 +169,7 @@ export function CategoryPoll({ poll, posters = {} }: { poll: Poll; posters?: Pos
                         className="sr-only"
                       />
                       <Poster
-                        src={posters[option.id]}
+                        src={posters[option.id] ?? option.image}
                         title={option.film}
                         className="aspect-[2/3] w-full"
                       />
@@ -254,16 +254,27 @@ export function CategoryPoll({ poll, posters = {} }: { poll: Poll; posters?: Pos
         </div>
       )}
 
-      <PollShare
-        path={pollPath(poll)}
-        text={`${poll.question} Vote in the ${award.event} poll on Reelcast`}
-      />
-      <PollImageShare
-        name={poll.id}
-        path={pollPath(poll)}
-        text={poll.question}
-        alt={`${poll.question} poll image with the ${poll.category} posters`}
-      />
+      {showResults && results ? (
+        <PollResultsShare
+          pollId={poll.id}
+          path={shortPath(poll)}
+          question={poll.question}
+          total={results.total}
+        />
+      ) : (
+        <>
+          <PollShare
+            path={shortPath(poll)}
+            text={`${poll.question} Vote in the ${award.event} poll on Reelcast`}
+          />
+          <PollImageShare
+            name={poll.id}
+            path={shortPath(poll)}
+            text={poll.question}
+            alt={`${poll.question} poll image with the ${poll.category} posters`}
+          />
+        </>
+      )}
 
       <section aria-label="Other categories" className="mt-10">
         <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
@@ -339,13 +350,22 @@ export function ResultsList({
               />
               <span className="relative flex items-center justify-between gap-3">
                 <Poster
-                  src={posters[option.id]}
+                  src={posters[option.id] ?? option.image}
                   title={option.film}
                   className="aspect-[2/3] w-9 shrink-0 rounded [&_span]:hidden [&_svg]:size-4"
                 />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold leading-snug">
-                    {option.label}
+                    {option.href ? (
+                      <a
+                        href={option.href}
+                        className="underline-offset-2 hover:text-primary hover:underline"
+                      >
+                        {option.label}
+                      </a>
+                    ) : (
+                      option.label
+                    )}
                     {mine && (
                       <span className="inline-flex items-center gap-0.5 text-xs font-medium text-primary">
                         <Check className="size-3" aria-hidden="true" /> Your pick
