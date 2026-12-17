@@ -25,7 +25,13 @@ export default defineConfig({
     { command: "node e2e/catalog.mjs", port: 4185 },
     {
       command: "node .output/server/index.mjs",
-      env: { HOST: "127.0.0.1", PORT: "4183", OTT_API_BASE_URL: "http://127.0.0.1:4185" },
+      env: {
+        HOST: "127.0.0.1",
+        PORT: "4183",
+        OTT_API_BASE_URL: "http://127.0.0.1:4185",
+        // Clearly fake; e2e/catalog.mjs checks it on the poll API.
+        REELCAST_REACTIONS_SECRET: "e2e-polls-secret-0123456789abcdef0123",
+      },
       port: 4183,
     },
     {
