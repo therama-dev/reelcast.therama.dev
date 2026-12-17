@@ -66,11 +66,11 @@ export function SiteHeader() {
           <Link to="/oscars" className={linkCls} activeProps={{ className: activeCls }}>
             Oscars
           </Link>
+          <Link to="/polls" className={linkCls} activeProps={{ className: activeCls }}>
+            Polls
+          </Link>
           <Link to="/golden-globes" className={linkCls} activeProps={{ className: activeCls }}>
             Golden Globes
-          </Link>
-          <Link to="/stats" className={linkCls} activeProps={{ className: activeCls }}>
-            Stats
           </Link>
           <ThemeToggle />
         </nav>

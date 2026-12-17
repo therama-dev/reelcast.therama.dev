@@ -1,0 +1,815 @@
+[
+  {
+    "id": "golden-globes",
+    "key": "gg84",
+    "name": "Golden Globes",
+    "event": "84th Golden Globes",
+    "mode": "winner",
+    "tagline": "Predict the winners",
+    "description": "Predict the winners before the ceremony.",
+    "closesAt": "2027-01-11T01:00:00.000Z",
+    "closesLabel": "Voting closes when the ceremony starts on January 10.",
+    "shortDate": "Ceremony Jan 10",
+    "sections": [
+      {
+        "name": "Film",
+        "polls": [
+          {
+            "id": "gg84-best-motion-picture-drama",
+            "slug": "best-motion-picture-drama",
+            "category": "Best Motion Picture – Drama",
+            "question": "Who will win Best Motion Picture – Drama?",
+            "winner": null,
+            "options": [
+              {
+                "id": "all-of-a-sudden",
+                "label": "All of a Sudden",
+                "film": "All of a Sudden",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1476614,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/7gap2MLgtb7XvfMkwlV1VHPARIs.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/7gap2MLgtb7XvfMkwlV1VHPARIs.jpg"
+              },
+              {
+                "id": "club-kid",
+                "label": "Club Kid",
+                "film": "Club Kid",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1585239,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/o1qMU0ZB5XDX8IXJFFu3AkhOqjh.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/o1qMU0ZB5XDX8IXJFFu3AkhOqjh.jpg"
+              },
+              {
+                "id": "fjord",
+                "label": "Fjord",
+                "film": "Fjord",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1401459,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/rhKlzjAJCEKUjxEk1qwr4bgbXlG.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/rhKlzjAJCEKUjxEk1qwr4bgbXlG.jpg"
+              }
+            ]
+          },
+          {
+            "id": "gg84-best-motion-picture-musical-or-comedy",
+            "slug": "best-motion-picture-musical-or-comedy",
+            "category": "Best Motion Picture – Musical or Comedy",
+            "question": "Who will win Best Motion Picture – Musical or Comedy?",
+            "winner": null,
+            "options": [
+              {
+                "id": "the-debut",
+                "label": "The Debut",
+                "film": "The Debut",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1391239,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/qk8qWJxM9hZSbSjSoEz0LAzcoPb.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/qk8qWJxM9hZSbSjSoEz0LAzcoPb.jpg"
+              },
+              {
+                "id": "i-play-rocky",
+                "label": "I Play Rocky",
+                "film": "I Play Rocky",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1286656,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/xE5tY3lppZUyG7WKKThsuYHuAHr.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/xE5tY3lppZUyG7WKKThsuYHuAHr.jpg"
+              },
+              {
+                "id": "the-invite",
+                "label": "The Invite",
+                "film": "The Invite",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 950028,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/b7Dr8Chzse8VagexAporUu2RtLx.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/b7Dr8Chzse8VagexAporUu2RtLx.jpg"
+              }
+            ]
+          },
+          {
+            "id": "gg84-best-female-actor-drama",
+            "slug": "best-female-actor-drama",
+            "category": "Best Female Actor – Drama",
+            "question": "Who will win Best Female Actor – Drama?",
+            "winner": null,
+            "options": [
+              {
+                "id": "emily-blunt-disclosure-day",
+                "label": "Emily Blunt",
+                "detail": "Disclosure Day",
+                "film": "Disclosure Day",
+                "media": "movie",
+                "person": "Emily Blunt",
+                "tmdbId": 1275779,
+                "personTmdbId": 5081,
+                "image": "https://image.tmdb.org/t/p/w500/5nCSG5TL1bP1geD8aaBfaLnLLCD.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/AnJ8IQJI23hNpYXVNaythu061Ru.jpg"
+              },
+              {
+                "id": "jeon-do-yeon-possible-love",
+                "label": "Jeon Do-yeon",
+                "detail": "Possible Love",
+                "film": "Possible Love",
+                "media": "movie",
+                "person": "Jeon Do-yeon",
+                "tmdbId": 1483525,
+                "personTmdbId": 20737,
+                "image": "https://image.tmdb.org/t/p/w500/ev2tT7ZbReE06rZy7SX0Mv8evZ7.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/dLz9yHeLw4x4sD0WTSNi7HuK2ke.jpg"
+              },
+              {
+                "id": "virginie-efira-all-of-a-sudden",
+                "label": "Virginie Efira",
+                "detail": "All of a Sudden",
+                "film": "All of a Sudden",
+                "media": "movie",
+                "person": "Virginie Efira",
+                "tmdbId": 1476614,
+                "personTmdbId": 118178,
+                "image": "https://image.tmdb.org/t/p/w500/sJFBDkZ2AMAkQBsSZricrUnZv50.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/7gap2MLgtb7XvfMkwlV1VHPARIs.jpg"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Television",
+        "polls": [
+          {
+            "id": "gg84-best-tv-series-drama",
+            "slug": "best-tv-series-drama",
+            "category": "Best TV Series – Drama",
+            "question": "Who will win Best TV Series – Drama?",
+            "winner": null,
+            "options": [
+              {
+                "id": "carrie",
+                "label": "Carrie",
+                "film": "Carrie",
+                "media": "tv",
+                "person": null,
+                "tmdbId": 288673,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/6mUMquPQBFJGqTACS3Azkwwrx8d.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/6mUMquPQBFJGqTACS3Azkwwrx8d.jpg"
+              },
+              {
+                "id": "the-diplomat",
+                "label": "The Diplomat",
+                "film": "The Diplomat",
+                "media": "tv",
+                "person": null,
+                "tmdbId": 203857,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/cUy0ZYme43lop08nOtbQLWL0dX.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/cUy0ZYme43lop08nOtbQLWL0dX.jpg"
+              },
+              {
+                "id": "furious",
+                "label": "Furious",
+                "film": "Furious",
+                "media": "tv",
+                "person": null,
+                "tmdbId": 287238,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/xnxxrEKtBaIcI1ewq50pLkOMU6u.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/xnxxrEKtBaIcI1ewq50pLkOMU6u.jpg"
+              }
+            ]
+          },
+          {
+            "id": "gg84-best-tv-series-musical-or-comedy",
+            "slug": "best-tv-series-musical-or-comedy",
+            "category": "Best TV Series – Musical or Comedy",
+            "question": "Who will win Best TV Series – Musical or Comedy?",
+            "winner": null,
+            "options": [
+              {
+                "id": "the-bear",
+                "label": "The Bear",
+                "film": "The Bear",
+                "media": "tv",
+                "person": null,
+                "tmdbId": 136315,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/eKfVzzEazSIjJMrw9ADa2x8ksLz.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/eKfVzzEazSIjJMrw9ADa2x8ksLz.jpg"
+              },
+              {
+                "id": "hacks",
+                "label": "Hacks",
+                "film": "Hacks",
+                "media": "tv",
+                "person": null,
+                "tmdbId": 124101,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/ca5XiEFgyGsI38QT3wEKa1QVGX.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/ca5XiEFgyGsI38QT3wEKa1QVGX.jpg"
+              },
+              {
+                "id": "margos-got-money-troubles",
+                "label": "Margo's Got Money Troubles",
+                "film": "Margo's Got Money Troubles",
+                "media": "tv",
+                "person": null,
+                "tmdbId": 245318,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/fRR0Ho2c1nFJQiXWg4LNIgRPbg0.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/fRR0Ho2c1nFJQiXWg4LNIgRPbg0.jpg"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Podcast",
+        "polls": [
+          {
+            "id": "gg84-best-podcast",
+            "slug": "best-podcast",
+            "category": "Best Podcast",
+            "question": "Who will win Best Podcast?",
+            "winner": null,
+            "options": [
+              {
+                "id": "conan-obrien-needs-a-friend",
+                "label": "Conan O'Brien Needs a Friend",
+                "film": "Conan O'Brien Needs a Friend",
+                "media": null,
+                "person": null,
+                "tmdbId": null,
+                "personTmdbId": null,
+                "image": null,
+                "poster": null
+              },
+              {
+                "id": "good-hang-with-amy-poehler",
+                "label": "Good Hang with Amy Poehler",
+                "film": "Good Hang with Amy Poehler",
+                "media": null,
+                "person": null,
+                "tmdbId": null,
+                "personTmdbId": null,
+                "image": null,
+                "poster": null
+              },
+              {
+                "id": "the-mel-robbins-podcast",
+                "label": "The Mel Robbins Podcast",
+                "film": "The Mel Robbins Podcast",
+                "media": null,
+                "person": null,
+                "tmdbId": null,
+                "personTmdbId": null,
+                "image": null,
+                "poster": null
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "oscars",
+    "key": "oscars99",
+    "name": "Oscars",
+    "event": "99th Oscars",
+    "mode": "nominee",
+    "tagline": "Pick the nominees",
+    "description": "Pick who should make the cut from the shortlists.",
+    "closesAt": "2027-01-21T13:30:00.000Z",
+    "closesLabel": "Voting closes when nominations are announced on January 21.",
+    "shortDate": "Nominations Jan 21",
+    "sections": [
+      {
+        "name": "99th Oscars shortlists",
+        "polls": [
+          {
+            "id": "oscars99-animated-short-film",
+            "slug": "animated-short-film",
+            "category": "Animated Short Film",
+            "question": "Who should make the cut for Animated Short Film?",
+            "winner": null,
+            "options": [
+              {
+                "id": "apart",
+                "label": "Apart",
+                "film": "Apart",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1796895,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/1ZCH2k9nu7JjUOO4lH7fSfCnyGt.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/1ZCH2k9nu7JjUOO4lH7fSfCnyGt.jpg"
+              },
+              {
+                "id": "because-today-is-saturday",
+                "label": "Because Today Is Saturday",
+                "film": "Because Today Is Saturday",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1516110,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/eLMlWlvZq6WY1yUg0wwJJJaTGhf.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/eLMlWlvZq6WY1yUg0wwJJJaTGhf.jpg"
+              },
+              {
+                "id": "danse-macabre",
+                "label": "Danse Macabre",
+                "film": "Danse Macabre",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1660295,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/mC3NKKYyhvZbXboglYYJmXwZVGb.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/mC3NKKYyhvZbXboglYYJmXwZVGb.jpg"
+              }
+            ]
+          },
+          {
+            "id": "oscars99-casting",
+            "slug": "casting",
+            "category": "Casting",
+            "question": "Who should make the cut for Casting?",
+            "winner": null,
+            "options": [
+              {
+                "id": "being-heumann",
+                "label": "Being Heumann",
+                "film": "Being Heumann",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1050981,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/ouGH1PS0xjDyfTQOhppn7QzJqQZ.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/ouGH1PS0xjDyfTQOhppn7QzJqQZ.jpg"
+              },
+              {
+                "id": "clarissa",
+                "label": "Clarissa",
+                "film": "Clarissa",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1630464,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/dRa0MqKx6HHMsO0ju6KAp6F8fHK.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/dRa0MqKx6HHMsO0ju6KAp6F8fHK.jpg"
+              },
+              {
+                "id": "club-kid",
+                "label": "Club Kid",
+                "film": "Club Kid",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1585239,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/o1qMU0ZB5XDX8IXJFFu3AkhOqjh.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/o1qMU0ZB5XDX8IXJFFu3AkhOqjh.jpg"
+              }
+            ]
+          },
+          {
+            "id": "oscars99-cinematography",
+            "slug": "cinematography",
+            "category": "Cinematography",
+            "question": "Who should make the cut for Cinematography?",
+            "winner": null,
+            "options": [
+              {
+                "id": "all-of-a-sudden",
+                "label": "All of a Sudden",
+                "film": "All of a Sudden",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1476614,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/7gap2MLgtb7XvfMkwlV1VHPARIs.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/7gap2MLgtb7XvfMkwlV1VHPARIs.jpg"
+              },
+              {
+                "id": "the-bride",
+                "label": "The Bride!",
+                "film": "The Bride!",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1159831,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/lV8YHwGkYZsm6EfIqnhaSz2avKt.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/lV8YHwGkYZsm6EfIqnhaSz2avKt.jpg"
+              },
+              {
+                "id": "digger",
+                "label": "Digger",
+                "film": "Digger",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1248832,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/1ATXKrIPJyKNwnJ6lcG088Sa6zi.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/1ATXKrIPJyKNwnJ6lcG088Sa6zi.jpg"
+              }
+            ]
+          },
+          {
+            "id": "oscars99-documentary-feature-film",
+            "slug": "documentary-feature-film",
+            "category": "Documentary Feature Film",
+            "question": "Who should make the cut for Documentary Feature Film?",
+            "winner": null,
+            "options": [
+              {
+                "id": "american-doctor",
+                "label": "American Doctor",
+                "film": "American Doctor",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1596332,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/utB53TTi7IiVTMADKchYpu3Kn3m.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/utB53TTi7IiVTMADKchYpu3Kn3m.jpg"
+              },
+              {
+                "id": "ask-e-jean",
+                "label": "Ask E. Jean",
+                "film": "Ask E. Jean",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1535470,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/yFZ40JJcjJM7u5tfZFFb9lrF6Yt.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/yFZ40JJcjJM7u5tfZFFb9lrF6Yt.jpg"
+              },
+              {
+                "id": "the-bend-in-the-river",
+                "label": "The Bend in the River",
+                "film": "The Bend in the River",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1532787,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/wjdsle7hI2dw0Z7yAump1I19E3i.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/wjdsle7hI2dw0Z7yAump1I19E3i.jpg"
+              }
+            ]
+          },
+          {
+            "id": "oscars99-documentary-short-film",
+            "slug": "documentary-short-film",
+            "category": "Documentary Short Film",
+            "question": "Who should make the cut for Documentary Short Film?",
+            "winner": null,
+            "options": [
+              {
+                "id": "allies-in-exile",
+                "label": "Allies in Exile",
+                "film": "Allies in Exile",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1599915,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/huqObi1oTWvWxfuNRZpRnX2U9Ob.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/huqObi1oTWvWxfuNRZpRnX2U9Ob.jpg"
+              },
+              {
+                "id": "the-baddest-speechwriter-of-all",
+                "label": "The Baddest Speechwriter of All",
+                "film": "The Baddest Speechwriter of All",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1601652,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/4rkG2U0OOauyiYLYsBdfuikLlWY.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/4rkG2U0OOauyiYLYsBdfuikLlWY.jpg"
+              },
+              {
+                "id": "the-boys-and-the-bees",
+                "label": "The Boys and the Bees",
+                "film": "The Boys and the Bees",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1531169,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/4uaaaItaES20w6RpPbhu4vN2935.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/4uaaaItaES20w6RpPbhu4vN2935.jpg"
+              }
+            ]
+          },
+          {
+            "id": "oscars99-international-feature-film",
+            "slug": "international-feature-film",
+            "category": "International Feature Film",
+            "question": "Who should make the cut for International Feature Film?",
+            "winner": null,
+            "options": [
+              {
+                "id": "adult-supervision-sweden",
+                "label": "Adult Supervision",
+                "detail": "Sweden",
+                "film": "Adult Supervision",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1461432,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/aascLmGjC8blillSUl2C1Q5Kytg.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/aascLmGjC8blillSUl2C1Q5Kytg.jpg"
+              },
+              {
+                "id": "all-of-a-sudden-japan",
+                "label": "All of a Sudden",
+                "detail": "Japan",
+                "film": "All of a Sudden",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1476614,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/7gap2MLgtb7XvfMkwlV1VHPARIs.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/7gap2MLgtb7XvfMkwlV1VHPARIs.jpg"
+              },
+              {
+                "id": "benimana-rwanda",
+                "label": "Ben'Imana",
+                "detail": "Rwanda",
+                "film": "Ben'Imana",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1405200,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/bAdS6WNpU3w1k4fDuV7aV2KLCdV.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/bAdS6WNpU3w1k4fDuV7aV2KLCdV.jpg"
+              }
+            ]
+          },
+          {
+            "id": "oscars99-live-action-short-film",
+            "slug": "live-action-short-film",
+            "category": "Live Action Short Film",
+            "question": "Who should make the cut for Live Action Short Film?",
+            "winner": null,
+            "options": [
+              {
+                "id": "agapito",
+                "label": "Agapito",
+                "film": "Agapito",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1471256,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/4ZAdYXEbO7B3QhTYnznBDxnIUgZ.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/4ZAdYXEbO7B3QhTYnznBDxnIUgZ.jpg"
+              },
+              {
+                "id": "agnes",
+                "label": "Agnès",
+                "film": "Agnès",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1615907,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/teLsKpBcGFXkAC51IhjEHy4MZOh.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/teLsKpBcGFXkAC51IhjEHy4MZOh.jpg"
+              },
+              {
+                "id": "callback",
+                "label": "Callback",
+                "film": "Callback",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1523276,
+                "personTmdbId": null,
+                "image": null,
+                "poster": null
+              }
+            ]
+          },
+          {
+            "id": "oscars99-makeup-and-hairstyling",
+            "slug": "makeup-and-hairstyling",
+            "category": "Makeup and Hairstyling",
+            "question": "Who should make the cut for Makeup and Hairstyling?",
+            "winner": null,
+            "options": [
+              {
+                "id": "the-bride",
+                "label": "The Bride!",
+                "film": "The Bride!",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1159831,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/lV8YHwGkYZsm6EfIqnhaSz2avKt.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/lV8YHwGkYZsm6EfIqnhaSz2avKt.jpg"
+              },
+              {
+                "id": "digger",
+                "label": "Digger",
+                "film": "Digger",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1248832,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/1ATXKrIPJyKNwnJ6lcG088Sa6zi.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/1ATXKrIPJyKNwnJ6lcG088Sa6zi.jpg"
+              },
+              {
+                "id": "dune-part-three",
+                "label": "Dune: Part Three",
+                "film": "Dune: Part Three",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1170608,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/4JUv2TCQ8nOE5joqLvmBc4KTv9.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/4JUv2TCQ8nOE5joqLvmBc4KTv9.jpg"
+              }
+            ]
+          },
+          {
+            "id": "oscars99-original-score",
+            "slug": "original-score",
+            "category": "Original Score",
+            "question": "Who should make the cut for Original Score?",
+            "winner": null,
+            "options": [
+              {
+                "id": "artificial",
+                "label": "Artificial",
+                "film": "Artificial",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1492198,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/zxsXhi17ItiLakD3mDFgU1C6SFf.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/zxsXhi17ItiLakD3mDFgU1C6SFf.jpg"
+              },
+              {
+                "id": "coyote-vs-acme",
+                "label": "Coyote vs. Acme",
+                "film": "Coyote vs. Acme",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1204680,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/kYDCl2y0VPvhT5eYWbMRInPoB03.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/kYDCl2y0VPvhT5eYWbMRInPoB03.jpg"
+              },
+              {
+                "id": "the-debut",
+                "label": "The Debut",
+                "film": "The Debut",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1391239,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/qk8qWJxM9hZSbSjSoEz0LAzcoPb.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/qk8qWJxM9hZSbSjSoEz0LAzcoPb.jpg"
+              }
+            ]
+          },
+          {
+            "id": "oscars99-original-song",
+            "slug": "original-song",
+            "category": "Original Song",
+            "question": "Who should make the cut for Original Song?",
+            "winner": null,
+            "options": [
+              {
+                "id": "the-saddest-song-from-artificial",
+                "label": "The Saddest Song",
+                "detail": "from Artificial",
+                "film": "Artificial",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1492198,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/zxsXhi17ItiLakD3mDFgU1C6SFf.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/zxsXhi17ItiLakD3mDFgU1C6SFf.jpg"
+              },
+              {
+                "id": "your-god-is-sleeping-from-behemoth",
+                "label": "Your God Is Sleeping",
+                "detail": "from Behemoth!",
+                "film": "Behemoth!",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1452168,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/bcyGYWfcXr0GnXewaE5gkvYy1iQ.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/bcyGYWfcXr0GnXewaE5gkvYy1iQ.jpg"
+              },
+              {
+                "id": "by-any-means-from-by-any-means",
+                "label": "By Any Means",
+                "detail": "from By Any Means",
+                "film": "By Any Means",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1380417,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/85CvGoeXAcSSWy6So2DRD8ItJAN.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/85CvGoeXAcSSWy6So2DRD8ItJAN.jpg"
+              }
+            ]
+          },
+          {
+            "id": "oscars99-sound",
+            "slug": "sound",
+            "category": "Sound",
+            "question": "Who should make the cut for Sound?",
+            "winner": null,
+            "options": [
+              {
+                "id": "behemoth",
+                "label": "Behemoth!",
+                "film": "Behemoth!",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1452168,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/bcyGYWfcXr0GnXewaE5gkvYy1iQ.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/bcyGYWfcXr0GnXewaE5gkvYy1iQ.jpg"
+              },
+              {
+                "id": "digger",
+                "label": "Digger",
+                "film": "Digger",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1248832,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/1ATXKrIPJyKNwnJ6lcG088Sa6zi.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/1ATXKrIPJyKNwnJ6lcG088Sa6zi.jpg"
+              },
+              {
+                "id": "disclosure-day",
+                "label": "Disclosure Day",
+                "film": "Disclosure Day",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1275779,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/AnJ8IQJI23hNpYXVNaythu061Ru.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/AnJ8IQJI23hNpYXVNaythu061Ru.jpg"
+              }
+            ]
+          },
+          {
+            "id": "oscars99-visual-effects",
+            "slug": "visual-effects",
+            "category": "Visual Effects",
+            "question": "Who should make the cut for Visual Effects?",
+            "winner": null,
+            "options": [
+              {
+                "id": "digger",
+                "label": "Digger",
+                "film": "Digger",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1248832,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/1ATXKrIPJyKNwnJ6lcG088Sa6zi.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/1ATXKrIPJyKNwnJ6lcG088Sa6zi.jpg"
+              },
+              {
+                "id": "dune-part-three",
+                "label": "Dune: Part Three",
+                "film": "Dune: Part Three",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1170608,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/4JUv2TCQ8nOE5joqLvmBc4KTv9.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/4JUv2TCQ8nOE5joqLvmBc4KTv9.jpg"
+              },
+              {
+                "id": "godzilla-minus-zero",
+                "label": "Godzilla Minus Zero",
+                "film": "Godzilla Minus Zero",
+                "media": "movie",
+                "person": null,
+                "tmdbId": 1381071,
+                "personTmdbId": null,
+                "image": "https://image.tmdb.org/t/p/w500/hSmIJluOJmTWvJs4d7kHRxjc8s8.jpg",
+                "poster": "https://image.tmdb.org/t/p/w500/hSmIJluOJmTWvJs4d7kHRxjc8s8.jpg"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

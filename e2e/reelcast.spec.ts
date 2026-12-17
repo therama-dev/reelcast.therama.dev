@@ -353,3 +353,83 @@ test("sitemaps and robots.txt point crawlers at every page", async ({ request })
   expect(await (await request.get("/sitemaps/platforms.xml")).text()).toContain("/ott/aha");
   expect((await request.get("/sitemaps/nope.xml")).status()).toBe(404);
 });
+
+// Awards polls, against the in-memory poll store in e2e/catalog.mjs. Each test has its own browser
+// context, so its own voter cookie. Oscars voting (and the home banner) close on 2027-01-21 13:30 UTC.
+test.describe("awards polls", () => {
+  test.skip(Date.now() >= Date.parse("2027-01-21T13:30:00Z"), "Oscars voting has closed");
+  const category = "/polls/oscars/animated-short-film";
+
+  test("home banner leads to the polls", async ({ page }) => {
+    // The list view: the stub catalog has no managed home page for the default tile view.
+    await page.goto("/?view=list");
+    await expect(
+      page.getByRole("heading", { name: "Think you can call the winners?" }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Yes, I'm in" }).click();
+    await expect(page).toHaveURL(/\/polls$/);
+    await expect(page.getByRole("link", { name: /Oscar nominations/ })).toBeVisible();
+  });
+
+  test("pick an award, a category and a nominee, then see the results", async ({ page }) => {
+    await page.goto("/polls");
+    await page.getByRole("link", { name: /Oscar nominations/ }).click();
+    await expect(page).toHaveURL(/\/polls\/oscars$/);
+    await page.getByRole("link", { name: /^Animated Short Film/ }).click();
+    await expect(page).toHaveURL(new RegExp(category + "$"));
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Animated Short Film");
+
+    await expect(page.locator("fieldset")).toBeEnabled();
+    // The radio itself is visually hidden; readers pick by its card (the label).
+    await page.locator("label", { has: page.locator('input[value="apart"]') }).click();
+    await expect(page.locator('input[value="apart"]')).toBeChecked();
+    await expect(page.getByText("Votes are final.")).toBeVisible();
+    await page.getByRole("button", { name: "Lock in my vote" }).click();
+
+    await expect(page.getByText("Your vote is in.")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Next: Casting/ })).toBeVisible();
+
+    // The vote is kept for this browser: results again after a reload, and the ballot shows the pick.
+    await page.reload();
+    await expect(page.getByText("Your vote is in.")).toBeVisible();
+    await page.goto("/polls/oscars");
+    await expect(page.getByRole("progressbar", { name: "1 of 12 categories voted" })).toBeVisible();
+    await expect(page.getByText("Your pick: Apart")).toBeVisible();
+  });
+
+  test("a second vote in the same poll keeps the first pick", async ({ page, baseURL }) => {
+    await page.goto(category);
+    const vote = (option: string) =>
+      page.request.post("/api/polls", {
+        headers: { origin: baseURL!, "content-type": "application/json" },
+        data: { poll: "oscars99-animated-short-film", option },
+      });
+    const first = await vote("apart");
+    expect(first.status()).toBe(200);
+    const again = await vote("because-today-is-saturday");
+    expect(again.status()).toBe(409);
+    expect(await again.json()).toMatchObject({
+      error: "You've already voted in this poll.",
+      myVote: "apart",
+    });
+    await page.reload();
+    await expect(page.getByText("Your vote is in.")).toBeVisible();
+  });
+
+  test("votes from another site are refused", async ({ page }) => {
+    const res = await page.request.post("/api/polls", {
+      headers: { origin: "https://elsewhere.example", "content-type": "application/json" },
+      data: { poll: "oscars99-animated-short-film", option: "apart" },
+    });
+    expect(res.status()).toBe(403);
+  });
+
+  test("short share links open the poll", async ({ page }) => {
+    const short = await page.request.get("/p/1e00k", { maxRedirects: 0 });
+    expect(short.status()).toBe(301);
+    expect(short.headers()["location"]).toBe(category);
+    expect((await page.request.get("/p/zzzzz", { maxRedirects: 0 })).status()).toBe(404);
+    await page.goto("/p/1e00k");
+    await expect(page).toHaveURL(new RegExp(category + "$"));
+  });
+});

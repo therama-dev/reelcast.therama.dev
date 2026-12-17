@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
 const releases = ["movie", "tv"].map((mediaType, i) => ({
   id: String(i),
   title: i ? "Lake Series" : "Mountain Film",
@@ -227,10 +228,62 @@ const notFound = (res) => {
   res.statusCode = 404;
   res.end(JSON.stringify({ error: "Not found" }));
 };
+const pollCatalog = JSON.parse(
+  readFileSync(new URL("./fixtures/poll-catalog.json", import.meta.url), "utf8"),
+);
+// In-memory stand-in for ott-ingest's awards poll API (/api/v1/polls/*), one vote per voter per poll.
+const POLLS_TOKEN = "Bearer e2e-polls-secret-0123456789abcdef0123";
+const pollVotes = new Map();
+const pollResults = (poll, voter) => {
+  const votes = pollVotes.get(poll) ?? new Map();
+  const counts = {};
+  for (const option of votes.values()) counts[option] = (counts[option] ?? 0) + 1;
+  return { poll, counts, total: votes.size, myVote: (voter && votes.get(voter)) ?? null };
+};
+const pollStore = (req, res, endpoint) => {
+  if (req.headers.authorization !== POLLS_TOKEN) {
+    res.statusCode = 401;
+    return res.end(JSON.stringify({ error: "Unauthorized" }));
+  }
+  let raw = "";
+  req.on("data", (chunk) => (raw += chunk));
+  req.on("end", () => {
+    const body = JSON.parse(raw || "{}");
+    if (endpoint === "results") return res.end(JSON.stringify(pollResults(body.poll, body.voter)));
+    if (endpoint === "summary") {
+      const polls = {};
+      for (const poll of pollVotes.keys())
+        if (poll.startsWith(body.award + "-")) {
+          const { total, myVote } = pollResults(poll, body.voter);
+          if (total || myVote) polls[poll] = { total, myVote };
+        }
+      return res.end(JSON.stringify({ award: body.award, polls }));
+    }
+    const votes = pollVotes.get(body.poll) ?? new Map();
+    pollVotes.set(body.poll, votes);
+    if (votes.has(body.voter)) {
+      res.statusCode = 409;
+      return res.end(
+        JSON.stringify({
+          error: "You've already voted in this poll.",
+          ...pollResults(body.poll, body.voter),
+        }),
+      );
+    }
+    votes.set(body.voter, body.option);
+    res.end(JSON.stringify(pollResults(body.poll, body.voter)));
+  });
+};
 createServer((req, res) => {
   res.setHeader("Content-Type", "application/json");
   const url = new URL(req.url, "http://localhost");
   const path = url.pathname;
+  // The awards poll catalog, as ott-ingest serves it (a small fixture of its seeded data).
+  if (path === "/api/v1/polls/awards") return res.end(JSON.stringify({ data: pollCatalog }));
+  const pollEndpoint = path.match(/^\/api\/v1\/polls\/(results|summary|vote)$/);
+  if (pollEndpoint && req.method === "POST") return pollStore(req, res, pollEndpoint[1]);
+  // Reactions stay off in e2e, as when the secret is unset.
+  if (path.startsWith("/api/v1/reactions")) return notFound(res);
   if (path === "/api/v1/titles/movie/101") return res.end(JSON.stringify({ data: titlePage }));
   if (path.startsWith("/api/v1/titles/")) return notFound(res);
   if (path === "/api/v1/people/201") return res.end(JSON.stringify({ data: personPage }));

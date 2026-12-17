@@ -8,6 +8,8 @@ import {
   urlsetXml,
 } from "./seo";
 import type { SitemapEntry } from "./seo.types";
+import { awardPath, pollPath } from "./polls";
+import { serverCatalog } from "./poll-store.server";
 
 /** The sitemaps listed in /sitemap.xml, each served at /sitemaps/{name}.xml. */
 export const SITEMAPS = ["pages", "movies", "series", "people", "platforms", "articles"] as const;
@@ -21,6 +23,7 @@ export const STATIC_PAGES = [
   "/calendar",
   "/box-office",
   "/oscars",
+  "/polls",
   "/golden-globes",
   "/stats",
   "/about",
@@ -66,8 +69,17 @@ export async function sitemapUrls(
   name: SitemapName,
 ): Promise<{ loc: string; lastmod?: string | null }[]> {
   switch (name) {
-    case "pages":
-      return STATIC_PAGES.map((p) => ({ loc: absoluteUrl(p) }));
+    case "pages": {
+      // The poll pages come from ott-ingest's catalog; without it the other pages still list.
+      const catalog = await serverCatalog().catch(() => null);
+      return [
+        ...STATIC_PAGES,
+        ...(catalog?.awards.map((a) => awardPath(a.id)) ?? []),
+        ...(catalog?.polls.map((p) => pollPath(p)) ?? []),
+      ].map((p) => ({
+        loc: absoluteUrl(p),
+      }));
+    }
     case "movies":
     case "series": {
       const mediaType = name === "movies" ? "movie" : "tv";
