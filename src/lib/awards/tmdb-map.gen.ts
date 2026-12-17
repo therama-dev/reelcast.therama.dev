@@ -3,7 +3,7 @@
 import type { TmdbMap } from "./tmdb";
 
 export const TMDB_MAP: TmdbMap = {
-  generatedAt: "2026-12-17T05:39:06.469Z",
+  generatedAt: "2026-12-17T05:46:11.864Z",
   movie: {
     "14th": {
       id: 1732479,
@@ -289,6 +289,11 @@ export const TMDB_MAP: TmdbMap = {
       id: 1529981,
       name: "Jazz Infernal",
       path: "/afngJGSfV9igJYXvudylJR7vf9y.jpg",
+    },
+    "Joy in the Trenches": {
+      id: 1666433,
+      name: "Trevor Noah: Joy in the Trenches",
+      path: "/nGbo6kZLHwcyBJOgr5b36OvBPPe.jpg",
     },
     "Kiloran Bay": {
       id: 1637858,
@@ -728,6 +733,11 @@ export const TMDB_MAP: TmdbMap = {
       path: "/fV1XBxZSl0nxiMIhDuorIbfW8kG.jpg",
     },
     "Love Story": {
+      id: 131142,
+      name: "Love Story",
+      path: "/qp67ixTkVd4MEhMZhGorFoOXRxl.jpg",
+    },
+    "Love Story: John F. Kennedy Jr. & Carolyn Bessette": {
       id: 131142,
       name: "Love Story",
       path: "/qp67ixTkVd4MEhMZhGorFoOXRxl.jpg",
