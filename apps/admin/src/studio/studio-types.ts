@@ -1,0 +1,97 @@
+// Mirrors the backend contract in ott-ingest `src/studio/spec.ts` (openapi.yaml: StudioSettings, StudioProject).
+export type Orientation = "landscape" | "vertical";
+export type FontId = "montserrat-bold" | "montserrat-extrabold" | "montserrat-regular";
+export type TextStyle = {
+  bg: string;
+  fg: string;
+  accent: string;
+  fontId: FontId;
+  sizePx: number;
+  align: "left" | "center" | "right";
+};
+
+export type StudioSettings = {
+  schemaVersion: 1;
+  logo: {
+    enabled: boolean;
+    assetId: string | null;
+    position: "tl" | "tr" | "bl" | "br" | "custom";
+    xPct?: number;
+    yPct?: number;
+    sizePct: number;
+    opacity: number;
+  };
+  heading: { enabled: boolean; text: string; style: TextStyle };
+  title: {
+    enabled: boolean;
+    text: string;
+    durationSec: number;
+    style: TextStyle;
+    animation: "none" | "fade" | "slide";
+  };
+  captions: {
+    enabled: boolean;
+    preset: "karaoke";
+    fontId: FontId;
+    sizePx: number;
+    activeColor: string;
+    inactiveColor: string;
+    position: "bottom" | "middle";
+    maxWordsPerGroup: number;
+  };
+  narration: { voice: string; audioSpeed: number; lufs: -16 };
+  transitions: { type: "cut" | "fade"; durationSec: number };
+  background: { mode: "blur-fill" | "solid"; color: string };
+};
+
+export type StudioInput =
+  | { kind: "internal_article"; articleId: string }
+  | { kind: "external_article"; url: string }
+  | { kind: "text" | "script"; text: string };
+
+export type StudioProject = {
+  id: string;
+  sequence: string;
+  title: string;
+  orientation: Orientation;
+  articleId: string | null;
+  articleUrl: string | null;
+  input: StudioInput;
+  status: "draft" | "archived";
+  settings: StudioSettings;
+  defaultsVersion: number | null;
+  voice: string;
+  audioSpeed: number;
+  revision: number;
+  createdBy: string;
+  createdAt: string;
+  updatedBy: string | null;
+  updatedAt: string;
+};
+export type StudioDefaults = {
+  settings: StudioSettings;
+  version: number;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+export type StudioConfig = {
+  canvases: Record<Orientation, { width: number; height: number }>;
+  fps: number;
+  safeAreas: Record<Orientation, { top: number; bottom: number; side: number }>;
+  presets: {
+    key: string;
+    label: string;
+    width: number;
+    height: number;
+    minSeconds?: number;
+    maxSeconds?: number;
+  }[];
+  limits: {
+    maxItems: number;
+    maxClipBytes: number;
+    maxClipSeconds: number;
+    maxTotalSeconds: number;
+    maxImageBytes: number;
+  };
+  voices: { id: string; label: string }[];
+};
