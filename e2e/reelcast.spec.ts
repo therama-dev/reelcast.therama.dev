@@ -380,7 +380,9 @@ test.describe("awards polls", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Animated Short Film");
 
     await expect(page.locator("fieldset")).toBeEnabled();
-    await page.locator('input[name="poll-option"][value="apart"]').check({ force: true });
+    // The radio itself is visually hidden; readers pick by its card (the label).
+    await page.locator("label", { has: page.locator('input[value="apart"]') }).click();
+    await expect(page.locator('input[value="apart"]')).toBeChecked();
     await expect(page.getByText("Votes are final.")).toBeVisible();
     await page.getByRole("button", { name: "Lock in my vote" }).click();
 
