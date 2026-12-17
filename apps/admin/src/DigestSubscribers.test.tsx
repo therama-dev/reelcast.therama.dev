@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DigestSubscribers } from "./DigestSubscribers";
 import { ageLabel, cadenceList, percentOf } from "./digest-types";
 
@@ -8,7 +8,16 @@ vi.mock("./AdminSession", () => ({
   useAdminSession: () => ({ csrf: "admin-csrf", signOut: async () => {} }),
 }));
 
-afterEach(() => vi.unstubAllGlobals());
+// The page labels ages against the clock, so pin it: the oldest pending signup in the fixture
+// (Dec 14, 10:00 UTC) is then exactly 2 days old, whatever day the suite runs.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-16T10:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 const summary = {
   generatedAt: "2026-12-16T10:00:00Z",
