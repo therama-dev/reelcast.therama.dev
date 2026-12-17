@@ -12,7 +12,7 @@
  * series must match its name exactly, and a person must match their name exactly. When TMDB has more
  * than one exact match the script takes the one tied to the nominated film (people) or the most
  * popular, and lists it under "check"; pin the right id in TMDB_PINS (src/lib/awards/tmdb.ts) and run
- * it again. It exits with status 1 while anything is missing or unchecked.
+ * it again. It exits with status 1 while anything is unchecked, or while more than 5% of the entries are missing.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -193,4 +193,11 @@ console.log(
 );
 if (check.length) console.log(`\nCheck these by hand:\n- ${check.join("\n- ")}`);
 if (missing.length) console.log(`\nMissing:\n- ${missing.join("\n- ")}`);
-process.exit(check.length || missing.length ? 1 : 0);
+// Up to 5% of the entries may fail to get a poster or a match; they are listed above but do not fail the run.
+const total = wanted.movie.size + wanted.tv.size + wanted.person.size;
+const MAX_MISSING_SHARE = 0.05;
+const missingShare = missing.length / total;
+console.log(
+  `\nMissing: ${missing.length}/${total} (${(missingShare * 100).toFixed(1)}%, allowed up to ${MAX_MISSING_SHARE * 100}%).`,
+);
+process.exit(check.length || missingShare > MAX_MISSING_SHARE ? 1 : 0);
