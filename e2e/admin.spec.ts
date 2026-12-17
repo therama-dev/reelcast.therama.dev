@@ -445,6 +445,9 @@ test.describe("Originals admin", () => {
       }
       if (url.pathname === base + "/ideas") return route.fulfill({ json: { data: [], hiddenCount: 0 } });
       if (url.pathname === base + "/runs") return route.fulfill({ json: { data: [], auto: false } });
+      if (url.pathname === base + "/poll-posts") {
+        return route.fulfill({ json: { data: { upcoming: [], history: [], polls: {}, settings: { enabled: false, approval: true, paused: false, destinations: [], minVotes: 20, endDate: "2027-03-15" } } } });
+      }
       const row = rows[0];
       if (!row) return route.fulfill({ status: 503, json: { detail: "Offline" } });
       if (url.pathname.endsWith("/publish")) {

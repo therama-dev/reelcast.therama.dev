@@ -413,7 +413,7 @@ export function OriginalsPollPosts({ csrf, disabled }: { csrf: string; disabled:
       </section>
     );
   const data = query.data?.data;
-  if (!data) return null;
+  if (!data || !Array.isArray(data.upcoming) || !Array.isArray(data.history)) return null;
   const { settings, polls } = data;
   const days = byDay(data.upcoming);
   const restorable = (p: PollPost) =>
