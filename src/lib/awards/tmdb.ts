@@ -17,7 +17,12 @@ export type TmdbMap = {
 export { TMDB_MAP };
 
 /** Hand-checked ids for names with several exact matches on TMDB, as "kind:name". */
-export const TMDB_PINS: Readonly<Record<string, number>> = {};
+export const TMDB_PINS: Readonly<Record<string, number>> = {
+  // Rama gave this TMDB entry for the series; its season title isn't TMDB's name for the show.
+  "tv:Love Story: John F. Kennedy Jr. & Carolyn Bessette": 131142,
+  // TMDB lists the special as "Trevor Noah: Joy in the Trenches".
+  "movie:Joy in the Trenches": 1666433,
+};
 
 export const tmdbImage = (path: string, size = "w500") =>
   `https://image.tmdb.org/t/p/${size}${path}`;

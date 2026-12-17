@@ -69,7 +69,10 @@ export function tmdbMatch(kind: TmdbKind, name: string): TmdbEntry | null {
   const mapped = TMDB_MAP[kind][name];
   if (mapped) return mapped;
   const id = TMDB_PINS[`${kind}:${name}`] ?? (kind === "movie" ? POLL_FILM_TMDB[name] : undefined);
-  return id ? { id, name, path: null } : null;
+  if (!id) return null;
+  // The same entry may already be mapped under another name, with its poster.
+  const known = Object.values(TMDB_MAP[kind]).find((entry) => entry.id === id);
+  return { id, name, path: known?.path ?? null };
 }
 
 /** People categories name one person per option; a group or a writing team keeps the film's poster. */

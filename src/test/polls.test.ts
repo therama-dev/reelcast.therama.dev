@@ -210,3 +210,13 @@ describe("awards banner show limit", () => {
     expect(readBannerCookie("a=1")).toBeUndefined();
   });
 });
+
+describe("TMDB pins", () => {
+  it("pins the Love Story series and reuses its mapped poster", async () => {
+    const { tmdbMatch } = await import("@/lib/polls");
+    const match = tmdbMatch("tv", "Love Story: John F. Kennedy Jr. & Carolyn Bessette");
+    expect(match?.id).toBe(131142);
+    expect(match?.path).toBeTruthy();
+    expect(tmdbMatch("movie", "Joy in the Trenches")?.id).toBe(1666433);
+  });
+});
