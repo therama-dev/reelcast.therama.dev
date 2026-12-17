@@ -361,7 +361,8 @@ test.describe("awards polls", () => {
   const category = "/polls/oscars/animated-short-film";
 
   test("home banner leads to the polls", async ({ page }) => {
-    await page.goto("/");
+    // The list view: the stub catalog has no managed home page for the default tile view.
+    await page.goto("/?view=list");
     await expect(
       page.getByRole("heading", { name: "Think you can call the winners?" }),
     ).toBeVisible();
@@ -374,7 +375,7 @@ test.describe("awards polls", () => {
     await page.goto("/polls");
     await page.getByRole("link", { name: /Oscar nominations/ }).click();
     await expect(page).toHaveURL(/\/polls\/oscars$/);
-    await page.getByRole("link", { name: /Animated Short Film/ }).click();
+    await page.getByRole("link", { name: /^Animated Short Film/ }).click();
     await expect(page).toHaveURL(new RegExp(category + "$"));
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Animated Short Film");
 
