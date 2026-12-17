@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useAdminSession } from "./AdminSession";
 import { OriginalsIdeas, type ComposeInput } from "./OriginalsIdeas";
+import { OriginalsPollPosts } from "./OriginalsPollPosts";
 import { OriginalsRuns } from "./OriginalsRuns";
 import { api } from "./queries";
 
@@ -485,6 +486,8 @@ export function OriginalsAdmin() {
           onOpen={(draftId) => void navigate({ search: { tab, id: draftId } })}
         />
       )}
+
+      {data?.enabled && <OriginalsPollPosts csrf={csrf} disabled={busy} />}
 
       {data?.enabled && (
         <OriginalsIdeas
