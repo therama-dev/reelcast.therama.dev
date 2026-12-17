@@ -16,7 +16,6 @@ servers:
     description: npm run dev
 tags:
   - name: Digests
-  - name: Polls
   - name: Reactions
   - name: Analytics
 
@@ -125,57 +124,6 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '404': { description: No recent unsubscribe for this link }
         '502': { $ref: '#/components/responses/Error' }
-  /api/polls:
-    get:
-      tags: [Polls]
-      summary: Vote counts for one awards poll, or one award's progress (relays to ott-ingest /api/v1/polls)
-      description: |
-        Pass either `poll` (a poll id from ott-ingest's catalog at /api/v1/polls/awards, such as
-        `gg84-best-director` or `oscars99-sound`) or `award` (an award id from that catalog, such as
-        `golden-globes` or `oscars`). With `poll`: `{ poll, counts, total, myVote }`, where `myVote`
-        is filled when the signed `reelcast_poll` cookie has voted. With `award`: `{ award, polls }`, one entry per
-        poll that has votes or this browser's pick, each `{ total, myVote }`. Responses are `private, no-store`.
-        Returns 503 when `REELCAST_REACTIONS_SECRET` is not configured, or ott-ingest or its catalog can't be reached.
-      parameters:
-        - { name: poll, in: query, required: false, schema: { type: string } }
-        - { name: award, in: query, required: false, schema: { type: string } }
-      responses:
-        '200': { description: 'Results { poll, counts, total, myVote }, or summary { award, polls }' }
-        '404': { $ref: '#/components/responses/Error' }
-        '502': { $ref: '#/components/responses/Error' }
-        '503': { $ref: '#/components/responses/Error' }
-    post:
-      tags: [Polls]
-      summary: Cast a final vote in an awards poll (relays to ott-ingest /api/v1/polls)
-      description: |
-        Same-origin only (`Origin` must match, `Sec-Fetch-Site` same-origin), JSON only, at most 2 KB.
-        Sets the signed `reelcast_poll` cookie (HttpOnly, path /api/polls) on the first vote. One vote per browser
-        per poll, and votes are final: a second vote returns 409 with `{ error, ...results }` and the first pick in
-        `myVote`. Polls and nominees are checked against ott-ingest's catalog; after the award's `closesAt`
-        (the Golden Globes ceremony, or the Oscar nominations), returns 410.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [poll, option]
-              properties:
-                poll: { type: string, maxLength: 120 }
-                option: { type: string, maxLength: 120 }
-      responses:
-        '200': { description: 'Results: { poll, counts, total, myVote }' }
-        '400': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-        '409': { description: 'Already voted; body is { error, poll, counts, total, myVote }' }
-        '410': { description: 'Voting has closed; body is { error } or { error, poll, counts, total, myVote }' }
-        '413': { $ref: '#/components/responses/Error' }
-        '415': { $ref: '#/components/responses/Error' }
-        '429': { description: Rate limited; carries Retry-After }
-        '502': { $ref: '#/components/responses/Error' }
-        '503': { $ref: '#/components/responses/Error' }
   /api/reactions:
     post:
       tags: [Reactions]

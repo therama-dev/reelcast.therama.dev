@@ -26,7 +26,6 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StatsRouteImport } from './routes/stats'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as ActorTmdbIdRouteImport } from './routes/actor.$tmdbId'
-import { Route as ApiPollsRouteImport } from './routes/api/polls'
 import { Route as ApiReactionsRouteImport } from './routes/api/reactions'
 import { Route as ApiTrackRouteImport } from './routes/api/track'
 import { Route as ArticleIdRouteImport } from './routes/article.$id'
@@ -35,8 +34,6 @@ import { Route as DigestPreferencesRouteImport } from './routes/digest/preferenc
 import { Route as DigestUnsubscribeRouteImport } from './routes/digest/unsubscribe'
 import { Route as MovieIdRouteImport } from './routes/movie.$id'
 import { Route as OttPlatformRouteImport } from './routes/ott_.$platform'
-import { Route as PCodeRouteImport } from './routes/p.$code'
-import { Route as PollsIndexRouteImport } from './routes/polls.index'
 import { Route as SeriesIdRouteImport } from './routes/series.$id'
 import { Route as SitemapsFileRouteImport } from './routes/sitemaps.$file'
 import { Route as ApiDigestsConfirmRouteImport } from './routes/api/digests/confirm'
@@ -45,9 +42,6 @@ import { Route as ApiDigestsPreferencesRouteImport } from './routes/api/digests/
 import { Route as ApiDigestsReasonRouteImport } from './routes/api/digests/reason'
 import { Route as ApiDigestsSignupRouteImport } from './routes/api/digests/signup'
 import { Route as ApiDigestsUnsubscribeRouteImport } from './routes/api/digests/unsubscribe'
-import { Route as OgPollsFileRouteImport } from './routes/og.polls.$file'
-import { Route as PollsAwardIndexRouteImport } from './routes/polls.$award.index'
-import { Route as PollsAwardCategoryRouteImport } from './routes/polls.$award.$category'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -134,11 +128,6 @@ const ActorTmdbIdRoute = ActorTmdbIdRouteImport.update({
   path: '/actor/$tmdbId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPollsRoute = ApiPollsRouteImport.update({
-  id: '/api/polls',
-  path: '/api/polls',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiReactionsRoute = ApiReactionsRouteImport.update({
   id: '/api/reactions',
   path: '/api/reactions',
@@ -177,16 +166,6 @@ const MovieIdRoute = MovieIdRouteImport.update({
 const OttPlatformRoute = OttPlatformRouteImport.update({
   id: '/ott_/$platform',
   path: '/ott/$platform',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PCodeRoute = PCodeRouteImport.update({
-  id: '/p/$code',
-  path: '/p/$code',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PollsIndexRoute = PollsIndexRouteImport.update({
-  id: '/polls/',
-  path: '/polls/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SeriesIdRoute = SeriesIdRouteImport.update({
@@ -229,21 +208,6 @@ const ApiDigestsUnsubscribeRoute = ApiDigestsUnsubscribeRouteImport.update({
   path: '/api/digests/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OgPollsFileRoute = OgPollsFileRouteImport.update({
-  id: '/og/polls/$file',
-  path: '/og/polls/$file',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PollsAwardIndexRoute = PollsAwardIndexRouteImport.update({
-  id: '/polls/$award/',
-  path: '/polls/$award/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PollsAwardCategoryRoute = PollsAwardCategoryRouteImport.update({
-  id: '/polls/$award/$category',
-  path: '/polls/$award/$category',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -263,7 +227,6 @@ export interface FileRoutesByFullPath {
   '/stats': typeof StatsRoute
   '/terms': typeof TermsRoute
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
-  '/api/polls': typeof ApiPollsRoute
   '/api/reactions': typeof ApiReactionsRoute
   '/api/track': typeof ApiTrackRoute
   '/article/$id': typeof ArticleIdRoute
@@ -272,19 +235,14 @@ export interface FileRoutesByFullPath {
   '/digest/unsubscribe': typeof DigestUnsubscribeRoute
   '/movie/$id': typeof MovieIdRoute
   '/ott/$platform': typeof OttPlatformRoute
-  '/p/$code': typeof PCodeRoute
   '/series/$id': typeof SeriesIdRoute
   '/sitemaps/$file': typeof SitemapsFileRoute
-  '/polls/': typeof PollsIndexRoute
   '/api/digests/confirm': typeof ApiDigestsConfirmRoute
   '/api/digests/manage': typeof ApiDigestsManageRoute
   '/api/digests/preferences': typeof ApiDigestsPreferencesRoute
   '/api/digests/reason': typeof ApiDigestsReasonRoute
   '/api/digests/signup': typeof ApiDigestsSignupRoute
   '/api/digests/unsubscribe': typeof ApiDigestsUnsubscribeRoute
-  '/og/polls/$file': typeof OgPollsFileRoute
-  '/polls/$award/$category': typeof PollsAwardCategoryRoute
-  '/polls/$award/': typeof PollsAwardIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -304,7 +262,6 @@ export interface FileRoutesByTo {
   '/stats': typeof StatsRoute
   '/terms': typeof TermsRoute
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
-  '/api/polls': typeof ApiPollsRoute
   '/api/reactions': typeof ApiReactionsRoute
   '/api/track': typeof ApiTrackRoute
   '/article/$id': typeof ArticleIdRoute
@@ -313,19 +270,14 @@ export interface FileRoutesByTo {
   '/digest/unsubscribe': typeof DigestUnsubscribeRoute
   '/movie/$id': typeof MovieIdRoute
   '/ott/$platform': typeof OttPlatformRoute
-  '/p/$code': typeof PCodeRoute
   '/series/$id': typeof SeriesIdRoute
   '/sitemaps/$file': typeof SitemapsFileRoute
-  '/polls': typeof PollsIndexRoute
   '/api/digests/confirm': typeof ApiDigestsConfirmRoute
   '/api/digests/manage': typeof ApiDigestsManageRoute
   '/api/digests/preferences': typeof ApiDigestsPreferencesRoute
   '/api/digests/reason': typeof ApiDigestsReasonRoute
   '/api/digests/signup': typeof ApiDigestsSignupRoute
   '/api/digests/unsubscribe': typeof ApiDigestsUnsubscribeRoute
-  '/og/polls/$file': typeof OgPollsFileRoute
-  '/polls/$award/$category': typeof PollsAwardCategoryRoute
-  '/polls/$award': typeof PollsAwardIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -346,7 +298,6 @@ export interface FileRoutesById {
   '/stats': typeof StatsRoute
   '/terms': typeof TermsRoute
   '/actor/$tmdbId': typeof ActorTmdbIdRoute
-  '/api/polls': typeof ApiPollsRoute
   '/api/reactions': typeof ApiReactionsRoute
   '/api/track': typeof ApiTrackRoute
   '/article/$id': typeof ArticleIdRoute
@@ -355,19 +306,14 @@ export interface FileRoutesById {
   '/digest/unsubscribe': typeof DigestUnsubscribeRoute
   '/movie/$id': typeof MovieIdRoute
   '/ott_/$platform': typeof OttPlatformRoute
-  '/p/$code': typeof PCodeRoute
   '/series/$id': typeof SeriesIdRoute
   '/sitemaps/$file': typeof SitemapsFileRoute
-  '/polls/': typeof PollsIndexRoute
   '/api/digests/confirm': typeof ApiDigestsConfirmRoute
   '/api/digests/manage': typeof ApiDigestsManageRoute
   '/api/digests/preferences': typeof ApiDigestsPreferencesRoute
   '/api/digests/reason': typeof ApiDigestsReasonRoute
   '/api/digests/signup': typeof ApiDigestsSignupRoute
   '/api/digests/unsubscribe': typeof ApiDigestsUnsubscribeRoute
-  '/og/polls/$file': typeof OgPollsFileRoute
-  '/polls/$award/$category': typeof PollsAwardCategoryRoute
-  '/polls/$award/': typeof PollsAwardIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -389,7 +335,6 @@ export interface FileRouteTypes {
     | '/stats'
     | '/terms'
     | '/actor/$tmdbId'
-    | '/api/polls'
     | '/api/reactions'
     | '/api/track'
     | '/article/$id'
@@ -398,19 +343,14 @@ export interface FileRouteTypes {
     | '/digest/unsubscribe'
     | '/movie/$id'
     | '/ott/$platform'
-    | '/p/$code'
     | '/series/$id'
     | '/sitemaps/$file'
-    | '/polls/'
     | '/api/digests/confirm'
     | '/api/digests/manage'
     | '/api/digests/preferences'
     | '/api/digests/reason'
     | '/api/digests/signup'
     | '/api/digests/unsubscribe'
-    | '/og/polls/$file'
-    | '/polls/$award/$category'
-    | '/polls/$award/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -430,7 +370,6 @@ export interface FileRouteTypes {
     | '/stats'
     | '/terms'
     | '/actor/$tmdbId'
-    | '/api/polls'
     | '/api/reactions'
     | '/api/track'
     | '/article/$id'
@@ -439,19 +378,14 @@ export interface FileRouteTypes {
     | '/digest/unsubscribe'
     | '/movie/$id'
     | '/ott/$platform'
-    | '/p/$code'
     | '/series/$id'
     | '/sitemaps/$file'
-    | '/polls'
     | '/api/digests/confirm'
     | '/api/digests/manage'
     | '/api/digests/preferences'
     | '/api/digests/reason'
     | '/api/digests/signup'
     | '/api/digests/unsubscribe'
-    | '/og/polls/$file'
-    | '/polls/$award/$category'
-    | '/polls/$award'
   id:
     | '__root__'
     | '/'
@@ -471,7 +405,6 @@ export interface FileRouteTypes {
     | '/stats'
     | '/terms'
     | '/actor/$tmdbId'
-    | '/api/polls'
     | '/api/reactions'
     | '/api/track'
     | '/article/$id'
@@ -480,19 +413,14 @@ export interface FileRouteTypes {
     | '/digest/unsubscribe'
     | '/movie/$id'
     | '/ott_/$platform'
-    | '/p/$code'
     | '/series/$id'
     | '/sitemaps/$file'
-    | '/polls/'
     | '/api/digests/confirm'
     | '/api/digests/manage'
     | '/api/digests/preferences'
     | '/api/digests/reason'
     | '/api/digests/signup'
     | '/api/digests/unsubscribe'
-    | '/og/polls/$file'
-    | '/polls/$award/$category'
-    | '/polls/$award/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -513,7 +441,6 @@ export interface RootRouteChildren {
   StatsRoute: typeof StatsRoute
   TermsRoute: typeof TermsRoute
   ActorTmdbIdRoute: typeof ActorTmdbIdRoute
-  ApiPollsRoute: typeof ApiPollsRoute
   ApiReactionsRoute: typeof ApiReactionsRoute
   ApiTrackRoute: typeof ApiTrackRoute
   ArticleIdRoute: typeof ArticleIdRoute
@@ -522,19 +449,14 @@ export interface RootRouteChildren {
   DigestUnsubscribeRoute: typeof DigestUnsubscribeRoute
   MovieIdRoute: typeof MovieIdRoute
   OttPlatformRoute: typeof OttPlatformRoute
-  PCodeRoute: typeof PCodeRoute
   SeriesIdRoute: typeof SeriesIdRoute
   SitemapsFileRoute: typeof SitemapsFileRoute
-  PollsIndexRoute: typeof PollsIndexRoute
   ApiDigestsConfirmRoute: typeof ApiDigestsConfirmRoute
   ApiDigestsManageRoute: typeof ApiDigestsManageRoute
   ApiDigestsPreferencesRoute: typeof ApiDigestsPreferencesRoute
   ApiDigestsReasonRoute: typeof ApiDigestsReasonRoute
   ApiDigestsSignupRoute: typeof ApiDigestsSignupRoute
   ApiDigestsUnsubscribeRoute: typeof ApiDigestsUnsubscribeRoute
-  OgPollsFileRoute: typeof OgPollsFileRoute
-  PollsAwardCategoryRoute: typeof PollsAwardCategoryRoute
-  PollsAwardIndexRoute: typeof PollsAwardIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -658,13 +580,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ActorTmdbIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/polls': {
-      id: '/api/polls'
-      path: '/api/polls'
-      fullPath: '/api/polls'
-      preLoaderRoute: typeof ApiPollsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/reactions': {
       id: '/api/reactions'
       path: '/api/reactions'
@@ -719,20 +634,6 @@ declare module '@tanstack/react-router' {
       path: '/ott/$platform'
       fullPath: '/ott/$platform'
       preLoaderRoute: typeof OttPlatformRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/p/$code': {
-      id: '/p/$code'
-      path: '/p/$code'
-      fullPath: '/p/$code'
-      preLoaderRoute: typeof PCodeRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/polls/': {
-      id: '/polls/'
-      path: '/polls'
-      fullPath: '/polls/'
-      preLoaderRoute: typeof PollsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/series/$id': {
@@ -791,27 +692,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDigestsUnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/og/polls/$file': {
-      id: '/og/polls/$file'
-      path: '/og/polls/$file'
-      fullPath: '/og/polls/$file'
-      preLoaderRoute: typeof OgPollsFileRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/polls/$award/': {
-      id: '/polls/$award/'
-      path: '/polls/$award'
-      fullPath: '/polls/$award/'
-      preLoaderRoute: typeof PollsAwardIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/polls/$award/$category': {
-      id: '/polls/$award/$category'
-      path: '/polls/$award/$category'
-      fullPath: '/polls/$award/$category'
-      preLoaderRoute: typeof PollsAwardCategoryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -833,7 +713,6 @@ const rootRouteChildren: RootRouteChildren = {
   StatsRoute: StatsRoute,
   TermsRoute: TermsRoute,
   ActorTmdbIdRoute: ActorTmdbIdRoute,
-  ApiPollsRoute: ApiPollsRoute,
   ApiReactionsRoute: ApiReactionsRoute,
   ApiTrackRoute: ApiTrackRoute,
   ArticleIdRoute: ArticleIdRoute,
@@ -842,19 +721,14 @@ const rootRouteChildren: RootRouteChildren = {
   DigestUnsubscribeRoute: DigestUnsubscribeRoute,
   MovieIdRoute: MovieIdRoute,
   OttPlatformRoute: OttPlatformRoute,
-  PCodeRoute: PCodeRoute,
   SeriesIdRoute: SeriesIdRoute,
   SitemapsFileRoute: SitemapsFileRoute,
-  PollsIndexRoute: PollsIndexRoute,
   ApiDigestsConfirmRoute: ApiDigestsConfirmRoute,
   ApiDigestsManageRoute: ApiDigestsManageRoute,
   ApiDigestsPreferencesRoute: ApiDigestsPreferencesRoute,
   ApiDigestsReasonRoute: ApiDigestsReasonRoute,
   ApiDigestsSignupRoute: ApiDigestsSignupRoute,
   ApiDigestsUnsubscribeRoute: ApiDigestsUnsubscribeRoute,
-  OgPollsFileRoute: OgPollsFileRoute,
-  PollsAwardCategoryRoute: PollsAwardCategoryRoute,
-  PollsAwardIndexRoute: PollsAwardIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

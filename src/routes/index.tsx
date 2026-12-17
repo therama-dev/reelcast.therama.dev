@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { HomepageSections } from "@/components/HomepageSections";
-import { AwardsBanner } from "@/components/polls/AwardsBanner";
 import { homepageQuery } from "@/lib/homepage.functions";
 import { NewsCard } from "@/components/NewsCard";
 import { NewsTileFeed } from "@/components/NewsTileFeed";
@@ -147,7 +146,6 @@ function ArticlesPage() {
   return (
     <>
       {view === "tile" && !topic ? <ManagedHomepage /> : <LegacyArticlesPage view={view} topic={topic} />}
-      <AwardsBanner />
     </>
   );
 }
