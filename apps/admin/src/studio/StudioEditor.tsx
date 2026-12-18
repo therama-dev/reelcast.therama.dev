@@ -1,3 +1,4 @@
+import { StudioPage } from "./StudioPage";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -92,9 +93,11 @@ export function StudioEditor() {
 
   if (project.error)
     return (
-      <p role="alert" className="text-destructive">
-        {project.error.message}
-      </p>
+      <StudioPage>
+        <p role="alert" className="text-destructive">
+          {project.error.message}
+        </p>
+      </StudioPage>
     );
   if (!saved || !settings) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const dirty =
@@ -114,7 +117,7 @@ export function StudioEditor() {
     setNotice("Settings reset to the current defaults. Save to keep them.");
   }
   return (
-    <div className="grid gap-6">
+    <StudioPage>
       <div>
         <button
           type="button"
@@ -248,6 +251,6 @@ export function StudioEditor() {
           )}
         </aside>
       </div>
-    </div>
+    </StudioPage>
   );
 }

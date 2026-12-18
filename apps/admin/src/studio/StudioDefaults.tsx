@@ -1,3 +1,4 @@
+import { StudioPage } from "./StudioPage";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -28,14 +29,16 @@ export function StudioDefaults() {
   });
   if (defaults.error)
     return (
-      <p role="alert" className="text-destructive">
-        {defaults.error.message}
-      </p>
+      <StudioPage>
+        <p role="alert" className="text-destructive">
+          {defaults.error.message}
+        </p>
+      </StudioPage>
     );
   if (!current || !settings) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const dirty = JSON.stringify(settings) !== JSON.stringify(current.settings);
   return (
-    <div className="grid gap-6">
+    <StudioPage>
       <div>
         <h1 className="font-display text-3xl font-semibold sm:text-4xl">Studio defaults</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -89,6 +92,6 @@ export function StudioDefaults() {
           )}
         </aside>
       </div>
-    </div>
+    </StudioPage>
   );
 }

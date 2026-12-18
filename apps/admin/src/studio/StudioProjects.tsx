@@ -1,3 +1,4 @@
+import { StudioPage } from "./StudioPage";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
@@ -189,7 +190,7 @@ export function StudioProjects() {
   const list = useQuery(studioProjectsQuery(search, before));
   const navigate = useNavigate();
   return (
-    <div className="grid gap-6">
+    <StudioPage>
       <div>
         <h1 className="font-display text-3xl font-semibold sm:text-4xl">Studio</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -253,6 +254,6 @@ export function StudioProjects() {
           </div>
         )}
       </section>
-    </div>
+    </StudioPage>
   );
 }
