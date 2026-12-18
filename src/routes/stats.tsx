@@ -85,7 +85,9 @@ function PublicStatsPage() {
   const [days, setDays] = useState<AnalyticsDays>("30");
   const { data, isLoading } = useQuery(publicStatsQuery(days));
   const stats = data?.stats ?? null;
-  const now = Date.now();
+  // Use the server response timestamp for relative labels. Calling Date.now() during
+  // render can make SSR and the first client render disagree around an `ago` boundary.
+  const now = data?.fetchedAt ? Date.parse(data.fetchedAt) : 0;
   const windowLabel = days === "all" ? "all time" : `last ${days} days`;
 
   const topPlatforms = stats?.ottReleases.byPlatform.slice(0, 10) ?? [];
