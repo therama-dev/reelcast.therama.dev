@@ -295,13 +295,19 @@ const studioDefaults = createRoute({
   component: lazyRouteComponent(() => import("./studio/StudioDefaults"), "StudioDefaults"),
 });
 
+const studioVideos = createRoute({
+  getParentRoute: () => v2,
+  path: "studio/videos",
+  component: lazyRouteComponent(() => import("./studio/StudioVideos"), "StudioVideos"),
+});
+
 const studioEditor = createRoute({
   getParentRoute: () => v2,
   path: "studio/$id",
   component: lazyRouteComponent(() => import("./studio/StudioEditor"), "StudioEditor"),
 });
 
-const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, studioProjects, studioDefaults, studioEditor, connectivity, deliveryRoute, featured, autoPost, publishing, originalsRoute, articleImports, videos, studio, homepage, audienceRoute, contentRoute, socialRoute, socialPerformanceRoute, digestSubscribers, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit, apiInsights, dbInsights, redisInsights, qualityHub, investigationList, investigationDetail, qualityTicket, knowledgeBase, qualitySettings, subscriptions])]);
+const routeTree = root.addChildren([currentLanding, legacyRoute, v2.addChildren([overview, studioProjects, studioDefaults, studioVideos, studioEditor, connectivity, deliveryRoute, featured, autoPost, publishing, originalsRoute, articleImports, videos, studio, homepage, audienceRoute, contentRoute, socialRoute, socialPerformanceRoute, digestSubscribers, operationsRoute, incidents, runRoute, rssSourcesRoute, rssFeedRoute, aiReliabilityRoute, aiIssuesRoute, tmdbMatchingRoute, tmdbReviewRoute, actorReviewRoute, actorDetailRoute, catalogCoverageRoute, catalogTitleRoute, diagnostics, adminAudit, apiInsights, dbInsights, redisInsights, qualityHub, investigationList, investigationDetail, qualityTicket, knowledgeBase, qualitySettings, subscriptions])]);
 
 export function createAdminRouter(history?: RouterHistory) {
   return createRouter({ routeTree, ...(history && { history }), scrollRestoration: true });

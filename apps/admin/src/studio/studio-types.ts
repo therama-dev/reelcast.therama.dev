@@ -175,3 +175,20 @@ export type StudioTagCandidate = {
   year: string | null;
   note: string | null;
 };
+
+export type StudioVideo = {
+  id: string;
+  renderId: string;
+  projectId: string;
+  title: string;
+  role: "master" | "derivative";
+  preset: string | null;
+  orientation: Orientation;
+  width: number;
+  height: number;
+  durationMs: number;
+  bytes: number;
+  path: string;
+  verifiedAt: string;
+  articles: { articleId: string; source: "creation" | "admin" }[];
+};

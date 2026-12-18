@@ -126,6 +126,10 @@ it("shows a Studio menu group with Projects and Defaults, next to the untouched 
     "page",
   );
   expect(within(nav).getByRole("link", { name: "Defaults" })).toBeVisible();
+  expect(within(nav).getByRole("link", { name: "Saved videos" })).toHaveAttribute(
+    "href",
+    "/v2/studio/videos",
+  );
   expect(within(nav).getByRole("link", { name: "Video Studio" })).toHaveAttribute(
     "href",
     "/v2/editorial/studio",
@@ -799,4 +803,64 @@ it("adds a typed tag when the admin presses Enter", async () => {
   fireEvent.submit(box.closest("form")!);
   await waitFor(() => expect(added).toEqual({ kind: "keyword", label: "Doomsday" }));
   expect((box as HTMLInputElement).value).toBe("");
+});
+
+it("lists the saved videos with their platform, size and link to the project", async () => {
+  const video = {
+    id: "40000000-0000-4000-8000-000000000001",
+    renderId: "30000000-0000-4000-8000-0000000000aa",
+    projectId: id,
+    title: "Doomsday pre-sales",
+    role: "derivative",
+    preset: "youtube-shorts",
+    orientation: "vertical",
+    width: 1080,
+    height: 1920,
+    durationMs: 15200,
+    bytes: 3_145_728,
+    path: "ReelCast/Studio/Videos/p/r/variants/youtube-shorts-abcd1234/video.mp4",
+    verifiedAt: "2026-12-18T09:00:00Z",
+    articles: [{ articleId: "50000000-0000-4000-8000-000000000001", source: "admin" }],
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path === "/api/session") return Response.json(session);
+      if (path === base + "/config")
+        return Response.json({
+          data: {
+            ...config,
+            presets: [
+              { key: "youtube-shorts", label: "YouTube Shorts", width: 1080, height: 1920 },
+            ],
+          },
+        });
+      if (path === base + "/videos") return Response.json({ data: [video] });
+      throw new Error("Unexpected API path " + path);
+    }),
+  );
+  renderAdmin("/v2/studio/videos");
+  expect(await screen.findByRole("heading", { name: "Studio videos" })).toBeVisible();
+  expect(await screen.findByText("Doomsday pre-sales")).toBeVisible();
+  expect(screen.getByText(/YouTube Shorts · 1080×1920 · 15\.2 s · 3\.0 MB/)).toBeVisible();
+  expect(screen.getByText(/linked to 1 article$/)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Open video" })).toHaveAttribute(
+    "href",
+    `/api/v2/studio/projects/${id}/renders/${video.renderId}/video`,
+  );
+  expect(screen.getByRole("button", { name: "Open project" })).toBeVisible();
+});
+
+it("explains the empty list of saved videos", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path === "/api/session") return Response.json(session);
+      if (path === base + "/config") return Response.json({ data: config });
+      if (path === base + "/videos") return Response.json({ data: [] });
+      throw new Error("Unexpected API path " + path);
+    }),
+  );
+  renderAdmin("/v2/studio/videos");
+  expect(await screen.findByText(/No saved videos yet/)).toBeVisible();
 });

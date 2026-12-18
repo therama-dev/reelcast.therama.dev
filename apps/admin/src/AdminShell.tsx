@@ -12,6 +12,7 @@ import {
   ChartNoAxesCombined,
   CircuitBoard,
   Clapperboard,
+  Library,
   Film,
   SlidersHorizontal,
   Database,
@@ -85,6 +86,11 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
   const studioDefaultsLink = (
     <AdminLink to="/v2/studio/defaults" activeOptions={{ exact: true }} className={navLink}>
       <SlidersHorizontal aria-hidden="true" className="size-4" /> Defaults
+    </AdminLink>
+  );
+  const studioVideosLink = (
+    <AdminLink to="/v2/studio/videos" activeOptions={{ exact: true }} className={navLink}>
+      <Library aria-hidden="true" className="size-4" /> Saved videos
     </AdminLink>
   );
   const homepage = (
@@ -254,6 +260,7 @@ function AdminNavigation({ mobile = false }: { mobile?: boolean }) {
       <div className="mt-3">
         <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">Studio</p>
         {mobile ? <SheetClose asChild>{studioProjectsLink}</SheetClose> : studioProjectsLink}
+        {mobile ? <SheetClose asChild>{studioVideosLink}</SheetClose> : studioVideosLink}
         {mobile ? <SheetClose asChild>{studioDefaultsLink}</SheetClose> : studioDefaultsLink}
       </div>
       <div className="mt-3">

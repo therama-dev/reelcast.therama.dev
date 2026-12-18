@@ -5,6 +5,7 @@ import type {
   StudioDefaults,
   StudioMedia,
   StudioProject,
+  StudioVideo,
   StudioRender,
 } from "./studio-types";
 
@@ -35,6 +36,11 @@ export const studioProjectsQuery = (q: string, before?: string) =>
         { signal },
       );
     },
+  });
+export const studioVideosQuery = () =>
+  queryOptions({
+    queryKey: [...studioKey, "videos"],
+    queryFn: ({ signal }) => api<{ data: StudioVideo[] }>(studioBase + "/videos", { signal }),
   });
 export const studioProjectQuery = (id: string) =>
   queryOptions({
