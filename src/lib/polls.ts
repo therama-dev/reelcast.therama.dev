@@ -193,23 +193,28 @@ export function nextUnvoted(award: Award, from: string, ballot: Record<string, s
   return null;
 }
 
-/** Share images, drawn on request from the poll and its posters (see poll-image.server.tsx). */
+/** Share images, drawn by ott-api from the poll and its posters (ott-ingest's src/polls/images/). */
 export type PollImageFormat = "link" | "post" | "story";
 export const POLL_IMAGE_SIZES: Record<PollImageFormat, { width: number; height: number }> = {
   link: { width: 1200, height: 630 },
   post: { width: 1080, height: 1350 },
   story: { width: 1080, height: 1920 },
 };
+export const POLL_IMAGE_BASE = "https://ott-api.therama.dev/api/v1/polls/images";
+/** The image's file name, the same on ott-api as on the old /og/polls/ path. */
+export const pollImageFile = (name: string, format: PollImageFormat = "link", results = false) =>
+  `${name}${results ? "-results" : ""}${format === "link" ? "" : `-${format}`}.jpg`;
 /**
  * `name` is a poll id, an award id, or "index" for the hub. With `results`, a poll's image is a
  * snapshot of the vote as it stands; `version` (the vote count) makes a fresh copy past any cache.
+ * Absolute, because ott-api draws the images whatever hosts this app.
  */
-export const pollImagePath = (
+export const pollImageUrl = (
   name: string,
   format: PollImageFormat = "link",
   results?: { version?: number },
 ) =>
-  `/og/polls/${name}${results ? "-results" : ""}${format === "link" ? "" : `-${format}`}.jpg` +
+  `${POLL_IMAGE_BASE}/${pollImageFile(name, format, !!results)}` +
   (results?.version !== undefined ? `?v=${results.version}` : "");
 
 const count = z.number().int().nonnegative();

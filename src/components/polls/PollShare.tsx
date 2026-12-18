@@ -3,7 +3,7 @@ import { Check, Copy, Download, ImageIcon, Share2 } from "lucide-react";
 import BrandIcon from "@/components/BrandIcon";
 import { buildShareLinks } from "@/components/ArticleShareMenu";
 import { Button } from "@/components/ui/button";
-import { pollImagePath, type PollImageFormat } from "@/lib/polls";
+import { pollImageUrl, type PollImageFormat } from "@/lib/polls";
 import { absoluteUrl } from "@/lib/seo";
 
 /** Link sharing for a poll, an award or the hub: system share sheet, social links, copy link. */
@@ -92,7 +92,7 @@ export function PollImageShare({
     setBusy(format);
     setError(null);
     try {
-      const response = await fetch(pollImagePath(name, format));
+      const response = await fetch(pollImageUrl(name, format));
       if (!response.ok) throw new Error("image");
       const blob = await response.blob();
       const fileName = `reelcast-${name}-poll-${format}.jpg`;
@@ -120,7 +120,7 @@ export function PollImageShare({
     <section aria-label="Share as an image" className="mt-6 rounded-xl border bg-card p-3 sm:p-4">
       <div className="flex gap-4">
         <img
-          src={pollImagePath(name, "post")}
+          src={pollImageUrl(name, "post")}
           alt={alt}
           width={1080}
           height={1350}
@@ -191,7 +191,7 @@ export function PollResultsShare({
     setBusy(format);
     setNote(null);
     try {
-      const response = await fetch(pollImagePath(pollId, format, { version: total }));
+      const response = await fetch(pollImageUrl(pollId, format, { version: total }));
       if (!response.ok) throw new Error("image");
       const blob = await response.blob();
       const file = new File([blob], `reelcast-${pollId}-results.jpg`, { type: "image/jpeg" });
@@ -218,7 +218,7 @@ export function PollResultsShare({
     <section aria-label="Share the results" className="mt-6 rounded-xl border bg-card p-3 sm:p-4">
       <div className="flex gap-4">
         <img
-          src={pollImagePath(pollId, "post", { version: total })}
+          src={pollImageUrl(pollId, "post", { version: total })}
           alt={`${question} How Reelcast readers are voting so far`}
           width={1080}
           height={1350}

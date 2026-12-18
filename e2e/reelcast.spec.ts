@@ -434,58 +434,24 @@ test.describe("awards polls", () => {
   });
 });
 
-// The poll share images the social posts and link previews use: exact sizes, so no platform crops or refuses them.
+// The poll share images are drawn by ott-api (tested there). Old links on this site redirect to them.
 test.describe("poll share images", () => {
-  // Width and height from a JPEG's frame header (SOF0 or SOF1: baseline, which Instagram needs).
-  const jpegSize = (bytes: Buffer) => {
-    let i = 2;
-    while (i + 9 < bytes.length && bytes[i] === 0xff) {
-      const marker = bytes[i + 1]!;
-      if (marker === 0xc0 || marker === 0xc1) {
-        return {
-          width: bytes.readUInt16BE(i + 7),
-          height: bytes.readUInt16BE(i + 5),
-          baseline: true,
-        };
-      }
-      if (marker >= 0xc2 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
-        return { width: 0, height: 0, baseline: false };
-      }
-      i += 2 + bytes.readUInt16BE(i + 2);
-    }
-    return null;
-  };
   const poll = "oscars99-animated-short-film";
 
-  for (const [suffix, width, height] of [
-    ["", 1200, 630],
-    ["-post", 1080, 1350],
-    ["-story", 1080, 1920],
-    ["-results-post", 1080, 1350],
-    ["-results-story", 1080, 1920],
-  ] as const) {
-    test(`${poll}${suffix}.jpg is a ${width} by ${height} baseline JPEG`, async ({ request }) => {
-      const res = await request.get(`/og/polls/${poll}${suffix}.jpg`);
-      expect(res.status()).toBe(200);
-      expect(res.headers()["content-type"]).toBe("image/jpeg");
-      const bytes = await res.body();
-      expect(bytes.length).toBeLessThan(900_000);
-      expect(jpegSize(bytes)).toEqual({ width, height, baseline: true });
-    });
-  }
-
-  test("a ballot image is cached for a day and a results image for five minutes", async ({
-    request,
-  }) => {
-    const ballot = await request.get(`/og/polls/${poll}-post.jpg`);
-    // Ten minutes instead when a poster could not be loaded, so the image is drawn again soon.
-    expect(ballot.headers()["cache-control"]).toMatch(/s-maxage=(86400|600)\b/);
-    const results = await request.get(`/og/polls/${poll}-results-post.jpg`);
-    expect(results.headers()["cache-control"]).toContain("s-maxage=300");
+  test("old /og/polls links redirect to ott-api with their query", async ({ request }) => {
+    const res = await request.get(`/og/polls/${poll}-results-post.jpg?v=7`, { maxRedirects: 0 });
+    expect(res.status()).toBe(301);
+    expect(res.headers()["location"]).toBe(
+      `https://ott-api.therama.dev/api/v1/polls/images/${poll}-results-post.jpg?v=7`,
+    );
+    expect((await request.get(`/og/polls/${poll}.png`, { maxRedirects: 0 })).status()).toBe(404);
   });
 
-  test("an unknown poll or name has no image", async ({ request }) => {
-    expect((await request.get("/og/polls/not-a-poll-post.jpg")).status()).toBe(404);
-    expect((await request.get("/og/polls/oscars99-animated-short-film.png")).status()).toBe(404);
+  test("poll pages point their preview image at ott-api", async ({ page }) => {
+    await page.goto("/polls");
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+      "content",
+      "https://ott-api.therama.dev/api/v1/polls/images/index.jpg",
+    );
   });
 });

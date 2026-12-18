@@ -12,7 +12,8 @@ import {
   nextUnvoted,
   percent,
   pollCatalogData,
-  pollImagePath,
+  POLL_IMAGE_BASE,
+  pollImageUrl,
   pollPath,
   shortCode,
   shortPath,
@@ -56,15 +57,17 @@ describe("awards poll catalog", () => {
     expect(catalog.getPollByCode("zzzzz")).toBeNull();
   });
 
-  it("builds paths and share image names", () => {
+  it("builds paths and share image addresses", () => {
     const sound = catalog.getAwardPoll("oscars", "sound")!;
     expect(pollPath(sound)).toBe("/polls/oscars/sound");
-    expect(pollImagePath(sound.id)).toBe("/og/polls/oscars99-sound.jpg");
-    expect(pollImagePath("golden-globes", "post")).toBe("/og/polls/golden-globes-post.jpg");
-    expect(pollImagePath("index", "story")).toBe("/og/polls/index-story.jpg");
-    expect(pollImagePath(sound.id, "link", {})).toBe("/og/polls/oscars99-sound-results.jpg");
-    expect(pollImagePath(sound.id, "story", { version: 12 })).toBe(
-      "/og/polls/oscars99-sound-results-story.jpg?v=12",
+    const base = "https://ott-api.therama.dev/api/v1/polls/images";
+    expect(POLL_IMAGE_BASE).toBe(base);
+    expect(pollImageUrl(sound.id)).toBe(`${base}/oscars99-sound.jpg`);
+    expect(pollImageUrl("golden-globes", "post")).toBe(`${base}/golden-globes-post.jpg`);
+    expect(pollImageUrl("index", "story")).toBe(`${base}/index-story.jpg`);
+    expect(pollImageUrl(sound.id, "link", {})).toBe(`${base}/oscars99-sound-results.jpg`);
+    expect(pollImageUrl(sound.id, "story", { version: 12 })).toBe(
+      `${base}/oscars99-sound-results-story.jpg?v=12`,
     );
   });
 
@@ -144,5 +147,18 @@ describe("awards banner show limit", () => {
   it("reads its cookie among others", () => {
     expect(readBannerCookie("a=1; rc_awards_banner=2; b=3")).toBe("2");
     expect(readBannerCookie("a=1")).toBeUndefined();
+  });
+});
+
+describe("old poll image links", () => {
+  it("redirect to ott-api and keep the query string", async () => {
+    const { pollImageRedirect } = await import("@/lib/poll-image-redirect");
+    const moved = pollImageRedirect("oscars99-sound-results-story.jpg", "?v=12");
+    expect(moved.status).toBe(301);
+    expect(moved.headers.get("location")).toBe(
+      "https://ott-api.therama.dev/api/v1/polls/images/oscars99-sound-results-story.jpg?v=12",
+    );
+    expect(pollImageRedirect("../etc.jpg").status).toBe(404);
+    expect(pollImageRedirect("index.png").status).toBe(404);
   });
 });
