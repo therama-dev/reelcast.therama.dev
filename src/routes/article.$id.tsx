@@ -346,7 +346,7 @@ function PublishedTime({ value }: { value: string }) {
   if (!isValid(date)) return null;
   return (
     <time dateTime={value} title={format(date, "d MMM yyyy, h:mm a")}>
-      {formatDistanceToNowStrict(date, { addSuffix: true })}
+      <span suppressHydrationWarning>{formatDistanceToNowStrict(date, { addSuffix: true })}</span>
     </time>
   );
 }
