@@ -3,7 +3,13 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { createAdminRouter } from "../router";
-import type { StudioConfig, StudioMedia, StudioProject, StudioSettings } from "./studio-types";
+import type {
+  StudioConfig,
+  StudioMedia,
+  StudioProject,
+  StudioRender,
+  StudioSettings,
+} from "./studio-types";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -130,6 +136,7 @@ it("creates a landscape project from typed text and opens its editor", async () 
     if (path.startsWith(base + "/projects?") || path === base + "/projects")
       return Response.json({ data: [], page: { nextBefore: null } });
     if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
+    if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
     if (path === `${base}/projects/${id}`) return Response.json({ data: project });
     if (path === base + "/config") return Response.json({ data: config });
     if (path === base + "/defaults")
@@ -178,6 +185,7 @@ it("saves editor changes with the revision, and on a stale revision offers a rel
         return Response.json({ data: { ...project, revision: 2, title: String(saved?.title) } });
       }
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}`) return Response.json({ data: project });
       throw new Error("Unexpected API path " + path);
     }),
@@ -291,6 +299,7 @@ it("lists media in order with a total, uploads raw files with the CSRF token, an
         return Response.json({ data: items });
       }
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: items });
+      if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}`) return Response.json({ data: project });
       throw new Error("Unexpected API path " + path);
     }),
@@ -333,6 +342,7 @@ it("refuses an oversize clip before sending it and shows the plain reason from t
         );
       }
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}`) return Response.json({ data: project });
       throw new Error("Unexpected API path " + path);
     }),
@@ -350,4 +360,118 @@ it("refuses an oversize clip before sending it and shows the plain reason from t
   const long = new File([new Uint8Array(4)], "long.mp4", { type: "video/mp4" });
   fireEvent.change(screen.getByLabelText("Choose clips"), { target: { files: [long] } });
   expect(await screen.findByText("That clip is 130 seconds. The limit is 120.")).toBeVisible();
+});
+
+it("starts a master render, shows its progress, then plays the verified video", async () => {
+  let renders: StudioRender[] = [];
+  let started: Record<string, unknown> | undefined;
+  const render = (extra: Partial<StudioRender>): StudioRender => ({
+    id: String((started as { requestId?: string })?.requestId ?? "x"),
+    projectId: id,
+    kind: "master",
+    preset: null,
+    status: "queued",
+    stage: "compose",
+    lastError: null,
+    artifact: null,
+    timings: null,
+    archiveStatus: "pending",
+    videoId: null,
+    videoPath: null,
+    createdBy: "admin",
+    createdAt: "2026-12-18T09:00:00Z",
+    finishedAt: null,
+    ...extra,
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, request?: RequestInit) => {
+      if (path === "/api/session") return Response.json(session);
+      if (path === base + "/config") return Response.json({ data: config });
+      if (path === base + "/defaults")
+        return Response.json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
+      if (path === `${base}/projects/${id}/renders` && request?.method === "POST") {
+        started = JSON.parse(String(request.body));
+        renders = [render({})];
+        return Response.json({ data: renders[0] }, { status: 202 });
+      }
+      if (path === `${base}/projects/${id}/renders`) return Response.json({ data: renders });
+      if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}`) return Response.json({ data: project });
+      throw new Error("Unexpected API path " + path);
+    }),
+  );
+  renderAdmin("/v2/studio/" + id);
+  expect(await screen.findByText("No videos yet.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Render the 1920×1080 master/ }));
+  expect(await screen.findByText(/Waiting for the renderer/)).toBeVisible();
+  expect(started).toMatchObject({ kind: "master" });
+  expect(screen.getByRole("button", { name: /Render the 1920×1080 master/ })).toBeDisabled();
+
+  renders = [
+    render({
+      status: "completed",
+      stage: "archive",
+      archiveStatus: "verified",
+      videoPath: "ReelCast/Studio/Videos/p/r/video.mp4",
+      artifact: {
+        duration: 17,
+        width: 1920,
+        height: 1080,
+        bytes: 4_900_000,
+        sha256: "a".repeat(64),
+      },
+    }),
+  ];
+  await waitFor(() => expect(screen.getByRole("button", { name: "Play" })).toBeVisible(), {
+    timeout: 4000,
+  });
+  expect(screen.getByText(/1920×1080 · 17\.0 s · 4\.7 MB/)).toBeVisible();
+  expect(
+    screen.getByText(/Saved in Nextcloud: ReelCast\/Studio\/Videos\/p\/r\/video\.mp4/),
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Play" }));
+  expect(document.querySelector("video")?.getAttribute("src")).toBe(
+    `/api/v2/studio/projects/${id}/renders/${renders[0].id}/video`,
+  );
+});
+
+it("shows why a render failed in plain words and lets the admin start again", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path === "/api/session") return Response.json(session);
+      if (path === base + "/config") return Response.json({ data: config });
+      if (path === base + "/defaults")
+        return Response.json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
+      if (path === `${base}/projects/${id}/renders`)
+        return Response.json({
+          data: [
+            {
+              id: "30000000-0000-4000-8000-000000000001",
+              projectId: id,
+              kind: "master",
+              preset: null,
+              status: "failed",
+              stage: "validation",
+              lastError: "The finished video did not pass validation, so it was not saved.",
+              artifact: null,
+              timings: null,
+              archiveStatus: "failed",
+              videoId: null,
+              videoPath: null,
+              createdBy: "admin",
+              createdAt: "2026-12-18T09:00:00Z",
+              finishedAt: "2026-12-18T09:01:00Z",
+            },
+          ],
+        });
+      if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}`) return Response.json({ data: project });
+      throw new Error("Unexpected API path " + path);
+    }),
+  );
+  renderAdmin("/v2/studio/" + id);
+  expect(await screen.findByText(/did not pass validation, so it was not saved/)).toBeVisible();
+  expect(screen.getByRole("button", { name: /Render the 1920×1080 master/ })).toBeEnabled();
 });

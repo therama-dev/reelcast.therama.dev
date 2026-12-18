@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAdminSession } from "../AdminSession";
 import { StudioMediaPanel } from "./StudioMedia";
+import { StudioRenders } from "./StudioRenders";
 import { StudioPreview } from "./StudioPreview";
 import { StudioSettingsForm } from "./StudioSettingsForm";
 import {
@@ -169,6 +170,7 @@ export function StudioEditor() {
             config={config.data?.data}
             locked={busy}
           />
+          <StudioRenders projectId={id} orientation={orientation} />
           <StudioSettingsForm
             settings={settings}
             onChange={setSettings}

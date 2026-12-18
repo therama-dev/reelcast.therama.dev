@@ -119,3 +119,26 @@ export type StudioMedia = {
   hasThumb: boolean;
 };
 export type StudioAsset = { id: string; width: number; height: number; bytes: number };
+export type StudioRender = {
+  id: string;
+  projectId: string;
+  kind: "narration" | "draft" | "master" | "derivative";
+  preset: string | null;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  stage: "narration" | "compose" | "encode" | "validation" | "archive";
+  lastError: string | null;
+  artifact: {
+    duration: number;
+    width: number;
+    height: number;
+    bytes: number;
+    sha256: string;
+  } | null;
+  timings: Record<string, number> | null;
+  archiveStatus: "pending" | "verified" | "failed";
+  videoId: string | null;
+  videoPath: string | null;
+  createdBy: string;
+  createdAt: string;
+  finishedAt: string | null;
+};

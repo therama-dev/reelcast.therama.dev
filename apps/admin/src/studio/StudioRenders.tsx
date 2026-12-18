@@ -1,0 +1,156 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { useAdminSession } from "../AdminSession";
+import { renderVideoUrl, studioRendersQuery, studioWrite } from "./studio-queries";
+import type { StudioRender } from "./studio-types";
+
+const stageLabel: Record<StudioRender["stage"], string> = {
+  narration: "Making the voice",
+  compose: "Preparing pictures and clips",
+  encode: "Encoding the video",
+  validation: "Checking the video",
+  archive: "Saving to storage",
+};
+const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(1) + " MB";
+
+function status(render: StudioRender) {
+  if (render.status === "queued") return "Waiting for the renderer";
+  if (render.status === "running") return stageLabel[render.stage];
+  if (render.status === "completed") return "Ready";
+  if (render.status === "cancelled") return "Cancelled";
+  return "Failed";
+}
+
+export function StudioRenders({
+  projectId,
+  orientation,
+}: {
+  projectId: string;
+  orientation: "landscape" | "vertical";
+}) {
+  const { csrf } = useAdminSession();
+  const cache = useQueryClient();
+  const renders = useQuery(studioRendersQuery(projectId));
+  const [error, setError] = useState<string>();
+  const [playing, setPlaying] = useState<string>();
+  const items = renders.data?.data ?? [];
+  const refresh = () =>
+    cache.invalidateQueries({ queryKey: studioRendersQuery(projectId).queryKey });
+  const start = useMutation({
+    mutationFn: (kind: "draft" | "master") =>
+      studioWrite(csrf, "POST", `/projects/${projectId}/renders`, {
+        requestId: crypto.randomUUID(),
+        kind,
+      }),
+    onMutate: () => setError(undefined),
+    onSuccess: () => void refresh(),
+    onError: (e) => setError(e instanceof Error ? e.message : "The render could not be started."),
+  });
+  const cancel = useMutation({
+    mutationFn: (id: string) =>
+      studioWrite(csrf, "POST", `/projects/${projectId}/renders/${id}/cancel`),
+    onSuccess: () => void refresh(),
+    onError: (e) => setError(e instanceof Error ? e.message : "That could not be cancelled."),
+  });
+  const active = (kind: string) =>
+    items.some((r) => r.kind === kind && (r.status === "queued" || r.status === "running"));
+  const shown = items.find((r) => r.id === playing);
+
+  return (
+    <section className="grid gap-3" aria-labelledby="studio-renders-heading">
+      <h2 id="studio-renders-heading" className="text-lg font-semibold">
+        Videos
+      </h2>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          disabled={start.isPending || active("draft")}
+          onClick={() => start.mutate("draft")}
+        >
+          Render a preview
+        </Button>
+        <Button
+          disabled={start.isPending || active("master")}
+          onClick={() => start.mutate("master")}
+        >
+          Render the {orientation === "landscape" ? "1920×1080" : "1080×1920"} master
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        A preview is half size and quick. The master is checked and saved to Nextcloud. Nothing is
+        published from here. Render from the saved version, so save your changes first.
+      </p>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      {shown && (
+        <video
+          key={shown.id}
+          controls
+          autoPlay
+          className="max-h-[70vh] w-full rounded-md bg-black"
+          src={renderVideoUrl(projectId, shown.id)}
+        />
+      )}
+      <ul className="grid gap-2">
+        {items.map((render) => (
+          <li
+            key={render.id}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2 text-sm"
+          >
+            <div className="grid gap-0.5">
+              <span className="font-medium">
+                {render.kind === "master"
+                  ? "Master"
+                  : render.kind === "draft"
+                    ? "Preview"
+                    : render.kind}
+                {render.artifact
+                  ? ` · ${render.artifact.width}×${render.artifact.height} · ${render.artifact.duration.toFixed(1)} s · ${mb(render.artifact.bytes)}`
+                  : ""}
+              </span>
+              <span
+                className={
+                  render.status === "failed" ? "text-destructive" : "text-muted-foreground"
+                }
+              >
+                {status(render)}
+                {render.status === "failed" && render.lastError ? `: ${render.lastError}` : ""}
+                {" · "}
+                {new Date(render.createdAt).toLocaleString()}
+              </span>
+              {render.status === "completed" && render.kind === "master" && render.videoPath && (
+                <span className="break-all text-xs text-muted-foreground">
+                  Saved in Nextcloud: {render.videoPath}
+                </span>
+              )}
+            </div>
+            <div className="flex gap-2">
+              {render.status === "completed" && (
+                <Button size="sm" variant="outline" onClick={() => setPlaying(render.id)}>
+                  Play
+                </Button>
+              )}
+              {render.status === "queued" && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={cancel.isPending}
+                  onClick={() => cancel.mutate(render.id)}
+                >
+                  Cancel
+                </Button>
+              )}
+            </div>
+          </li>
+        ))}
+        {!renders.isPending && items.length === 0 && (
+          <li className="text-sm text-muted-foreground">No videos yet.</li>
+        )}
+      </ul>
+    </section>
+  );
+}

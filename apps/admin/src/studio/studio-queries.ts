@@ -1,6 +1,12 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "../queries";
-import type { StudioConfig, StudioDefaults, StudioMedia, StudioProject } from "./studio-types";
+import type {
+  StudioConfig,
+  StudioDefaults,
+  StudioMedia,
+  StudioProject,
+  StudioRender,
+} from "./studio-types";
 
 export const studioBase = "v2/studio";
 export const studioKey = ["admin", "studio"] as const;
@@ -43,6 +49,19 @@ export const studioMediaQuery = (id: string) =>
     queryFn: ({ signal }) =>
       api<{ data: StudioMedia[] }>(`${studioBase}/projects/${id}/media`, { signal }),
   });
+export const studioRendersQuery = (id: string) =>
+  queryOptions({
+    queryKey: [...studioKey, "renders", id],
+    queryFn: ({ signal }) =>
+      api<{ data: StudioRender[] }>(`${studioBase}/projects/${id}/renders`, { signal }),
+    // Poll while anything is waiting or running; stop once everything has settled.
+    refetchInterval: (query) =>
+      query.state.data?.data.some((r) => r.status === "queued" || r.status === "running")
+        ? 2000
+        : false,
+  });
+export const renderVideoUrl = (projectId: string, renderId: string) =>
+  `/api/${studioBase}/projects/${projectId}/renders/${renderId}/video`;
 export const mediaUrl = (projectId: string, mediaId: string, file: "content" | "thumb") =>
   `/api/${studioBase}/projects/${projectId}/media/${mediaId}/${file}`;
 export const assetUrl = (assetId: string) => `/api/${studioBase}/assets/${assetId}/content`;
