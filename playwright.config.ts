@@ -14,7 +14,7 @@ export default defineConfig({
   projects: ["reelcast", "admin"].flatMap((app, i) =>
     ["desktop", "mobile"].map((size) => ({
       name: app + "-" + size,
-      testMatch: app + ".spec.ts",
+      testMatch: app === "admin" ? ["admin.spec.ts", "studio.spec.ts"] : app + ".spec.ts",
       use: {
         baseURL: "http://127.0.0.1:" + (4183 + i),
         viewport: size === "desktop" ? { width: 1440, height: 900 } : { width: 390, height: 844 },

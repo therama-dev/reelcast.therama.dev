@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 const paths = [
   "/v2",
+  "/v2/studio",
+  "/v2/studio/defaults",
   "/v2/editorial/publishing",
   "/v2/editorial/originals",
   "/v2/editorial/imports",
