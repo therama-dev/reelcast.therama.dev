@@ -704,7 +704,19 @@ it("offers other formats on a verified master and asks for the chosen one", asyn
         asked = JSON.parse(String(request?.body));
         return Response.json({ data: { id: "x" } }, { status: 202 });
       }
-      if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [master] });
+      if (path === `${base}/projects/${id}/renders`)
+        return Response.json({
+          data: [
+            {
+              ...master,
+              id: "30000000-0000-4000-8000-0000000000ab",
+              kind: "derivative",
+              preset: "youtube-shorts",
+              artifact: { ...master.artifact, width: 1080, height: 1920 },
+            },
+            master,
+          ],
+        });
       if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
@@ -713,6 +725,7 @@ it("offers other formats on a verified master and asks for the chosen one", asyn
     }),
   );
   renderAdmin("/v2/studio/" + id);
+  expect(await screen.findByText(/YouTube Shorts · 1080×1920/)).toBeVisible();
   fireEvent.click(await screen.findByRole("button", { name: "YouTube Shorts" }));
   await waitFor(() => expect(asked).toMatchObject({ preset: "youtube-shorts" }));
 });

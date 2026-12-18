@@ -126,7 +126,9 @@ export function StudioRenders({
           >
             <div className="grid gap-0.5">
               <span className="font-medium">
-                {renderLabel(render.kind)}
+                {render.kind === "derivative" && render.preset
+                  ? (presets.find((p) => p.key === render.preset)?.label ?? render.preset)
+                  : renderLabel(render.kind)}
                 {render.artifact
                   ? render.kind === "narration"
                     ? ` · ${render.artifact.duration.toFixed(1)} s · audio only`
