@@ -246,9 +246,6 @@ export function StudioEditor() {
               )}
             </div>
           )}
-          <p className="text-xs text-muted-foreground">
-            Script, narration and rendering arrive in the next Studio phases.
-          </p>
         </aside>
       </div>
     </div>

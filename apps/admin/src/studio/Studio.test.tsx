@@ -359,6 +359,7 @@ it("says pictures are timed to the narration instead of showing a total of 0.0 s
   );
   renderAdmin("/v2/studio/" + id);
   expect(await screen.findByText(/2 of 40 items · timed to the narration/)).toBeVisible();
+  expect(screen.queryByText(/arrive in the next Studio phases/)).toBeNull();
   expect(screen.queryByText(/0\.0 s/)).toBeNull();
   expect(screen.getAllByText("Timed to the narration")).toHaveLength(2);
 });
