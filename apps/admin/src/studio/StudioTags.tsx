@@ -84,22 +84,29 @@ export function StudioTagsPanel({ projectId, locked }: { projectId: string; lock
           {error}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy && q.trim().length >= 2 && !search.isPending) search.mutate();
+        }}
+      >
         <Input
           className="max-w-xs"
+          aria-label="Search TMDB"
           placeholder="Search TMDB for a film, show or person"
           value={q}
           disabled={busy}
           onChange={(e) => setQ(e.currentTarget.value)}
         />
         <Button
+          type="submit"
           variant="outline"
           disabled={busy || q.trim().length < 2 || search.isPending}
-          onClick={() => search.mutate()}
         >
           Search
         </Button>
-      </div>
+      </form>
       {found && (
         <ul className="grid gap-1">
           {found.length === 0 && <li className="text-sm text-muted-foreground">Nothing found.</li>}
@@ -128,26 +135,28 @@ export function StudioTagsPanel({ projectId, locked }: { projectId: string; lock
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap gap-2">
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (busy || !typed.trim()) return;
+          add.mutate({ kind: "keyword", label: typed.trim() });
+          setTyped("");
+        }}
+      >
         <Input
           className="max-w-xs"
+          aria-label="Your own tag"
           placeholder="Or type your own tag"
           value={typed}
           maxLength={120}
           disabled={busy}
           onChange={(e) => setTyped(e.currentTarget.value)}
         />
-        <Button
-          variant="outline"
-          disabled={busy || !typed.trim()}
-          onClick={() => {
-            add.mutate({ kind: "keyword", label: typed.trim() });
-            setTyped("");
-          }}
-        >
+        <Button type="submit" variant="outline" disabled={busy || !typed.trim()}>
           Add my tag
         </Button>
-      </div>
+      </form>
     </section>
   );
 }

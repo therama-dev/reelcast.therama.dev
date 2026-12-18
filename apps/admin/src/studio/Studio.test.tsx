@@ -766,3 +766,32 @@ it("searches TMDB for names only and adds the confirmed match as a tag", async (
   await waitFor(() => expect(added).toEqual({ kind: "movie", label: "Doomsday", tmdbId: 7 }));
   expect(await screen.findByLabelText("Remove tag Doomsday")).toBeVisible();
 });
+
+it("adds a typed tag when the admin presses Enter", async () => {
+  let added: Record<string, unknown> | undefined;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, request?: RequestInit) => {
+      if (path === "/api/session") return Response.json(session);
+      if (path === base + "/config") return Response.json({ data: config });
+      if (path === base + "/defaults")
+        return Response.json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
+      if (path === `${base}/projects/${id}/tags` && request?.method === "POST") {
+        added = JSON.parse(String(request.body));
+        return Response.json({ data: [{ kind: "keyword", label: "Doomsday", source: "admin" }] });
+      }
+      if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
+      if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}`) return Response.json({ data: project });
+      throw new Error("Unexpected API path " + path);
+    }),
+  );
+  renderAdmin("/v2/studio/" + id);
+  const box = await screen.findByLabelText("Your own tag");
+  fireEvent.change(box, { target: { value: "Doomsday" } });
+  fireEvent.submit(box.closest("form")!);
+  await waitFor(() => expect(added).toEqual({ kind: "keyword", label: "Doomsday" }));
+  expect((box as HTMLInputElement).value).toBe("");
+});
