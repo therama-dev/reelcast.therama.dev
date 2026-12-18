@@ -101,13 +101,15 @@ apps/admin/             operations dashboard: its own Vite app, Dockerfile and n
 
 ## Deployment
 
-The public site is hosted on **Vercel**. Pushing to `master` triggers the production build. The admin
-dashboard is not deployed to Vercel. It is built into a container image from `apps/admin/Dockerfile`, and
+The public site is moving to a **Cloudflare Worker** for production. Until the domain cutover, it is still served
+by **Vercel**, which also builds previews for branches and pull requests. See
+[docs/cloudflare-deployment.md](docs/cloudflare-deployment.md) for the build, environment variables, pipeline and
+cutover steps. The admin dashboard is not deployed to Vercel or Cloudflare. It is built into a container image from `apps/admin/Dockerfile`, and
 the backend repository's Docker Compose stack runs it as `reelcast-admin`, with `REELCAST_UI_PATH` pointing
 at this checkout.
 
-Do not run `npx nitro deploy` or `npx wrangler deploy` for this app. The Vite config's Cloudflare preset is
-a local fallback only.
+Build for Cloudflare with `NITRO_PRESET=cloudflare-module npm run build`. Do not run `npx nitro deploy`. Run
+`npx wrangler deploy` only in an emergency, and only from `master`.
 
 ## Contributing
 

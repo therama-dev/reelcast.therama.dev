@@ -37,9 +37,13 @@ When you change dependencies, keep `package-lock.json` in step with `npm`, since
 
 ## Deployment (critical)
 
-- Production is **Vercel** (`.vercel/project.json`). Pushing to `master` deploys, or use `vercel --prod`.
-- **Never run `npx nitro deploy` or `npx wrangler deploy`.** `vite.config.ts` names a `cloudflare-module` preset,
-  but that is only a local fallback. Vercel sets `NITRO_PRESET`.
+- Production is moving to a **Cloudflare Worker**. Until the domain cutover, `reelcast.therama.dev` is still on
+  **Vercel** (`.vercel/project.json`), which also keeps preview deployments. Details, env vars and the pipeline:
+  [docs/cloudflare-deployment.md](docs/cloudflare-deployment.md).
+- Build for Cloudflare with `NITRO_PRESET=cloudflare-module npm run build` (also the `vite.config.ts` default for `build`).
+  `wrangler` commands use `.output/server/wrangler.json`.
+- Production deploys should come from the GitHub Actions pipeline on `master`, not a laptop. Do not run
+  `npx nitro deploy`. Run `npx wrangler deploy` only in an emergency, and only from `master`.
 - `apps/admin/` is excluded from Vercel (`.vercelignore`). It ships only as the `reelcast-admin` container image.
 - To redeploy the admin container, run from the backend checkout: `docker compose up -d --build --no-deps reelcast-admin`,
   **without `-f` flags**, so `COMPOSE_FILE` in its `.env` keeps the tunnel network.

@@ -1,0 +1,60 @@
+name: Deploy to Cloudflare
+
+# Production deploy of the public web app as a Cloudflare Worker. Runs only after the unit tests pass
+# on a push to master. See docs/cloudflare-deployment.md.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One production deploy at a time. Let a running deploy finish rather than cancel it mid-upload.
+concurrency:
+  group: cloudflare-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Run unit tests (includes the API contract check)
+        run: npm test
+
+  deploy:
+    name: Build and deploy Worker
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://reelcast.therama.dev
+    env:
+      # Selects the Cloudflare Worker build. Vercel is not involved in this job.
+      NITRO_PRESET: cloudflare-module
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build the Worker
+        run: npm run build
+      - name: Check the Worker config was generated
+        run: test -f .output/server/wrangler.json
+      - name: Deploy with Wrangler
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config .output/server/wrangler.json
