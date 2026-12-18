@@ -44,6 +44,26 @@ export type StudioSettings = {
   background: { mode: "blur-fill" | "solid"; color: string };
 };
 
+export type StudioScriptSegment = {
+  text: string;
+  pause_after: "none" | "short" | "medium";
+  pace: "slow" | "normal" | "brisk";
+  emphasis: string[];
+};
+export type StudioScript = {
+  script: null | {
+    source: "claude" | "verbatim" | "admin";
+    segments: StudioScriptSegment[];
+    wordCount: number;
+    estimatedSeconds: number;
+    tooLong: boolean;
+    styleWarnings: string[];
+  };
+  model: string | null;
+  promptVersion: string | null;
+  narration: null | { hash: string; ready: boolean; durationSec?: number; state?: string };
+  revision: number;
+};
 export type StudioInput =
   | { kind: "internal_article"; articleId: string }
   | { kind: "external_article"; url: string }

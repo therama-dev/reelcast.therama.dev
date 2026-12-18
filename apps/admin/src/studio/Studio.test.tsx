@@ -100,6 +100,14 @@ const project: StudioProject = {
 };
 const base = "/api/v2/studio";
 
+const noScript: StudioScript = {
+  script: null,
+  model: null,
+  promptVersion: null,
+  narration: null,
+  revision: 1,
+};
+
 it("shows a Studio menu group with Projects and Defaults, next to the untouched Video Studio item", async () => {
   vi.stubGlobal(
     "fetch",
@@ -137,6 +145,7 @@ it("creates a landscape project from typed text and opens its editor", async () 
       return Response.json({ data: [], page: { nextBefore: null } });
     if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
     if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
+    if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
     if (path === `${base}/projects/${id}`) return Response.json({ data: project });
     if (path === base + "/config") return Response.json({ data: config });
     if (path === base + "/defaults")
@@ -186,6 +195,7 @@ it("saves editor changes with the revision, and on a stale revision offers a rel
       }
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
       if (path === `${base}/projects/${id}`) return Response.json({ data: project });
       throw new Error("Unexpected API path " + path);
     }),
@@ -300,6 +310,7 @@ it("lists media in order with a total, uploads raw files with the CSRF token, an
       }
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: items });
       if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
       if (path === `${base}/projects/${id}`) return Response.json({ data: project });
       throw new Error("Unexpected API path " + path);
     }),
@@ -343,6 +354,7 @@ it("refuses an oversize clip before sending it and shows the plain reason from t
       }
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
       if (path === `${base}/projects/${id}`) return Response.json({ data: project });
       throw new Error("Unexpected API path " + path);
     }),
@@ -396,6 +408,7 @@ it("starts a master render, shows its progress, then plays the verified video", 
         return Response.json({ data: renders[0] }, { status: 202 });
       }
       if (path === `${base}/projects/${id}/renders`) return Response.json({ data: renders });
+      if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}`) return Response.json({ data: project });
       throw new Error("Unexpected API path " + path);
@@ -444,6 +457,7 @@ it("shows why a render failed in plain words and lets the admin start again", as
       if (path === base + "/config") return Response.json({ data: config });
       if (path === base + "/defaults")
         return Response.json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
+      if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
       if (path === `${base}/projects/${id}/renders`)
         return Response.json({
           data: [
@@ -474,4 +488,110 @@ it("shows why a render failed in plain words and lets the admin start again", as
   renderAdmin("/v2/studio/" + id);
   expect(await screen.findByText(/did not pass validation, so it was not saved/)).toBeVisible();
   expect(screen.getByRole("button", { name: /Render the 1920×1080 master/ })).toBeEnabled();
+});
+
+it("drafts a script, lets the admin edit it, and makes the voice once it is saved", async () => {
+  let script: StudioScript = { ...noScript };
+  const calls: string[] = [];
+  const drafted = {
+    source: "claude" as const,
+    segments: [
+      {
+        text: "First part of the story.",
+        pause_after: "short" as const,
+        pace: "normal" as const,
+        emphasis: [],
+      },
+      {
+        text: "Second part follows.",
+        pause_after: "none" as const,
+        pace: "normal" as const,
+        emphasis: [],
+      },
+    ],
+    wordCount: 7,
+    estimatedSeconds: 3,
+    tooLong: false,
+    styleWarnings: ["Avoid the word masterpiece."],
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, request?: RequestInit) => {
+      if (path === "/api/session") return Response.json(session);
+      if (path === base + "/config") return Response.json({ data: config });
+      if (path === base + "/defaults")
+        return Response.json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
+      if (path === `${base}/projects/${id}/script/draft`) {
+        calls.push("draft");
+        script = { ...script, script: drafted, model: "claude-test", revision: 2 };
+        return Response.json({ data: script });
+      }
+      if (path === `${base}/projects/${id}/script` && request?.method === "PUT") {
+        calls.push("save:" + (JSON.parse(String(request.body)).segments[0].text as string));
+        script = {
+          ...script,
+          script: {
+            ...drafted,
+            source: "admin",
+            segments: JSON.parse(String(request.body)).segments,
+          },
+          revision: 3,
+        };
+        return Response.json({ data: script });
+      }
+      if (path === `${base}/projects/${id}/narration`) {
+        calls.push("narrate");
+        script = { ...script, narration: { hash: "h", ready: false, state: "queued" } };
+        return Response.json({ data: { cached: false } }, { status: 202 });
+      }
+      if (path === `${base}/projects/${id}/script`) return Response.json({ data: script });
+      if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}`) return Response.json({ data: project });
+      throw new Error("Unexpected API path " + path);
+    }),
+  );
+  renderAdmin("/v2/studio/" + id);
+  fireEvent.click(await screen.findByRole("button", { name: "Draft with Claude" }));
+  expect(await screen.findByDisplayValue("First part of the story.")).toBeVisible();
+  expect(screen.getByText(/House style notes/)).toBeVisible();
+  expect(screen.getByText(/drafted by claude-test/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Draft again with Claude" })).toBeEnabled();
+
+  const first = screen.getByDisplayValue("First part of the story.");
+  fireEvent.change(first, { target: { value: "My own first part." } });
+  expect(screen.getByRole("button", { name: "Draft again with Claude" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Make the voice" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Save script" }));
+  await waitFor(() => expect(calls).toContain("save:My own first part."));
+  fireEvent.click(await screen.findByRole("button", { name: "Make the voice" }));
+  await waitFor(() => expect(calls).toContain("narrate"));
+  expect(await screen.findByText("Making the voice…")).toBeVisible();
+});
+
+it("explains why drafting failed and keeps the admin's words", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, request?: RequestInit) => {
+      if (path === "/api/session") return Response.json(session);
+      if (path === base + "/config") return Response.json({ data: config });
+      if (path === base + "/defaults")
+        return Response.json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
+      if (path === `${base}/projects/${id}/script/draft`)
+        return Response.json(
+          { error: "The Claude allowance for video scripts is used up. Retry after midnight UTC." },
+          { status: 409 },
+        );
+      if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
+      if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}`) return Response.json({ data: project });
+      throw new Error("Unexpected API path " + path + (request?.method ?? ""));
+    }),
+  );
+  renderAdmin("/v2/studio/" + id);
+  fireEvent.click(await screen.findByRole("button", { name: "Draft with Claude" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /allowance for video scripts is used up/,
+  );
 });

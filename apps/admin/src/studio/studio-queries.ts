@@ -49,6 +49,21 @@ export const studioMediaQuery = (id: string) =>
     queryFn: ({ signal }) =>
       api<{ data: StudioMedia[] }>(`${studioBase}/projects/${id}/media`, { signal }),
   });
+export const studioScriptQuery = (id: string) =>
+  queryOptions({
+    queryKey: [...studioKey, "script", id],
+    queryFn: ({ signal }) =>
+      api<{ data: StudioScript }>(`${studioBase}/projects/${id}/script`, { signal }),
+    // While the voice is being made, check often so the admin sees it finish.
+    refetchInterval: (query) => {
+      const narration = query.state.data?.data.narration;
+      return narration &&
+        !narration.ready &&
+        (narration.state === "queued" || narration.state === "running")
+        ? 2500
+        : false;
+    },
+  });
 export const studioRendersQuery = (id: string) =>
   queryOptions({
     queryKey: [...studioKey, "renders", id],

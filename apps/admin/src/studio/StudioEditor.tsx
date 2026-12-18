@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useAdminSession } from "../AdminSession";
 import { StudioMediaPanel } from "./StudioMedia";
 import { StudioRenders } from "./StudioRenders";
+import { StudioScriptPanel } from "./StudioScript";
 import { StudioPreview } from "./StudioPreview";
 import { StudioSettingsForm } from "./StudioSettingsForm";
 import {
@@ -168,6 +169,12 @@ export function StudioEditor() {
             projectId={id}
             hasArticle={Boolean(saved?.articleId)}
             config={config.data?.data}
+            locked={busy}
+          />
+          <StudioScriptPanel
+            projectId={id}
+            revision={saved.revision}
+            input={saved.input}
             locked={busy}
           />
           <StudioRenders projectId={id} orientation={orientation} />
