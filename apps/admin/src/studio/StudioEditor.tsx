@@ -1,3 +1,4 @@
+import { useTransient } from "./use-transient";
 import { StudioPage } from "./StudioPage";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
@@ -31,7 +32,7 @@ export function StudioEditor() {
   const [title, setTitle] = useState("");
   const [orientation, setOrientation] = useState<Orientation>("landscape");
   const [settings, setSettings] = useState<StudioSettings>();
-  const [notice, setNotice] = useState<string>();
+  const [notice, setNotice] = useTransient();
   const saved = project.data?.data;
 
   // Load the saved project into the form, and again after every successful save or reload (the revision changes).

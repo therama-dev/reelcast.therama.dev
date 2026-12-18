@@ -1,3 +1,4 @@
+import { useTransient } from "./use-transient";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,7 @@ export function StudioRenders({
   const { csrf } = useAdminSession();
   const cache = useQueryClient();
   const renders = useQuery(studioRendersQuery(projectId));
-  const [error, setError] = useState<string>();
+  const [error, setError] = useTransient();
   const [playing, setPlaying] = useState<string>();
   const items = renders.data?.data ?? [];
   const refresh = () =>

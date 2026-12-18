@@ -1,3 +1,4 @@
+import { useTransient } from "./use-transient";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,7 @@ export function StudioTagsPanel({ projectId, locked }: { projectId: string; lock
   const [q, setQ] = useState("");
   const [typed, setTyped] = useState("");
   const [found, setFound] = useState<StudioTagCandidate[]>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useTransient();
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "That did not work.");
   const done = (data: unknown) => cache.setQueryData(studioTagsQuery(projectId).queryKey, data);
   const search = useMutation({

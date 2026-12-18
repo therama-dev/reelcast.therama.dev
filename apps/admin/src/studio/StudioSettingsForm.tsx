@@ -1,3 +1,4 @@
+import { useTransient } from "./use-transient";
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,7 @@ function LogoUpload({
 }) {
   const { csrf } = useAdminSession();
   const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useTransient();
   const upload = useMutation({
     mutationFn: (file: File) => studioUpload<{ data: StudioAsset }>(csrf, "/assets/logo", file),
     onMutate: () => setError(undefined),

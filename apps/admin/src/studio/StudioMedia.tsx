@@ -1,3 +1,4 @@
+import { useTransient } from "./use-transient";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -24,7 +25,7 @@ export function StudioMediaPanel({
   const { csrf } = useAdminSession();
   const cache = useQueryClient();
   const media = useQuery(studioMediaQuery(projectId));
-  const [error, setError] = useState<string>();
+  const [error, setError] = useTransient();
   const [status, setStatus] = useState<string>();
   const [url, setUrl] = useState("");
   const imageInput = useRef<HTMLInputElement>(null);

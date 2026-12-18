@@ -1,3 +1,4 @@
+import { useTransient } from "./use-transient";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -31,8 +32,8 @@ export function StudioScriptPanel({
   const script = useQuery(studioScriptQuery(projectId));
   const state = script.data?.data;
   const [segments, setSegments] = useState<StudioScriptSegment[]>([]);
-  const [error, setError] = useState<string>();
-  const [notice, setNotice] = useState<string>();
+  const [error, setError] = useTransient();
+  const [notice, setNotice] = useTransient();
   useEffect(() => {
     if (state) setSegments(state.script?.segments ?? []);
   }, [state?.revision, state?.script?.source]); // eslint-disable-line react-hooks/exhaustive-deps
