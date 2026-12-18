@@ -97,7 +97,11 @@ export function NewsCard({ item }: { item: Announcement }) {
           {published && (
             <>
               <span aria-hidden="true">·</span>
-              <time dateTime={item.published_at} title={format(published, "d MMM yyyy, h:mm a")}>
+              <time
+                dateTime={item.published_at}
+                title={format(published, "d MMM yyyy, h:mm a")}
+                suppressHydrationWarning
+              >
                 {formatDistanceToNowStrict(published, { addSuffix: true })}
               </time>
             </>

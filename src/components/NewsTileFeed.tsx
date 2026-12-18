@@ -114,7 +114,12 @@ function PublisherLine({ item, overlay = false }: { item: Announcement; overlay?
       {rel && (
         <>
           <span aria-hidden="true">·</span>
-          <time className="shrink-0" dateTime={item.published_at} title={titleDate}>
+          <time
+            className="shrink-0"
+            dateTime={item.published_at}
+            title={titleDate}
+            suppressHydrationWarning
+          >
             {rel}
           </time>
         </>
