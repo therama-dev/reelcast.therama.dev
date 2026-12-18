@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "../queries";
-import type { StudioConfig, StudioDefaults, StudioProject } from "./studio-types";
+import type { StudioConfig, StudioDefaults, StudioMedia, StudioProject } from "./studio-types";
 
 export const studioBase = "v2/studio";
 export const studioKey = ["admin", "studio"] as const;
@@ -36,6 +36,25 @@ export const studioProjectQuery = (id: string) =>
     queryFn: ({ signal }) =>
       api<{ data: StudioProject }>(`${studioBase}/projects/${id}`, { signal }),
   });
+
+export const studioMediaQuery = (id: string) =>
+  queryOptions({
+    queryKey: [...studioKey, "media", id],
+    queryFn: ({ signal }) =>
+      api<{ data: StudioMedia[] }>(`${studioBase}/projects/${id}/media`, { signal }),
+  });
+export const mediaUrl = (projectId: string, mediaId: string, file: "content" | "thumb") =>
+  `/api/${studioBase}/projects/${projectId}/media/${mediaId}/${file}`;
+export const assetUrl = (assetId: string) => `/api/${studioBase}/assets/${assetId}/content`;
+
+/** Sends one raw file. The browser streams it; nothing is read into memory here. */
+export function studioUpload<T>(csrf: string, path: string, file: File) {
+  return api<T>(studioBase + path, {
+    method: "POST",
+    headers: { "x-csrf-token": csrf, "content-type": "application/octet-stream" },
+    body: file,
+  });
+}
 
 export function studioWrite<T>(
   csrf: string,

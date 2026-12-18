@@ -3,7 +3,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { createAdminRouter } from "../router";
-import type { StudioConfig, StudioProject, StudioSettings } from "./studio-types";
+import type { StudioConfig, StudioMedia, StudioProject, StudioSettings } from "./studio-types";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -129,6 +129,7 @@ it("creates a landscape project from typed text and opens its editor", async () 
     }
     if (path.startsWith(base + "/projects?") || path === base + "/projects")
       return Response.json({ data: [], page: { nextBefore: null } });
+    if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
     if (path === `${base}/projects/${id}`) return Response.json({ data: project });
     if (path === base + "/config") return Response.json({ data: config });
     if (path === base + "/defaults")
@@ -176,6 +177,7 @@ it("saves editor changes with the revision, and on a stale revision offers a rel
           );
         return Response.json({ data: { ...project, revision: 2, title: String(saved?.title) } });
       }
+      if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}`) return Response.json({ data: project });
       throw new Error("Unexpected API path " + path);
     }),
@@ -242,4 +244,110 @@ it("shows the backend message while Studio is switched off", async () => {
   );
   renderAdmin("/v2/studio");
   expect(await screen.findByText("Studio is disabled.")).toBeVisible();
+});
+
+const media = (n: number, extra: Partial<StudioMedia> = {}): StudioMedia => ({
+  id: `20000000-0000-4000-8000-00000000000${n}`,
+  kind: "image",
+  position: n,
+  origin: "upload",
+  sourceUrl: null,
+  name: `picture-${n}.jpg`,
+  attribution: null,
+  licenceNote: null,
+  bytes: 1048576,
+  mime: "image/jpeg",
+  width: 800,
+  height: 600,
+  durationMs: null,
+  hasAudio: null,
+  fit: "blur-pad",
+  focus: null,
+  timing: { mode: "fixed", seconds: 4 },
+  clip: null,
+  hasThumb: true,
+  ...extra,
+});
+
+it("lists media in order with a total, uploads raw files with the CSRF token, and reorders", async () => {
+  let items = [media(1), media(2)];
+  let upload: { path: string; request: RequestInit } | undefined;
+  let order: unknown;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, request?: RequestInit) => {
+      if (path === "/api/session") return Response.json(session);
+      if (path === base + "/config") return Response.json({ data: config });
+      if (path === base + "/defaults")
+        return Response.json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
+      if (path.startsWith(`${base}/projects/${id}/media?`) && request?.method === "POST") {
+        upload = { path, request };
+        items = [...items, media(3, { name: "new.jpg" })];
+        return Response.json({ data: items[2] }, { status: 201 });
+      }
+      if (path === `${base}/projects/${id}/media/order` && request?.method === "PUT") {
+        order = JSON.parse(String(request.body));
+        items = (order as { ids: string[] }).ids.map((i) => items.find((m) => m.id === i)!);
+        return Response.json({ data: items });
+      }
+      if (path === `${base}/projects/${id}/media`) return Response.json({ data: items });
+      if (path === `${base}/projects/${id}`) return Response.json({ data: project });
+      throw new Error("Unexpected API path " + path);
+    }),
+  );
+  renderAdmin("/v2/studio/" + id);
+  expect(await screen.findByText("1. picture-1.jpg")).toBeVisible();
+  expect(screen.getByText(/2 of 40 items · 8\.0 s of 180 s/)).toBeVisible();
+
+  const file = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "new.jpg", {
+    type: "image/jpeg",
+  });
+  fireEvent.change(screen.getByLabelText("Choose pictures"), { target: { files: [file] } });
+  expect(await screen.findByText("3. new.jpg")).toBeVisible();
+  expect(upload?.path).toBe(`${base}/projects/${id}/media?kind=image&name=new.jpg`);
+  expect(upload?.request.headers).toMatchObject({
+    "x-csrf-token": "admin-csrf",
+    "content-type": "application/octet-stream",
+  });
+  expect(upload?.request.body).toBe(file);
+
+  fireEvent.click(screen.getByRole("button", { name: "Move 2 up" }));
+  await waitFor(() => expect(screen.getByText("1. picture-2.jpg")).toBeVisible());
+  expect((order as { ids: string[] }).ids[0]).toBe(items[0].id);
+});
+
+it("refuses an oversize clip before sending it and shows the plain reason from the server", async () => {
+  const send = vi.fn();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, request?: RequestInit) => {
+      if (path === "/api/session") return Response.json(session);
+      if (path === base + "/config") return Response.json({ data: config });
+      if (path === base + "/defaults")
+        return Response.json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
+      if (request?.method === "POST") {
+        send(path);
+        return Response.json(
+          { error: "That clip is 130 seconds. The limit is 120." },
+          { status: 400 },
+        );
+      }
+      if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}`) return Response.json({ data: project });
+      throw new Error("Unexpected API path " + path);
+    }),
+  );
+  renderAdmin("/v2/studio/" + id);
+  await screen.findByText("No pictures or clips yet.");
+  const big = new File([new Uint8Array(4)], "big.mp4", { type: "video/mp4" });
+  Object.defineProperty(big, "size", { value: 200 * 1024 * 1024 });
+  fireEvent.change(screen.getByLabelText("Choose clips"), { target: { files: [big] } });
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "big.mp4 is 200.0 MB. The limit is 150.0 MB.",
+  );
+  expect(send).not.toHaveBeenCalled();
+
+  const long = new File([new Uint8Array(4)], "long.mp4", { type: "video/mp4" });
+  fireEvent.change(screen.getByLabelText("Choose clips"), { target: { files: [long] } });
+  expect(await screen.findByText("That clip is 130 seconds. The limit is 120.")).toBeVisible();
 });

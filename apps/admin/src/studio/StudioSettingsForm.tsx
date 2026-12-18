@@ -1,6 +1,10 @@
-import type { ReactNode } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { useRef, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { StudioConfig, StudioSettings } from "./studio-types";
+import { useAdminSession } from "../AdminSession";
+import { assetUrl, studioUpload } from "./studio-queries";
+import type { StudioAsset, StudioConfig, StudioSettings } from "./studio-types";
 
 type Props = {
   settings: StudioSettings;
@@ -20,6 +24,78 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     </fieldset>
   );
 }
+function LogoUpload({
+  assetId,
+  disabled,
+  onUploaded,
+}: {
+  assetId: string | null;
+  disabled?: boolean;
+  onUploaded: (id: string | null) => void;
+}) {
+  const { csrf } = useAdminSession();
+  const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string>();
+  const upload = useMutation({
+    mutationFn: (file: File) => studioUpload<{ data: StudioAsset }>(csrf, "/assets/logo", file),
+    onMutate: () => setError(undefined),
+    onSuccess: ({ data }) => onUploaded(data.id),
+    onError: (e) => setError(e instanceof Error ? e.message : "The logo could not be uploaded."),
+  });
+  return (
+    <div className="grid gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        {assetId ? (
+          <img
+            src={assetUrl(assetId)}
+            alt="Current logo"
+            className="h-10 max-w-32 rounded bg-muted object-contain p-1"
+          />
+        ) : (
+          <span className="text-muted-foreground">Using the built-in logo.</span>
+        )}
+        <input
+          ref={input}
+          type="file"
+          hidden
+          accept="image/png"
+          aria-label="Choose a logo file"
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0];
+            e.currentTarget.value = "";
+            if (file) upload.mutate(file);
+          }}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={disabled || upload.isPending}
+          onClick={() => input.current?.click()}
+        >
+          {upload.isPending ? "Uploading…" : "Upload a PNG logo"}
+        </Button>
+        {assetId && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            onClick={() => onUploaded(null)}
+          >
+            Use the built-in logo
+          </Button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Check({
   label,
   checked,
@@ -80,6 +156,11 @@ export function StudioSettingsForm({ settings: s, onChange, config, disabled }: 
           checked={s.logo.enabled}
           disabled={disabled}
           onChange={(enabled) => set("logo", { enabled })}
+        />
+        <LogoUpload
+          assetId={s.logo.assetId}
+          disabled={disabled}
+          onUploaded={(assetId) => set("logo", { assetId })}
         />
         <div className="grid gap-3 sm:grid-cols-3">
           <label className={field}>

@@ -95,3 +95,27 @@ export type StudioConfig = {
   };
   voices: { id: string; label: string }[];
 };
+export type StudioTiming =
+  { mode: "fixed"; seconds: number } | { mode: "narration"; segmentIds: number[] };
+export type StudioMedia = {
+  id: string;
+  kind: "image" | "clip";
+  position: number;
+  origin: "upload" | "article" | "url" | "tmdb";
+  sourceUrl: string | null;
+  name: string | null;
+  attribution: string | null;
+  licenceNote: string | null;
+  bytes: number;
+  mime: string;
+  width: number;
+  height: number;
+  durationMs: number | null;
+  hasAudio: boolean | null;
+  fit: "cover" | "contain" | "blur-pad";
+  focus: { x: number; y: number } | null;
+  timing: StudioTiming;
+  clip: { inSec: number; outSec: number; onShort: "hold" | "loop" } | null;
+  hasThumb: boolean;
+};
+export type StudioAsset = { id: string; width: number; height: number; bytes: number };

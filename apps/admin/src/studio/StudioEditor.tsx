@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAdminSession } from "../AdminSession";
+import { StudioMediaPanel } from "./StudioMedia";
 import { StudioPreview } from "./StudioPreview";
 import { StudioSettingsForm } from "./StudioSettingsForm";
 import {
@@ -162,6 +163,12 @@ export function StudioEditor() {
               <option value="vertical">9:16 vertical, 1080×1920</option>
             </select>
           </label>
+          <StudioMediaPanel
+            projectId={id}
+            hasArticle={Boolean(saved?.articleId)}
+            config={config.data?.data}
+            locked={busy}
+          />
           <StudioSettingsForm
             settings={settings}
             onChange={setSettings}
@@ -225,7 +232,7 @@ export function StudioEditor() {
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            Media, script, narration and rendering arrive in the next Studio phases.
+            Script, narration and rendering arrive in the next Studio phases.
           </p>
         </aside>
       </div>
