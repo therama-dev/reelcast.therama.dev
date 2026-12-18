@@ -9,6 +9,7 @@ import tsConfigPaths from "vite-tsconfig-paths";
 // Never set ssr.external or resolve.external: the Worker has no runtime module resolution, so
 // the build fails. Never add compression: hosting already compresses at the edge.
 export default defineConfig(({ command, mode }) => {
+  const cloudflareBuild = process.env.NITRO_PRESET === "cloudflare-module" || !process.env.VERCEL;
   // Load the private MDBList key for server code without exposing it as a client env variable.
   const env = loadEnv(mode, process.cwd(), "MDBLIST_");
   if (!process.env.MDBLIST_API_KEY && env.MDBLIST_API_KEY) {
@@ -41,10 +42,10 @@ export default defineConfig(({ command, mode }) => {
       ...(command === "build"
         ? [
             nitro({
-              defaultPreset: "cloudflare-module",
-              cloudflare: {
-                wrangler: { name: "reelcast-therama-dev" },
-              },
+              defaultPreset: cloudflareBuild ? "cloudflare-module" : "vercel",
+              ...(cloudflareBuild
+                ? { cloudflare: { wrangler: { name: "reelcast-therama-dev" } } }
+                : {}),
             }),
           ]
         : []),
