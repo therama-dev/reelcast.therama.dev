@@ -339,6 +339,30 @@ it("lists media in order with a total, uploads raw files with the CSRF token, an
   expect((order as { ids: string[] }).ids[0]).toBe(items[0].id);
 });
 
+it("says pictures are timed to the narration instead of showing a total of 0.0 s", async () => {
+  const timed = { mode: "narration", segmentIds: [0] } as const;
+  const items = [media(1, { timing: timed }), media(2, { timing: timed })];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path === "/api/session") return Response.json(session);
+      if (path === base + "/config") return Response.json({ data: config });
+      if (path === base + "/defaults")
+        return Response.json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
+      if (path === `${base}/projects/${id}/media`) return Response.json({ data: items });
+      if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
+      if (path === `${base}/projects/${id}`) return Response.json({ data: project });
+      throw new Error("Unexpected API path " + path);
+    }),
+  );
+  renderAdmin("/v2/studio/" + id);
+  expect(await screen.findByText(/2 of 40 items · timed to the narration/)).toBeVisible();
+  expect(screen.queryByText(/0\.0 s/)).toBeNull();
+  expect(screen.getAllByText("Timed to the narration")).toHaveLength(2);
+});
+
 it("refuses an oversize clip before sending it and shows the plain reason from the server", async () => {
   const send = vi.fn();
   vi.stubGlobal(

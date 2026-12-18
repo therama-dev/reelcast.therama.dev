@@ -32,6 +32,9 @@ export function StudioMediaPanel({
   const items = media.data?.data ?? [];
   const limits = config?.limits;
   const total = items.reduce((sum, item) => sum + itemSeconds(item), 0);
+  const narrationTimed = items.filter(
+    (item) => item.kind === "image" && item.timing.mode !== "fixed",
+  ).length;
   const refresh = () => cache.invalidateQueries({ queryKey: studioMediaQuery(projectId).queryKey });
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : "That did not work.");
 
@@ -112,8 +115,12 @@ export function StudioMediaPanel({
         </h2>
         <p className={"text-sm " + (over ? "text-destructive" : "text-muted-foreground")}>
           {items.length}
-          {limits ? ` of ${limits.maxItems}` : ""} items · {total.toFixed(1)} s
-          {limits ? ` of ${limits.maxTotalSeconds} s` : ""}
+          {limits ? ` of ${limits.maxItems}` : ""} items ·{" "}
+          {narrationTimed === 0
+            ? `${total.toFixed(1)} s${limits ? ` of ${limits.maxTotalSeconds} s` : ""}`
+            : narrationTimed === items.length
+              ? "timed to the narration"
+              : `${total.toFixed(1)} s plus ${narrationTimed} timed to the narration`}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -274,6 +281,9 @@ export function StudioMediaPanel({
                       }}
                     />
                   </label>
+                )}
+                {item.kind === "image" && item.timing.mode !== "fixed" && (
+                  <span className="text-muted-foreground">Timed to the narration</span>
                 )}
                 {item.kind === "clip" && item.clip && (
                   <>
