@@ -162,3 +162,16 @@ export type StudioRender = {
   createdAt: string;
   finishedAt: string | null;
 };
+export type StudioTag = {
+  kind: "movie" | "tv" | "person" | "keyword" | "genre";
+  label: string;
+  tmdbId: number | null;
+  source: "tmdb" | "admin" | "article";
+};
+export type StudioTagCandidate = {
+  kind: "movie" | "tv" | "person";
+  tmdbId: number;
+  label: string;
+  year: string | null;
+  note: string | null;
+};

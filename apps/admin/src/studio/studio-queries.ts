@@ -64,6 +64,12 @@ export const studioScriptQuery = (id: string) =>
         : false;
     },
   });
+export const studioTagsQuery = (id: string) =>
+  queryOptions({
+    queryKey: [...studioKey, "tags", id],
+    queryFn: ({ signal }) =>
+      api<{ data: StudioTag[] }>(`${studioBase}/projects/${id}/tags`, { signal }),
+  });
 export const studioRendersQuery = (id: string) =>
   queryOptions({
     queryKey: [...studioKey, "renders", id],

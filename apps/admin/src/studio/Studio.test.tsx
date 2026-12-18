@@ -145,6 +145,7 @@ it("creates a landscape project from typed text and opens its editor", async () 
       return Response.json({ data: [], page: { nextBefore: null } });
     if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
     if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
+    if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
     if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
     if (path === `${base}/projects/${id}`) return Response.json({ data: project });
     if (path === base + "/config") return Response.json({ data: config });
@@ -195,6 +196,7 @@ it("saves editor changes with the revision, and on a stale revision offers a rel
       }
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
       if (path === `${base}/projects/${id}`) return Response.json({ data: project });
       throw new Error("Unexpected API path " + path);
@@ -310,6 +312,7 @@ it("lists media in order with a total, uploads raw files with the CSRF token, an
       }
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: items });
       if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
       if (path === `${base}/projects/${id}`) return Response.json({ data: project });
       throw new Error("Unexpected API path " + path);
@@ -354,6 +357,7 @@ it("refuses an oversize clip before sending it and shows the plain reason from t
       }
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
       if (path === `${base}/projects/${id}`) return Response.json({ data: project });
       throw new Error("Unexpected API path " + path);
@@ -408,6 +412,7 @@ it("starts a master render, shows its progress, then plays the verified video", 
         return Response.json({ data: renders[0] }, { status: 202 });
       }
       if (path === `${base}/projects/${id}/renders`) return Response.json({ data: renders });
+      if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}`) return Response.json({ data: project });
@@ -457,6 +462,7 @@ it("shows why a render failed in plain words and lets the admin start again", as
       if (path === base + "/config") return Response.json({ data: config });
       if (path === base + "/defaults")
         return Response.json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
+      if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
       if (path === `${base}/projects/${id}/renders`)
         return Response.json({
@@ -544,6 +550,7 @@ it("drafts a script, lets the admin edit it, and makes the voice once it is save
         script = { ...script, narration: { hash: "h", ready: false, state: "queued" } };
         return Response.json({ data: { cached: false } }, { status: 202 });
       }
+      if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/script`) return Response.json({ data: script });
       if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
@@ -582,6 +589,7 @@ it("explains why drafting failed and keeps the admin's words", async () => {
           { error: "The Claude allowance for video scripts is used up. Retry after midnight UTC." },
           { status: 409 },
         );
+      if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
       if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
@@ -635,6 +643,7 @@ it("offers other formats on a verified master and asks for the chosen one", asyn
         return Response.json({ data: { id: "x" } }, { status: 202 });
       }
       if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [master] });
+      if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
       if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
       if (path === `${base}/projects/${id}`) return Response.json({ data: project });
@@ -644,4 +653,41 @@ it("offers other formats on a verified master and asks for the chosen one", asyn
   renderAdmin("/v2/studio/" + id);
   fireEvent.click(await screen.findByRole("button", { name: "YouTube Shorts" }));
   await waitFor(() => expect(asked).toMatchObject({ preset: "youtube-shorts" }));
+});
+
+it("searches TMDB for names only and adds the confirmed match as a tag", async () => {
+  let added: Record<string, unknown> | undefined;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, request?: RequestInit) => {
+      if (path === "/api/session") return Response.json(session);
+      if (path === base + "/config") return Response.json({ data: config });
+      if (path === base + "/defaults")
+        return Response.json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
+      if (path.startsWith(base + "/tmdb/search"))
+        return Response.json({
+          data: [{ kind: "movie", tmdbId: 7, label: "Doomsday", year: "2026", note: "hi" }],
+        });
+      if (path === `${base}/projects/${id}/tags` && request?.method === "POST") {
+        added = JSON.parse(String(request.body));
+        return Response.json({
+          data: [{ kind: "movie", label: "Doomsday", tmdbId: 7, source: "tmdb" }],
+        });
+      }
+      if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
+      if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}`) return Response.json({ data: project });
+      throw new Error("Unexpected API path " + path);
+    }),
+  );
+  renderAdmin("/v2/studio/" + id);
+  fireEvent.change(await screen.findByPlaceholderText(/Search TMDB/), {
+    target: { value: "Doomsday" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add tag" }));
+  await waitFor(() => expect(added).toEqual({ kind: "movie", label: "Doomsday", tmdbId: 7 }));
+  expect(await screen.findByLabelText("Remove tag Doomsday")).toBeVisible();
 });

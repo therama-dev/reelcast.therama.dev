@@ -7,6 +7,7 @@ import { useAdminSession } from "../AdminSession";
 import { StudioMediaPanel } from "./StudioMedia";
 import { StudioRenders } from "./StudioRenders";
 import { StudioScriptPanel } from "./StudioScript";
+import { StudioTagsPanel } from "./StudioTags";
 import { StudioPreview } from "./StudioPreview";
 import { StudioSettingsForm } from "./StudioSettingsForm";
 import {
@@ -177,6 +178,7 @@ export function StudioEditor() {
             input={saved.input}
             locked={busy}
           />
+          <StudioTagsPanel projectId={id} locked={busy} />
           <StudioRenders
             projectId={id}
             orientation={orientation}
