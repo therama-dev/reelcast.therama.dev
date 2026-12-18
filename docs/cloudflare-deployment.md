@@ -48,7 +48,7 @@ Vercel marks these as **Sensitive** (lock icon). Vercel does not show or export 
 
 | Name | Read in | Scope | Must match | Source of the value |
 |---|---|---|---|---|
-| `OTT_API_ORIGIN_SECRET` | `src/lib/ott-origin.server.ts` | Production | `ott-ingest` | Backend config, or the password manager entry used for Vercel |
+| `OTT_API_ORIGIN_SECRET` | `src/lib/ott-origin.server.ts` | Production | `ott-ingest` | The backend calls this value `REELCAST_ORIGIN_SECRET`: it is in the backend `.env` and read by `src/config.ts`. Use the same value under the name `OTT_API_ORIGIN_SECRET` on the Worker |
 | `REELCAST_REACTIONS_SECRET` | `src/routes/api/reactions.ts`, `src/lib/poll-store.server.ts` | Production | `ott-ingest` | Same |
 | `ANALYTICS_INGEST_TOKEN` | `src/routes/api/track.ts` | Production | `ott-ingest` | Same |
 | `MDBLIST_API_KEY` | `src/lib/movies.server.ts` | Production, if used | MDBList account | MDBList account. It is not in the Vercel list in the screenshot, so check the Shared tab first |
