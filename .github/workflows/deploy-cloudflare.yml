@@ -1,7 +1,8 @@
 name: Deploy to Cloudflare
 
-# Production deploy of the public web app as a Cloudflare Worker. Runs only after the unit tests pass
-# on a push to master. See docs/cloudflare-deployment.md.
+# Production deploy of the public web app as a Cloudflare Worker. The deploy runs only when the
+# Cloudflare build, the unit tests and the end-to-end suite have all passed on a push to master.
+# See docs/cloudflare-deployment.md.
 on:
   push:
     branches: [master]
@@ -16,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
+  unit:
     name: Unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -30,14 +31,36 @@ jobs:
       - name: Run unit tests (includes the API contract check)
         run: npm test
 
-  deploy:
-    name: Build and deploy Worker
-    needs: test
+  e2e:
+    name: End-to-end (Chromium)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment:
-      name: production
-      url: https://reelcast.therama.dev
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build both apps for E2E
+        run: npm run build:e2e
+      - name: Run Playwright
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: reports/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  build:
+    name: Build Worker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       # Selects the Cloudflare Worker build. Vercel is not involved in this job.
       NITRO_PRESET: cloudflare-module
@@ -51,6 +74,32 @@ jobs:
       - name: Build the Worker
         run: npm run build
       - name: Check the Worker config was generated
+        run: test -f .output/server/wrangler.json
+      - name: Upload the Worker build
+        uses: actions/upload-artifact@v4
+        with:
+          name: worker-build
+          path: .output
+          retention-days: 7
+          include-hidden-files: true
+
+  deploy:
+    name: Deploy Worker
+    # Runs only when the build, the unit tests and the E2E suite all passed.
+    needs: [unit, e2e, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://reelcast.therama.dev
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the Worker build from the build job
+        uses: actions/download-artifact@v4
+        with:
+          name: worker-build
+          path: .output
+      - name: Check the Worker config is present
         run: test -f .output/server/wrangler.json
       - name: Deploy with Wrangler
         uses: cloudflare/wrangler-action@v3

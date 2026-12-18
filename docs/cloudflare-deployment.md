@@ -89,16 +89,15 @@ Options considered:
 **Workflow:** [`.github/workflows/deploy-cloudflare.yml`](../.github/workflows/deploy-cloudflare.yml)
 
 1. Push to `master` (or run the workflow manually from the Actions tab).
-2. `test` job: `npm ci` and `npm test`, which includes the API contract check.
-3. `deploy` job (needs `test`, runs in the `production` environment):
-   - `npm ci`
-   - `npm run build` with `NITRO_PRESET=cloudflare-module`
-   - checks `.output/server/wrangler.json` exists
-   - `cloudflare/wrangler-action@v3` runs `deploy --config .output/server/wrangler.json`
+2. Three jobs run in parallel:
+   - `unit`: `npm ci` and `npm test`, which includes the API contract check.
+   - `e2e`: `npm run build:e2e` and `npm run test:e2e` (Playwright, Chromium). The report is uploaded on failure.
+   - `build`: `npm run build` with `NITRO_PRESET=cloudflare-module`. It checks `.output/server/wrangler.json` exists, then uploads `.output` as the `worker-build` artifact.
+3. `deploy` runs only when `unit`, `e2e` and `build` all pass. It runs in the `production` environment, downloads the `worker-build` artifact, and runs `cloudflare/wrangler-action@v3` with `deploy --config .output/server/wrangler.json`. It does not rebuild.
 4. A `concurrency` group stops two production deploys from overlapping. A running deploy is not cancelled.
 
-The existing [`tests.yml`](../.github/workflows/tests.yml) still runs on every push and pull request, including the
-Playwright suite. The Cloudflare workflow runs only the unit tests, so it stays fast.
+The existing [`tests.yml`](../.github/workflows/tests.yml) still runs on every push and pull request. The Cloudflare
+workflow repeats the unit and E2E suites so a deploy never depends on a different run.
 
 **One-time setup in GitHub** (Settings, then Secrets and variables, then Actions):
 - Repository secret `CLOUDFLARE_API_TOKEN`: an API token scoped to this account, with Workers Scripts edit and
