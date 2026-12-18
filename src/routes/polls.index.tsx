@@ -3,9 +3,9 @@ import { ArrowRight, Check } from "lucide-react";
 import { PollShare } from "@/components/polls/PollShare";
 import { useMemo } from "react";
 import { useBallot } from "@/lib/ballot";
-import { buildCatalog, countdown, isClosed, pollImagePath } from "@/lib/polls";
+import { buildCatalog, countdown, isClosed, pollImageUrl } from "@/lib/polls";
 import { loadPollCatalog } from "@/lib/polls.functions";
-import { absoluteUrl, edgeCacheHeaders, pageHead } from "@/lib/seo";
+import { edgeCacheHeaders, pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/polls/")({
   loader: async () => ({ catalog: await loadPollCatalog() }),
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/polls/")({
         loaderData ? buildCatalog(loaderData.catalog).polls.length : "our"
       } reader polls, then see how other readers voted.`,
       path: "/polls",
-      image: absoluteUrl(pollImagePath("index")),
+      image: pollImageUrl("index"),
     }),
   headers: () => edgeCacheHeaders(3600),
   component: PollsHubPage,

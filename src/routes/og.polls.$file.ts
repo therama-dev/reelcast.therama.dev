@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { pollImageResponse } from "@/lib/poll-image-route.server";
+import { pollImageRedirect } from "@/lib/poll-image-redirect";
 
-// /og/polls/{slug}.jpg (link preview), {slug}-post.jpg and {slug}-story.jpg; slug "index" is /polls.
+// Old poll image links: /og/polls/{name}[-results][-post|-story].jpg now redirect to ott-api.
 export const Route = createFileRoute("/og/polls/$file")({
-  server: { handlers: { GET: ({ params }) => pollImageResponse(params.file) } },
+  server: {
+    handlers: { GET: ({ params, request }) => pollImageRedirect(params.file, new URL(request.url).search) },
+  },
 });

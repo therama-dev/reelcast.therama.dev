@@ -1,9 +1,9 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { AwardBallot } from "@/components/polls/AwardBallot";
 import { useMemo } from "react";
-import { POLL_IMAGE_SIZES, awardPath, buildCatalog, pollImagePath, pollPath } from "@/lib/polls";
+import { POLL_IMAGE_SIZES, awardPath, buildCatalog, pollImageUrl, pollPath } from "@/lib/polls";
 import { loadPollCatalog } from "@/lib/polls.functions";
-import { absoluteUrl, breadcrumbJsonLd, edgeCacheHeaders, pageHead } from "@/lib/seo";
+import { breadcrumbJsonLd, edgeCacheHeaders, pageHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/polls/$award/")({
   loader: async ({ params }) => {
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/polls/$award/")({
           : `${award.event} poll: pick the nominees from the shortlists`,
       description: `${award.description} Vote in ${award.polls.length} categories and see how other readers voted. ${award.closesLabel}`,
       path: awardPath(award.id),
-      image: absoluteUrl(pollImagePath(award.id)),
+      image: pollImageUrl(award.id),
       jsonLd: [
         breadcrumbJsonLd([
           { name: "Awards polls", path: "/polls" },
