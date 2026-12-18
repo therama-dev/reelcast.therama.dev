@@ -1,16 +1,19 @@
 import {
   isClosed,
   percent,
-  shortPath,
   type Award,
   type Poll,
   type PollCatalog,
   type PollImageFormat,
 } from "./polls";
-import type { PollCard, ResultsCard } from "./poll-image.server";
+import {
+  closingLine,
+  highlightCount,
+  pollBrand,
+  type PollCard,
+  type ResultsCard,
+} from "./poll-brand";
 import { currentResults, serverCatalog } from "./poll-store.server";
-
-const HOST = "reelcast.therama.dev";
 
 type Tile = PollCard["tiles"][number];
 
@@ -50,23 +53,27 @@ function topTiles(polls: Poll[], count = 12): Tile[] {
 
 function indexCard(catalog: PollCatalog): PollCard {
   return {
-    kicker: "Awards season polls",
-    question: "Predict the Golden Globes and pick the Oscar nominees",
-    path: "/polls",
-    cta: `Vote now: ${catalog.polls.length} categories`,
+    event: "Awards season",
+    pill: "Globes and Oscars",
+    counter: null,
+    headline: "Awards season polls",
+    line: "Predict the Golden Globes and pick the Oscar nominees.",
+    closes: null,
+    status: `${catalog.polls.length} categories to vote on`,
     tiles: topTiles(catalog.polls),
   };
 }
 
 function awardCard(award: Award): PollCard {
+  const winner = award.mode === "winner";
   return {
-    kicker: award.event,
-    question:
-      award.mode === "winner"
-        ? `Who will win at the ${award.event}?`
-        : `Who should the ${award.name} nominate?`,
-    path: `/polls/${award.id}`,
-    cta: `Vote now: ${award.polls.length} categories`,
+    event: award.event,
+    pill: winner ? "Predict the winners" : "Shortlists",
+    counter: null,
+    headline: award.name,
+    line: winner ? `Who will win at the ${award.event}?` : `Who should the ${award.name} nominate?`,
+    closes: closingLine(award),
+    status: `${award.polls.length} categories to vote on`,
     tiles: topTiles(award.polls),
   };
 }
@@ -84,11 +91,10 @@ async function resultsCard(poll: Poll, award: Award): Promise<ResultsCard | null
       image: o.image,
     }));
   return {
-    kicker: `${award.event} · ${poll.category}`,
-    question: poll.question,
+    ...pollBrand(poll, award),
     total: results.total,
-    link: `${HOST}${shortPath(poll)}`,
     closed: isClosed(award),
+    highlight: highlightCount(award),
     rows,
   };
 }

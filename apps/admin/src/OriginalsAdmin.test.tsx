@@ -42,8 +42,17 @@ function fakeBackend(
   generate?: { claude: boolean; warnings: string[] },
   ideas: Record<string, unknown>[] = [],
   runs: Record<string, unknown>[] = [],
+  pollPosts: Record<string, unknown>[] = [],
 ) {
   const rows: Row[] = [];
+  const pollSettings = {
+    enabled: false,
+    approval: true,
+    paused: false,
+    destinations: ["facebook", "instagram", "threads"],
+    minVotes: 20,
+    endDate: "2027-03-15",
+  };
   const hidden = new Set<string>();
   const jobs = new Map<
     string,
@@ -94,6 +103,43 @@ function fakeBackend(
             }
           : {}),
       });
+    }
+    if (path === base + "/poll-posts" && method === "GET") {
+      const active = ["planned", "approved", "preparing", "queued"];
+      return json({
+        data: {
+          upcoming: pollPosts.filter((p) => active.includes(p.status as string)),
+          history: pollPosts.filter((p) => !active.includes(p.status as string)),
+          polls: POLL_INFO,
+          settings: pollSettings,
+        },
+      });
+    }
+    if (path === base + "/poll-posts/approve") {
+      const ids: string[] =
+        body.ids ?? pollPosts.filter((p) => p.postDate === body.date).map((p) => p.id as string);
+      for (const p of pollPosts)
+        if (ids.includes(p.id as string) && (p.status === "planned" || p.status === "skipped"))
+          Object.assign(p, { status: "approved", reason: null });
+      return json({ data: { approved: ids } });
+    }
+    if (path === base + "/poll-posts/pause") {
+      pollSettings.paused = body.paused;
+      return json({ data: { paused: body.paused } });
+    }
+    const pollPost = path.match(/\/poll-posts\/(\d+)(\/skip)?$/);
+    if (pollPost) {
+      const p = pollPosts.find((x) => x.id === pollPost[1])!;
+      if (pollPost[2]) Object.assign(p, { status: "skipped", reason: "Skipped by an editor." });
+      else {
+        if (body.poll) Object.assign(p, { polls: [body.poll], captions: {}, captionEdited: false });
+        if (body.captions)
+          Object.assign(p, {
+            captions: { ...(p.captions as object), ...body.captions },
+            captionEdited: true,
+          });
+      }
+      return json({ data: p });
     }
     if (path === base + "/report") {
       return json({
@@ -271,6 +317,56 @@ function fakeBackend(
   });
   vi.stubGlobal("fetch", fetch);
   return { rows, calls, fetch };
+}
+
+const POLL_INFO = {
+  "gg84-best-director": {
+    award: "golden-globes",
+    event: "84th Golden Globes",
+    category: "Best Director",
+    section: "Film",
+    closesAt: "2027-01-11T00:30:00.000Z",
+    open: true,
+  },
+  "gg84-best-screenplay": {
+    award: "golden-globes",
+    event: "84th Golden Globes",
+    category: "Best Screenplay",
+    section: "Film",
+    closesAt: "2027-01-11T00:30:00.000Z",
+    open: true,
+  },
+  "oscars99-original-song": {
+    award: "oscars",
+    event: "99th Oscars",
+    category: "Original Song",
+    section: "Shortlists",
+    closesAt: "2027-01-21T13:30:00.000Z",
+    open: true,
+  },
+};
+
+function pollPost(id: string, fields: Record<string, unknown>): Record<string, unknown> {
+  return {
+    id,
+    postDate: "2099-12-21",
+    slot: "evening",
+    slotAt: "2099-12-21T12:30:00Z",
+    kind: "poll",
+    polls: ["gg84-best-director"],
+    format: "feed",
+    status: "planned",
+    snapshot: null,
+    votesAtSnapshot: null,
+    captions: {},
+    captionEdited: false,
+    imageUrls: [],
+    destinations: ["facebook", "instagram", "threads"],
+    approvedBy: null,
+    reason: null,
+    deliveries: [],
+    ...fields,
+  };
 }
 
 function renderAt(path: string) {
@@ -614,6 +710,157 @@ describe("Originals admin", () => {
       }),
     );
   }, 15000);
+
+  it("approves, swaps, captions and skips the planned poll posts", async () => {
+    const backend = fakeBackend(
+      true,
+      undefined,
+      [],
+      [],
+      [
+        pollPost("1", {}),
+        pollPost("2", {
+          slot: "story",
+          slotAt: "2099-12-21T14:30:00Z",
+          kind: "story",
+          format: "story",
+          destinations: ["facebook", "instagram"],
+        }),
+        pollPost("3", {
+          slot: "night",
+          slotAt: "2099-12-21T16:00:00Z",
+          polls: ["oscars99-original-song"],
+        }),
+      ],
+    );
+    renderAt("/v2/editorial/originals");
+    const section = await screen.findByRole("region", { name: "Poll posts" });
+    expect(
+      within(section).getByText(
+        "Posting is switched off on the server. Plans and approvals still work.",
+      ),
+    ).toBeInTheDocument();
+    const evening = await within(section).findByRole("listitem", { name: "18:00 Poll" });
+    expect(evening).toHaveTextContent("Best Director, 84th Golden Globes");
+    expect(evening).toHaveTextContent("Waiting for approval");
+    expect(within(evening).getByText("Threads")).toBeInTheDocument();
+    const story = within(section).getByRole("listitem", { name: "20:00 Story" });
+    expect(within(story).queryByText("Threads")).toBeNull();
+    expect(within(story).queryByRole("button", { name: "Edit" })).toBeNull();
+
+    fireEvent.click(within(evening).getByRole("button", { name: "Edit" }));
+    fireEvent.change(within(evening).getByLabelText("Poll"), {
+      target: { value: "gg84-best-screenplay" },
+    });
+    expect(within(evening).getByText(/moves the story with it/)).toBeInTheDocument();
+    expect(within(evening).queryByRole("option", { name: /Original Song/ })).toBeNull();
+    fireEvent.change(within(evening).getByLabelText(/Threads caption/), {
+      target: { value: "x".repeat(501) },
+    });
+    expect(within(evening).getByRole("alert")).toHaveTextContent(
+      "Threads takes up to 500 characters.",
+    );
+    expect(within(evening).getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.change(within(evening).getByLabelText(/Threads caption/), {
+      target: { value: "Who wins?" },
+    });
+    fireEvent.click(within(evening).getByRole("button", { name: "Save" }));
+    expect(await within(section).findByText("Saved.")).toBeInTheDocument();
+    const saved = backend.calls.find((c) => c.path.endsWith("/poll-posts/1") && c.method === "PUT");
+    expect(saved?.body).toEqual({
+      poll: "gg84-best-screenplay",
+      captions: { threads: "Who wins?" },
+    });
+    expect(saved?.csrf).toBe("fixture");
+    expect(
+      await within(section).findByText("Best Screenplay, 84th Golden Globes"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(within(section).getByRole("button", { name: "Approve the day" }));
+    expect(await within(section).findByText(/Approved the posts for/)).toBeInTheDocument();
+    expect(backend.calls.find((c) => c.path.endsWith("/poll-posts/approve"))?.body).toEqual({
+      date: "2099-12-21",
+    });
+    const night = await within(section).findByRole("listitem", { name: "21:30 Poll" });
+    await waitFor(() => expect(night).toHaveTextContent("Approved"));
+    fireEvent.click(within(night).getByRole("button", { name: "Skip" }));
+    expect(await within(section).findByText("Skipped.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(section).queryByRole("listitem", { name: "21:30 Poll" })).toBeNull(),
+    );
+  });
+
+  it("shows what went out on each platform and pauses posting", async () => {
+    const backend = fakeBackend(
+      true,
+      undefined,
+      [],
+      [],
+      [
+        pollPost("7", {
+          postDate: "2026-12-20",
+          slotAt: "2026-12-20T12:30:00Z",
+          status: "partly_posted",
+          imageUrls: ["https://media.example/polls/a.jpg"],
+          deliveries: [
+            {
+              id: "41",
+              destination: "facebook",
+              status: "sent",
+              postUrl: "https://www.facebook.com/1/posts/2",
+              lastError: null,
+              sentAt: "2026-12-20T12:30:05Z",
+              version: "1:0",
+            },
+            {
+              id: "42",
+              destination: "instagram",
+              status: "failed",
+              postUrl: null,
+              lastError: "Publish attempt interrupted; outcome unknown",
+              sentAt: null,
+              version: "1:0",
+            },
+            {
+              id: "43",
+              destination: "threads",
+              status: "sent",
+              postUrl: null,
+              lastError: null,
+              sentAt: "2026-12-20T12:30:06Z",
+              version: "1:0",
+            },
+          ],
+        }),
+      ],
+    );
+    renderAt("/v2/editorial/originals");
+    const section = await screen.findByRole("region", { name: "Poll posts" });
+    expect(await within(section).findByText(/Nothing planned/)).toBeInTheDocument();
+    fireEvent.click(within(section).getByRole("button", { name: "Show the last two weeks (1)" }));
+    const history = within(section).getByRole("list", { name: "Poll post history" });
+    const row = within(history).getByRole("listitem", { name: "18:00 Poll" });
+    expect(row).toHaveTextContent("Partly posted");
+    expect(within(row).getByRole("link", { name: "Facebook: posted" })).toHaveAttribute(
+      "href",
+      "https://www.facebook.com/1/posts/2",
+    );
+    expect(within(row).getByRole("link", { name: "Instagram: failed, inspect" })).toHaveAttribute(
+      "href",
+      "/v2/publishing/deliveries/42",
+    );
+    expect(within(row).getByText("Threads: posted")).toBeInTheDocument();
+    expect(within(row).queryByRole("button", { name: "Skip" })).toBeNull();
+
+    fireEvent.click(within(section).getByRole("button", { name: "Pause posting" }));
+    expect(await within(section).findByText("Poll posts paused.")).toBeInTheDocument();
+    expect(backend.calls.find((c) => c.path.endsWith("/poll-posts/pause"))?.body).toEqual({
+      paused: true,
+    });
+    expect(
+      await within(section).findByRole("button", { name: "Resume posting" }),
+    ).toBeInTheDocument();
+  });
 
   it("shows the morning report above the automatic runs", async () => {
     fakeBackend(true, undefined, [], []);
