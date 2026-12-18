@@ -595,3 +595,53 @@ it("explains why drafting failed and keeps the admin's words", async () => {
     /allowance for video scripts is used up/,
   );
 });
+
+it("offers other formats on a verified master and asks for the chosen one", async () => {
+  let asked: Record<string, unknown> | undefined;
+  const master = {
+    id: "30000000-0000-4000-8000-0000000000aa",
+    projectId: id,
+    kind: "master",
+    preset: null,
+    status: "completed",
+    stage: "archive",
+    lastError: null,
+    artifact: { duration: 17, width: 1920, height: 1080, bytes: 4_000_000, sha256: "a".repeat(64) },
+    timings: null,
+    archiveStatus: "verified",
+    videoId: "v",
+    videoPath: "p/video.mp4",
+    createdBy: "admin",
+    createdAt: "2026-12-18T09:00:00Z",
+    finishedAt: "2026-12-18T09:01:00Z",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, request?: RequestInit) => {
+      if (path === "/api/session") return Response.json(session);
+      if (path === base + "/config")
+        return Response.json({
+          data: {
+            ...config,
+            presets: [
+              { key: "youtube-shorts", label: "YouTube Shorts", width: 1080, height: 1920 },
+            ],
+          },
+        });
+      if (path === base + "/defaults")
+        return Response.json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
+      if (path === `${base}/projects/${id}/renders/${master.id}/derivatives`) {
+        asked = JSON.parse(String(request?.body));
+        return Response.json({ data: { id: "x" } }, { status: 202 });
+      }
+      if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [master] });
+      if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
+      if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}`) return Response.json({ data: project });
+      throw new Error("Unexpected API path " + path);
+    }),
+  );
+  renderAdmin("/v2/studio/" + id);
+  fireEvent.click(await screen.findByRole("button", { name: "YouTube Shorts" }));
+  await waitFor(() => expect(asked).toMatchObject({ preset: "youtube-shorts" }));
+});

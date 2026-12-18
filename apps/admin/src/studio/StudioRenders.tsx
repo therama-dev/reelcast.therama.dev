@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAdminSession } from "../AdminSession";
 import { renderVideoUrl, studioRendersQuery, studioWrite } from "./studio-queries";
-import type { StudioRender } from "./studio-types";
+import type { StudioConfig, StudioRender } from "./studio-types";
 
 const stageLabel: Record<StudioRender["stage"], string> = {
   narration: "Making the voice",
@@ -25,9 +25,11 @@ function status(render: StudioRender) {
 export function StudioRenders({
   projectId,
   orientation,
+  presets = [],
 }: {
   projectId: string;
   orientation: "landscape" | "vertical";
+  presets?: StudioConfig["presets"];
 }) {
   const { csrf } = useAdminSession();
   const cache = useQueryClient();
@@ -52,6 +54,16 @@ export function StudioRenders({
       studioWrite(csrf, "POST", `/projects/${projectId}/renders/${id}/cancel`),
     onSuccess: () => void refresh(),
     onError: (e) => setError(e instanceof Error ? e.message : "That could not be cancelled."),
+  });
+  const derive = useMutation({
+    mutationFn: (v: { masterId: string; preset: string }) =>
+      studioWrite(csrf, "POST", `/projects/${projectId}/renders/${v.masterId}/derivatives`, {
+        requestId: crypto.randomUUID(),
+        preset: v.preset,
+      }),
+    onMutate: () => setError(undefined),
+    onSuccess: () => void refresh(),
+    onError: (e) => setError(e instanceof Error ? e.message : "That format could not be started."),
   });
   const active = (kind: string) =>
     items.some((r) => r.kind === kind && (r.status === "queued" || r.status === "running"));
@@ -128,6 +140,25 @@ export function StudioRenders({
                 </span>
               )}
             </div>
+            {render.kind === "master" &&
+              render.status === "completed" &&
+              render.archiveStatus === "verified" &&
+              presets.length > 0 && (
+                <div className="flex w-full flex-wrap items-center gap-2 text-xs">
+                  <span className="text-muted-foreground">Other formats:</span>
+                  {presets.map((preset) => (
+                    <Button
+                      key={preset.key}
+                      size="sm"
+                      variant="outline"
+                      disabled={derive.isPending}
+                      onClick={() => derive.mutate({ masterId: render.id, preset: preset.key })}
+                    >
+                      {preset.label}
+                    </Button>
+                  ))}
+                </div>
+              )}
             <div className="flex gap-2">
               {render.status === "completed" && (
                 <Button size="sm" variant="outline" onClick={() => setPlaying(render.id)}>

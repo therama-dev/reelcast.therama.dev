@@ -177,7 +177,11 @@ export function StudioEditor() {
             input={saved.input}
             locked={busy}
           />
-          <StudioRenders projectId={id} orientation={orientation} />
+          <StudioRenders
+            projectId={id}
+            orientation={orientation}
+            presets={config.data?.data.presets}
+          />
           <StudioSettingsForm
             settings={settings}
             onChange={setSettings}
