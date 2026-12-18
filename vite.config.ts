@@ -38,7 +38,16 @@ export default defineConfig(({ command, mode }) => {
         server: { entry: "server" },
       }),
       // Build a Cloudflare Worker (override with NITRO_PRESET).
-      ...(command === "build" ? [nitro({ defaultPreset: "cloudflare-module" })] : []),
+      ...(command === "build"
+        ? [
+            nitro({
+              defaultPreset: "cloudflare-module",
+              cloudflare: {
+                wrangler: { name: "reelcast-therama-dev" },
+              },
+            }),
+          ]
+        : []),
       viteReact(),
     ],
     resolve: {
