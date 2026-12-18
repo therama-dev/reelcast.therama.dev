@@ -22,6 +22,17 @@ function status(render: StudioRender) {
   return "Failed";
 }
 
+const renderLabel = (kind: string) =>
+  kind === "master"
+    ? "Master"
+    : kind === "draft"
+      ? "Preview"
+      : kind === "narration"
+        ? "Voice"
+        : kind === "derivative"
+          ? "Other format"
+          : kind;
+
 export function StudioRenders({
   projectId,
   orientation,
@@ -115,13 +126,11 @@ export function StudioRenders({
           >
             <div className="grid gap-0.5">
               <span className="font-medium">
-                {render.kind === "master"
-                  ? "Master"
-                  : render.kind === "draft"
-                    ? "Preview"
-                    : render.kind}
+                {renderLabel(render.kind)}
                 {render.artifact
-                  ? ` · ${render.artifact.width}×${render.artifact.height} · ${render.artifact.duration.toFixed(1)} s · ${mb(render.artifact.bytes)}`
+                  ? render.kind === "narration"
+                    ? ` · ${render.artifact.duration.toFixed(1)} s · audio only`
+                    : ` · ${render.artifact.width}×${render.artifact.height} · ${render.artifact.duration.toFixed(1)} s · ${mb(render.artifact.bytes)}`
                   : ""}
               </span>
               <span

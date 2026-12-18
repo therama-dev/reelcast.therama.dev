@@ -402,6 +402,44 @@ it("refuses an oversize clip before sending it and shows the plain reason from t
   expect(await screen.findByText("That clip is 130 seconds. The limit is 120.")).toBeVisible();
 });
 
+it("labels the voice as audio only instead of a 0×0 video", async () => {
+  const voice: StudioRender = {
+    id: "30000000-0000-4000-8000-000000000001",
+    projectId: id,
+    kind: "narration",
+    preset: null,
+    status: "completed",
+    stage: "archive",
+    lastError: null,
+    artifact: { width: 0, height: 0, duration: 12.2, bytes: 600000 } as StudioRender["artifact"],
+    timings: null,
+    archiveStatus: "pending",
+    videoId: null,
+    videoPath: null,
+    createdBy: "admin",
+    createdAt: "2026-12-18T09:00:00Z",
+    finishedAt: "2026-12-18T09:00:10Z",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path === "/api/session") return Response.json(session);
+      if (path === base + "/config") return Response.json({ data: config });
+      if (path === base + "/defaults")
+        return Response.json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
+      if (path === `${base}/projects/${id}/renders`) return Response.json({ data: [voice] });
+      if (path === `${base}/projects/${id}/media`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/tags`) return Response.json({ data: [] });
+      if (path === `${base}/projects/${id}/script`) return Response.json({ data: noScript });
+      if (path === `${base}/projects/${id}`) return Response.json({ data: project });
+      throw new Error("Unexpected API path " + path);
+    }),
+  );
+  renderAdmin("/v2/studio/" + id);
+  expect(await screen.findByText("Voice · 12.2 s · audio only")).toBeVisible();
+  expect(screen.queryByText(/0×0/)).toBeNull();
+});
+
 it("starts a master render, shows its progress, then plays the verified video", async () => {
   let renders: StudioRender[] = [];
   let started: Record<string, unknown> | undefined;
