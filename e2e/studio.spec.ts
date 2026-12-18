@@ -104,6 +104,27 @@ function stub(page: Page) {
     if (path === base + "/defaults")
       return json({ data: { settings, version: 0, updatedAt: null, updatedBy: null } });
     if (path === base + "/projects") return json({ data: [project], page: { nextBefore: null } });
+    if (path === base + "/videos")
+      return json({
+        data: [
+          {
+            id: "40000000-0000-4000-8000-000000000001",
+            renderId: "30000000-0000-4000-8000-0000000000aa",
+            projectId: id,
+            title: "Doomsday pre-sales",
+            role: "master",
+            preset: null,
+            orientation: "landscape",
+            width: 1920,
+            height: 1080,
+            durationMs: 14600,
+            bytes: 3000000,
+            path: "ReelCast/Studio/Videos/p/r/video.mp4",
+            verifiedAt: "2026-12-18T09:00:00Z",
+            articles: [],
+          },
+        ],
+      });
     if (path === `${base}/projects/${id}`) return json({ data: project });
     if (path === `${base}/projects/${id}/media`) return json({ data: [] });
     if (path === `${base}/projects/${id}/tags`) {
@@ -198,6 +219,29 @@ test("a project goes from tags and a drafted script to a master render", async (
   await expect(page.getByText("Encoding the video")).toBeVisible();
   expect(calls).toContain("render:master");
   await expect(page.getByRole("button", { name: /Render the 1920×1080 master/ })).toBeDisabled();
+});
+
+test("the saved videos page lists a master and opens its project", async ({ page }) => {
+  stub(page);
+  await page.goto("/v2/studio/videos");
+  await expect(page.getByText("Master · 1920×1080 · 14.6 s · 2.9 MB")).toBeVisible();
+  await page.getByRole("button", { name: "Open project" }).click();
+  await expect(page).toHaveURL(new RegExp("/v2/studio/" + id));
+});
+
+test("on a phone the editor has side padding and does not scroll sideways", async ({ page }) => {
+  stub(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/v2/studio/" + id);
+  await expect(page.getByRole("heading", { name: "Script and voice" })).toBeVisible();
+  const box = await page.getByRole("main").boundingBox();
+  expect(box?.x ?? 0).toBeGreaterThanOrEqual(0);
+  const title = await page.getByRole("textbox", { name: "Title", exact: true }).boundingBox();
+  expect(title?.x ?? 0).toBeGreaterThanOrEqual(12);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
 });
 
 test("an API outage shows an explanation instead of a blank page", async ({ page }) => {
