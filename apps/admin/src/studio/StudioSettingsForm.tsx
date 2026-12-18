@@ -14,7 +14,7 @@ type Props = {
 };
 
 const field = "grid gap-1 text-sm";
-const select = "rounded-md border bg-background px-3 py-2";
+const select = "w-full min-w-0 rounded-md border bg-background px-3 py-2";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -162,7 +162,7 @@ export function StudioSettingsForm({ settings: s, onChange, config, disabled }: 
           disabled={disabled}
           onUploaded={(assetId) => set("logo", { assetId })}
         />
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid items-end gap-3 sm:grid-cols-3">
           <label className={field}>
             Position
             <select
@@ -292,7 +292,7 @@ export function StudioSettingsForm({ settings: s, onChange, config, disabled }: 
           disabled={disabled}
           onChange={(enabled) => set("captions", { enabled })}
         />
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid items-end gap-3 sm:grid-cols-3">
           <label className={field}>
             Size (px)
             <Input
@@ -377,7 +377,7 @@ export function StudioSettingsForm({ settings: s, onChange, config, disabled }: 
         </div>
       </Section>
       <Section title="Transitions and background">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid items-end gap-3 sm:grid-cols-3">
           <label className={field}>
             Between items
             <select

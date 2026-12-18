@@ -246,6 +246,9 @@ it("edits and saves the defaults with the version that was read", async () => {
     }),
   );
   renderAdmin("/v2/studio/defaults");
+  // selects fill their grid cell instead of spilling over the neighbouring field
+  for (const position of await screen.findAllByLabelText("Position", { selector: "select" }))
+    expect(position).toHaveClass("w-full");
   fireEvent.change(await screen.findByLabelText("Heading text"), {
     target: { value: "STUDIO TEST" },
   });
