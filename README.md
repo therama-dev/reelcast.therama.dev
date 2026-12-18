@@ -12,6 +12,8 @@ This repository is the public web app, plus an internal operations dashboard in 
 - **OTT Releases (`/ott`)**: Streaming release calendar filterable by platform, media type (movies and series) and date view, with source evidence and artwork.
 - **Box Office (`/box-office`)**: Box office charts and per-film detail.
 - **Public Statistics (`/stats`)**: Charts for theatrical releases, OTT titles by platform and language, and news volume over 7, 14, 30 and 90 days and all time.
+- **Awards polls (`/polls`, `/golden-globes`, `/oscars`, `/polls/:award/:category`)**: Reader polls for the Golden Globes and Oscars categories, with live results, until each ceremony. Votes and results live in the backend; this app only shows them.
+- **Poll share images (`/og/polls/:id[-results][-post|-story].jpg`)**: Branded Reelcast Originals images for each poll, made on request in `src/routes/og.polls.$file.ts`. Three sizes: link card 1200×630, feed post 1080×1350 and story 1080×1920, all baseline JPEGs under 900 KB so Facebook, Instagram and Threads take them. Add `-results` for the current results. Ballot images are cached for a day at the CDN (10 minutes when a poster failed to load) and results images for 5 minutes. An unknown poll is a 404, and an image that can't be made is a 503. These are not under `src/routes/api`, so they are not in `openapi.yaml`. The admin app's Originals page uses them for the daily poll posts that `ott-ingest` sends.
 - **Reader features**: Post reactions, the digest sign-up form, and article video playback.
 - **Operations dashboard (`apps/admin`)**: Internal tooling for editorial, publishing, the data pipeline, subscriptions and quality reports. It is not part of the public site, and it is served from its own container.
 
@@ -70,10 +72,13 @@ Bun users can substitute `bun run` for `npm run`.
 ## Testing
 
 - **Unit** (`src/**/*.test.*`, `apps/admin/src/**/*.test.*`): Vitest with jsdom. Covers components, routing, the
-  calendar, ratings, share menus, video embeds and the catalog contracts.
+  calendar, ratings, share menus, video embeds, the catalog contracts, the poll share images
+  (`src/test/poll-image.test.ts`) and the admin poll posts panel (`apps/admin/src/OriginalsAdmin.test.tsx`).
 - **End-to-end** (`e2e/`): Playwright runs both apps at desktop (1440×900) and mobile (390×844) sizes. It starts a
   stub catalog server (`e2e/catalog.mjs`) on port 4185, the built site on 4183, and the admin app on 4184. Install
   the browser once with `npx playwright install chromium`, then run `npm run build:e2e && npm run test:e2e`.
+  The "poll share images" tests check each image size, type and cache header against the stub catalog, and the
+  admin "poll posts" test approves a day, skips a post and pauses posting through the panel.
 
 CI (`.github/workflows/tests.yml`) runs the unit and end-to-end suites on every push and pull request. Reports
 are uploaded as artifacts for 30 days.

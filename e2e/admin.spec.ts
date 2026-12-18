@@ -499,6 +499,152 @@ test.describe("Originals admin", () => {
     expect(writes.every((w) => w.csrf === "fixture")).toBe(true);
   });
 
+  test("approve a day of poll posts, skip one and pause posting", async ({ page }) => {
+    const info = (category: string, event: string, award: string) => ({
+      award,
+      event,
+      category,
+      section: "Film",
+      closesAt: "2099-12-31T00:00:00.000Z",
+      open: true,
+    });
+    const polls = {
+      "gg84-best-director": info("Best Director", "84th Golden Globes", "golden-globes"),
+      "oscars99-original-song": info("Original Song", "99th Oscars", "oscars"),
+    };
+    const post = (id: string, fields: Record<string, unknown>) => ({
+      id,
+      postDate: "2099-12-21",
+      slot: "evening",
+      slotAt: "2099-12-21T12:30:00Z",
+      kind: "poll",
+      polls: ["gg84-best-director"],
+      format: "feed",
+      status: "planned",
+      snapshot: null,
+      votesAtSnapshot: null,
+      captions: {},
+      captionEdited: false,
+      imageUrls: [],
+      destinations: ["facebook", "instagram", "threads"],
+      approvedBy: null,
+      reason: null,
+      deliveries: [],
+      ...fields,
+    });
+    const posts = [
+      post("1", {}),
+      post("2", {
+        slot: "story",
+        slotAt: "2099-12-21T14:30:00Z",
+        kind: "story",
+        format: "story",
+        destinations: ["facebook", "instagram"],
+      }),
+      post("3", {
+        slot: "night",
+        slotAt: "2099-12-21T16:00:00Z",
+        polls: ["oscars99-original-song"],
+      }),
+    ];
+    const settings = {
+      enabled: true,
+      approval: true,
+      paused: false,
+      destinations: ["facebook", "instagram", "threads"],
+      minVotes: 20,
+      endDate: "2099-12-31",
+    };
+    const writes: { path: string; body: unknown; csrf: string | undefined }[] = [];
+    await page.route("**/api/**", async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const body = request.postData() ? JSON.parse(request.postData()!) : undefined;
+      const base = "/api/v2/editorial/originals";
+      if (request.method() !== "GET")
+        writes.push({ path: url.pathname, body, csrf: request.headers()["x-csrf-token"] });
+      if (url.pathname === "/api/session") return route.fulfill({ json: session });
+      if (url.pathname === base)
+        return route.fulfill({
+          json: {
+            data: [],
+            enabled: true,
+            types: ["ott_weekly"],
+            languages: ["Telugu"],
+            cities: [],
+            destinations: [],
+          },
+        });
+      if (url.pathname === base + "/ideas")
+        return route.fulfill({ json: { data: [], hiddenCount: 0 } });
+      if (url.pathname === base + "/runs")
+        return route.fulfill({ json: { data: [], auto: false } });
+      if (url.pathname === base + "/poll-posts") {
+        const active = ["planned", "approved", "preparing", "queued"];
+        return route.fulfill({
+          json: {
+            data: {
+              upcoming: posts.filter((p) => active.includes(p.status)),
+              history: posts.filter((p) => !active.includes(p.status)),
+              polls,
+              settings,
+            },
+          },
+        });
+      }
+      if (url.pathname === base + "/poll-posts/approve") {
+        for (const p of posts)
+          if (p.postDate === body.date && p.status === "planned") p.status = "approved";
+        return route.fulfill({ json: { data: { approved: posts.map((p) => p.id) } } });
+      }
+      if (url.pathname === base + "/poll-posts/pause") {
+        settings.paused = body.paused;
+        return route.fulfill({ json: { data: { paused: body.paused } } });
+      }
+      const skip = url.pathname.match(/\/poll-posts\/(\d+)\/skip$/);
+      if (skip) {
+        Object.assign(
+          posts.find((p) => p.id === skip[1])!,
+          { status: "skipped", reason: "Skipped by an editor." },
+        );
+        return route.fulfill({ json: { data: { skipped: true } } });
+      }
+      return route.fulfill({ status: 503, json: { detail: "Offline" } });
+    });
+
+    await page.goto("/v2/editorial/originals");
+    const panel = page.getByRole("region", { name: "Poll posts" });
+    await expect(panel.getByText("Only approved posts go out.")).toBeVisible();
+    const evening = panel.getByRole("listitem", { name: "18:00 Poll" });
+    await expect(evening).toContainText("Best Director, 84th Golden Globes");
+    await expect(evening).toContainText("Waiting for approval");
+    await expect(panel.getByRole("listitem", { name: "20:00 Story" })).toBeVisible();
+
+    await panel.getByRole("button", { name: "Approve the day" }).click();
+    await expect(panel.getByText(/Approved the posts for/)).toBeVisible();
+    expect(writes.find((w) => w.path.endsWith("/poll-posts/approve"))).toEqual({
+      path: "/api/v2/editorial/originals/poll-posts/approve",
+      body: { date: "2099-12-21" },
+      csrf: "fixture",
+    });
+    const night = panel.getByRole("listitem", { name: "21:30 Poll" });
+    await expect(night).toContainText("Approved");
+
+    await night.getByRole("button", { name: "Skip" }).click();
+    await expect(panel.getByText("Skipped.")).toBeVisible();
+    await expect(panel.getByRole("listitem", { name: "21:30 Poll" })).toHaveCount(0);
+    expect(writes.find((w) => w.path.endsWith("/poll-posts/3/skip"))?.csrf).toBe("fixture");
+
+    page.once("dialog", (dialog) => dialog.accept());
+    await panel.getByRole("button", { name: "Pause posting" }).click();
+    await expect(panel.getByText("Poll posts paused.")).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Resume posting" })).toBeVisible();
+    expect(writes.find((w) => w.path.endsWith("/poll-posts/pause"))).toEqual({
+      path: "/api/v2/editorial/originals/poll-posts/pause",
+      body: { paused: true },
+      csrf: "fixture",
+    });
+  });
   test("write a weekly OTT guide with Claude and see what to check", async ({ page }) => {
     const draft = {
       id: "00000000-0000-4000-8000-000000000009", title: "This week on OTT in Telugu: 14 to 20 December, with two new titles",
